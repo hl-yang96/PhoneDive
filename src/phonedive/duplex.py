@@ -308,8 +308,11 @@ def parse(raw):
     if raw.strip() == "!":
         return "!", ""
     if raw.strip().startswith("V "):
-        split_visit(raw.strip())
-        return raw.strip(), ""
+        cmd, _, note = raw.strip().partition("|")
+        split_visit(cmd)
+        if len(note) > 800 or "|" in note:
+            raise ValueError("invalid visit note")
+        return cmd, note
     if raw.strip().startswith("C "):
         return raw.strip(), calculate(raw.strip())
     if raw.strip().startswith(("F ", "X ")):
@@ -487,7 +490,7 @@ async def stream(
             "If an earlier stage is infeasible, inspect the remaining independent requirements. "
             "Budget refers to hard limits, not a target. When ample budget remains, gather evidence for each independent missing stage before asking for review. "
             "A soft action target does not mean you must stop researching. Do not spend all remaining time on one unavailable setting. "
-            "Before switching sources or opening details, save concise list evidence for all relevant comparisons in the action note, including visible terms and exact values. "
+            "Before switching sources or opening details, save new comparison facts in one concise note. Include exact labels and terms. Use commas inside notes, never semicolons. For a reservation use V x y u v|facts; with one shared note after ALL coordinates. If unsure use a single T x y|facts;. "
             "Use public catalog specifications first. Avoid booking forms. After two pages without new relevant facts, leave that branch and address a different gap. "
             "Keep exact names from lists. For separate apps, use A directly when the current subgoal is met, without rewinding."
         )
@@ -983,6 +986,30 @@ async def run(
                         return "X Stop signal received"
                     import httpx
 
+                    if not seen and live and isinstance(item, ValueError):
+                        # Never log provider messages or the rejected proposal.
+                        kind = str(item)
+                        if kind not in (
+                            "invalid visit",
+                            "duplicate visit target",
+                            "invalid visit note",
+                            "invalid command",
+                            "incomplete stream",
+                            "response too long",
+                        ):
+                            kind = "other"
+                        log("format_rejected", category=kind)
+                        if retries >= 2 and closeout and sources:
+                            return await finish_partial(
+                                "动作格式连续异常，已停止并整理已有证据。"
+                            )
+                        if tracks and retries < 2:
+                            history.append(
+                                (
+                                    "Withheld",
+                                    "Invalid output. Nothing sent. Recheck the screen. Use ONE simple action, no reservation or chain, at most one short note, end with ASCII semicolon. Stop at risk.",
+                                )
+                            )
                     if (
                         not seen
                         and live

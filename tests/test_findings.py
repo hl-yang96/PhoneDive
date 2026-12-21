@@ -98,6 +98,29 @@ class FindingsTest(unittest.IsolatedAsyncioTestCase):
 
 
 class StallTest(unittest.IsolatedAsyncioTestCase):
+    async def test_invalid_stream_budget_keeps_only_prior_evidence(self):
+        frame = Frame(1, time.monotonic(), Image.new("RGB", (200, 400)), "app")
+        driver = Mock()
+        driver.observe = AsyncMock(return_value=frame)
+        driver.latest.return_value = frame
+        driver.act = AsyncMock(return_value=True)
+        driver.settle = AsyncMock()
+        output = iter(["T 80 90|visible;"] + ["V 2 2 2 2|rejected;"] * 3)
+
+        async def plan(*args):
+            yield next(output)
+
+        event = Mock()
+        summary = AsyncMock(return_value="PARTIAL prior")
+        result = await run(
+            driver, plan, "duplex", 9, event, reviewer=AsyncMock(), closeout=summary
+        )
+        self.assertTrue(result.startswith("PARTIAL "))
+        driver.act.assert_awaited_once()
+        self.assertEqual(summary.await_args.args[0], [("T 80 90", "visible")])
+        self.assertNotIn("rejected;", str(event.call_args_list))
+        self.assertIn("duplicate visit target", str(event.call_args_list))
+
     async def test_four_unposted_attempts_close_without_inventing_evidence(self):
         frame = Frame(1, time.monotonic(), Image.new("RGB", (200, 400)), "app")
         driver = Mock()

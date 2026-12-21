@@ -21,7 +21,13 @@ class ResumeTests(unittest.IsolatedAsyncioTestCase):
     def test_parse(self):
         self.assertEqual(split_visit("V 130 90 130 190"), ("T 130 90", "T 130 190"))
         self.assertEqual(split_visit("V 130 90 N"), ("T 130 90", "N"))
+        self.assertEqual(
+            parse("V 130 90 130 190|one list"), ("V 130 90 130 190", "one list")
+        )
         for bad in [
+            "V 130 90 130 190|x|y",
+            "V 130 90 130 190|" + "x" * 801,
+            "V 130 90|note 130 190",
             "V 5 6 7",
             "V 1 2 B",
             "V 3 5 I user",
