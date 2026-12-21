@@ -18,6 +18,7 @@ mlx = ["mlx-vlm==0.8.5"]
 phonedive = "phonedive.cli:main"
 phonedive-voice = "phonedive.voice:main"
 phonedive-agent = "phonedive.agent:main"
+phonedive-catalog = "phonedive.catalog:main"
 phonedive-studio = "phonedive.studio:main"
 [tool.setuptools.packages.find]
 where = ["src"]

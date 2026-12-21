@@ -610,6 +610,9 @@ class Console:
                     }
                 )
 
+    def make_actor(self, key):
+        return Continuation(key, self.event)
+
     async def execute(self, query, mode, deep):
         self.count = 0
         self.messages.put_nowait(
@@ -677,9 +680,7 @@ class Console:
                         dev,
                         self.event,
                         meter_retired=self.meter_retired,
-                        continuation=Continuation(key, self.event)
-                        if persistent
-                        else None,
+                        continuation=self.make_actor(key) if persistent else None,
                         planner_continuation=PlannerContinuation(key, self.event)
                         if persistent
                         and engine in ("twin", "strategy")
@@ -1048,6 +1049,22 @@ async def launch(p, tool, companion=None):
             await browser.close()
 
 
+def vision_tool():
+    CACHE.mkdir(exist_ok=True, parents=True, mode=0o700)
+    tool = CACHE / "vision-v1"
+    if not tool.exists():
+        subprocess.run(
+            [
+                "swiftc",
+                str(Path(__file__).with_name("ocr-screen.swift")),
+                "-o",
+                str(tool),
+            ],
+            check=True,
+        )
+    return str(tool)
+
+
 def main():
     parser = argparse.ArgumentParser(
         description="PhoneDive live preview and supervised Android task console"
@@ -1071,18 +1088,7 @@ def main():
     except (RuntimeError, ValueError, OSError, subprocess.SubprocessError) as e:
         parser.error(str(e))
     os.umask(0o077)
-    CACHE.mkdir(exist_ok=True, parents=True, mode=0o700)
-    tool = CACHE / "vision-v1"
-    if not tool.exists():
-        subprocess.run(
-            [
-                "swiftc",
-                str(Path(__file__).with_name("ocr-screen.swift")),
-                "-o",
-                str(tool),
-            ],
-            check=True,
-        )
+    tool = vision_tool()
     p = Phone(serial, args.package)
     server(True)
     with p.lease():

@@ -235,6 +235,7 @@ class FlashTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_original_task_and_current_gap_follow_live_image(self):
         import json
+
         from phonedive.tracks import Request
 
         messages = []
