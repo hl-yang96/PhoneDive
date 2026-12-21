@@ -82,13 +82,15 @@ class MediaTest(unittest.IsolatedAsyncioTestCase):
 
         from phonedive.duplex import stable_chrome
 
+        start = time.monotonic() - 1
+
         def frame(i, colour):
             img = Image.new("RGB", (288, 576), "white")
             draw = ImageDraw.Draw(img)
             draw.rectangle((20, 35, 80, 50), fill="black")
             draw.rectangle((20, 524, 80, 532), fill="black")
             draw.rectangle((0, 80, 287, 510), fill=colour)
-            return Frame(i, time.monotonic(), img, "detail")
+            return Frame(i, start + i * 0.1, img, "detail")
 
         old, new, last = frame(1, "red"), frame(2, "white"), frame(3, "white")
         self.assertTrue(stable_chrome(old, new))
