@@ -1863,5 +1863,175 @@
     "completion": null,
     "coverage": null,
     "reason": "device_error"
+  },
+  {
+    "mode": "phonedive",
+    "case": "lake",
+    "protocol": "life-v2",
+    "model": "gpt-6.1-terra",
+    "elapsed_s": 602.768,
+    "actions": 76,
+    "median_gap_s": 6.432,
+    "observations": 167,
+    "requests": 187,
+    "receipts": 155,
+    "input_tokens": 2355122,
+    "cached_tokens": 1895552,
+    "output_tokens": 6520,
+    "expired_hints": 1,
+    "supervised_wait_s": 0,
+    "verdict": "partial",
+    "run": "p2c",
+    "revision": "150fe34",
+    "en": "Both flight windows, ground routes, one hotel night and snow fallback. No daily forecast, rental quote or full budget. Flights retained two filters.",
+    "zh": "两组航班、地面路线、一晚酒店和雨雪预案。缺天气来源、租车报价和总预算。去程保留两项筛选。",
+    "completion": 73.1,
+    "coverage": 73.1,
+    "reason": "missing_fields",
+    "delivered": true,
+    "items": [
+      [
+        2,
+        2,
+        [
+          45,
+          85
+        ]
+      ],
+      [
+        2,
+        2,
+        [
+          54,
+          95
+        ]
+      ],
+      [
+        2,
+        2,
+        [
+          45,
+          54,
+          160
+        ]
+      ],
+      [
+        2,
+        2,
+        [
+          45,
+          54,
+          85,
+          95
+        ]
+      ],
+      [
+        2,
+        2,
+        [
+          95,
+          325,
+          398,
+          418
+        ]
+      ],
+      [
+        1,
+        1,
+        [
+          325,
+          339,
+          349
+        ]
+      ],
+      [
+        2,
+        2,
+        [
+          398,
+          418
+        ]
+      ],
+      [
+        1,
+        1,
+        [
+          253,
+          268,
+          275
+        ]
+      ],
+      [
+        1,
+        1,
+        [
+          45,
+          54,
+          95,
+          418
+        ]
+      ],
+      [
+        1,
+        1,
+        [
+          516,
+          526,
+          541
+        ]
+      ],
+      [
+        0,
+        0,
+        []
+      ],
+      [
+        2,
+        2,
+        [
+          349,
+          572
+        ]
+      ],
+      [
+        1,
+        1,
+        [
+          45,
+          54,
+          85,
+          95,
+          275,
+          325,
+          339,
+          418
+        ]
+      ]
+    ]
+  },
+  {
+    "mode": "codex",
+    "case": "lake",
+    "protocol": "life-v2",
+    "model": "gpt-6.1-terra",
+    "elapsed_s": 43.993,
+    "actions": 1,
+    "median_gap_s": null,
+    "observations": 4,
+    "requests": 1,
+    "receipts": 1,
+    "input_tokens": 147714,
+    "cached_tokens": 129054,
+    "output_tokens": 833,
+    "expired_hints": null,
+    "supervised_wait_s": 0,
+    "verdict": "adapter_error",
+    "run": "c2",
+    "revision": "e97d787",
+    "en": "Two undispatched taps on a loading form and a rotating header. Ambiguous bridge message caused CLI to stop. Excluded.",
+    "zh": "机票表单加载、顶部轮播导致两次点击未发出，接入提示歧义让 CLI 停手。单列中断。",
+    "completion": null,
+    "coverage": null,
+    "reason": "adapter_error"
   }
 ]

@@ -13,7 +13,7 @@
 |End-to-end task|Codex CLI|PhoneDive|Paired speedup|
 |---|---|---|---|
 |Movie date and last train|86.4 / 100 · 629.2s|86.4 / 100 · 528.2s|1.191×|
-|New Year at Sayram Lake|Awaiting run|Awaiting run|—|
+|New Year at Sayram Lake|Awaiting run|73.1 / 100 · 602.8s|—|
 |Soy milk makers and cart|Awaiting run|0 / 100 · 96.9s|—|
 
 ### 02 · Desktop and mobile controllers
@@ -24,7 +24,7 @@
 |[Skydive](https://openai.com/index/meet-skydive/)|Mac mirror|—|—|—|
 |[Freefall](https://github.com/walidboulanouar/freefall)|Android port|0/1|—|—|
 |[Linger-Skydive](https://github.com/simplexai-labs/linger-skydive)|Android port|—|—|—|
-|PhoneDive|Native Android|1/2|Date vs CLI 100|—|
+|PhoneDive|Native Android|1/3|Date vs CLI 100|—|
 
 Tables show the latest reviewed attempt per controller on the second brief. A dash means no eligible comparison. The lower time or usage in each pair scores 100. Token scores require complete receipts for the same model. Mobile capture avoids unrelated desktop pixels. Window cropping can help too. Bills depend on retries, caching and model pricing.
 
@@ -58,6 +58,8 @@ Tables show the latest reviewed attempt per controller on the second brief. A da
 |p3c · PhoneDive|Shop|96.9s|13.6 / 0|≥ 88,674 / 170,880 / 683|Read five posts. Models not sufficiently identified. First Taobao tap blocked before dispatch.|
 |c3 · Codex CLI|Shop|83.6s|—|12,887 / 361,094 / 1,571|Supervisor wrongly rejected the cart navigation icon. Excluded, no writes.|
 |c3b · Codex CLI|Shop|241.7s|—|33,207 / 1,960,567 / 3,868|The device slept after repeated rejected page commands. Partial notes only. No writes.|
+|p2c · PhoneDive|Trip|602.8s|73.1 / 73.1|≥ 459,570 / 1,895,552 / 6,520|Both flight windows, ground routes, one hotel night and snow fallback. No daily forecast, rental quote or full budget. Flights retained two filters.|
+|c2 · Codex CLI|Trip|44.0s|—|18,660 / 129,054 / 833|Two undispatched taps on a loading form and a rotating header. Ambiguous bridge message caused CLI to stop. Excluded.|
 
 Times include waits before stops. ≥ marks partial receipts. Retrospective scores are diagnostic. Adapter and device interruptions are unscored.
 

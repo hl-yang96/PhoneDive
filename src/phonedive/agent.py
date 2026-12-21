@@ -102,6 +102,40 @@ def protect(rows, cmd):
         raise MetricOverlap("protected action near metric")
 
 
+def header_only(a, b, cmd):
+    """A changing masthead above an otherwise identical, populated page."""
+    if (
+        not cmd.startswith("T ")
+        or not a.window
+        or a.window != b.window
+        or a.image.size != b.image.size
+        or a.seq >= b.seq
+        or a.stamp >= b.stamp
+    ):
+        return False
+    _, x, y = cmd.split()
+    x, y = int(x), int(y)
+    w, h = a.image.size
+    if y < h * 0.32 or h < 400:
+        return False
+    old, new = grid(a.image), grid(b.image)
+    # Nothing under the top quarter may have moved, including other controls.
+    if not 0.075 < delta(old, new) <= 0.19:
+        return False
+    body = (0, 72, old.width, old.height)
+    if delta(old.crop(body), new.crop(body)) > 0.0008:
+        return False
+    from PIL import ImageChops, ImageStat
+
+    if ImageStat.Stat(old.crop(body)).stddev[0] < 14:
+        return False
+    box = (max(0, x - 48), y - 36, min(w, x + 48), min(h, y + 36))
+    diff = ImageChops.difference(
+        a.image.crop(box).convert("RGB"), b.image.crop(box).convert("RGB")
+    )
+    return all(hi < 36 for _, hi in diff.reduce(3).getextrema())
+
+
 class Android:
     def __init__(self, p, v, tool, event):
         self.p, self.v, self.tool, self.event = p, v, tool, event
@@ -332,6 +366,29 @@ class Android:
                     self.event("animated_back")
                     return True
         valid = time.monotonic() - f.stamp < ttl and not changed(f, new, cmd)
+        if (
+            not valid
+            and self.pending_resume is None
+            and not getattr(self, "supervised_cart", False)
+            and time.monotonic() - f.stamp < ttl
+            and header_only(f, new, cmd)
+        ):
+            # Re-audit even the changed header. No action is sent before
+            # confirming the window and body again after this audit.
+            rows = await asyncio.to_thread(inspect_screen, new.image, self.tool)
+            protect(rows, cmd)
+            try:
+                last = await asyncio.to_thread(self.fresh)
+            except CaptureTransition:
+                return False
+            if (
+                time.monotonic() - f.stamp < ttl
+                and header_only(f, last, cmd)
+                and last.seq >= new.seq
+                and not changed(new, last, cmd)
+            ):
+                self.event("header_revalidated")
+                new, valid = last, True
         if not valid and cmd.startswith("T ") and self.pending_resume is None:
             self.stale_before_dispatch = True
             self.event(

@@ -31,6 +31,7 @@ class Real(Game):
             text = " ".join(json.loads(await r.readline())).strip()
             async with self.lock:
                 refused = False
+                stale = False
                 if text:
                     cmd, result = parse(text)
                     if self.turn_game:
@@ -45,7 +46,13 @@ class Real(Game):
                         return
                     if not self.current or not await self.device.act(self.current, cmd):
                         refused = True
-                        self.log("reject", op=cmd[0])
+                        stale = bool(
+                            self.current
+                            and cmd.startswith("T ")
+                            and self.device.stale_before_dispatch
+                            and not getattr(self.device, "supervised_cart", False)
+                        )
+                        self.log("reject", op=cmd[0], stale=stale)
                     else:
                         stage = "settle_after_action"
                         self.log("action", op=cmd[0])
@@ -56,7 +63,7 @@ class Real(Game):
                 name = f"{self.n:04}.png"
                 self.current.image.save(self.root / name)
                 self.log("frame", seq=self.current.seq)
-                out = {"images": [name], "refused": refused}
+                out = {"images": [name], "refused": refused, "stale": stale}
                 if getattr(self, "deadline", None):
                     out["remaining"] = max(0, int(self.deadline - time.monotonic()))
         except Exception as exc:  # noqa: BLE001 - stop on any controller failure

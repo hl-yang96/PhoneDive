@@ -119,3 +119,50 @@ class MediaTest(unittest.IsolatedAsyncioTestCase):
                 await driver.valid(old, "B")
         ImageDraw.Draw(new.image).rectangle((20, 35, 80, 50), fill="white")
         self.assertFalse(stable_chrome(old, new))
+
+
+class HeaderTest(unittest.IsolatedAsyncioTestCase):
+    async def test_revalidate_only_isolated_headers(self):
+        from unittest.mock import patch
+
+        from PIL import ImageDraw
+
+        from phonedive.agent import header_only
+
+        def frame(i, shade, window="form"):
+            im = Image.new("RGB", (288, 576), "white")
+            draw = ImageDraw.Draw(im)
+            draw.rectangle((0, 30, 287, 112), fill=shade)
+            draw.rectangle((28, 219, 249, 280), fill="blue")
+            return Frame(i, time.monotonic() - 1 + i / 10, im, window)
+
+        a, b, c = frame(1, "black"), frame(2, "white"), frame(3, "white")
+        cmd = "T 60 240"
+        self.assertTrue(header_only(a, b, cmd))
+        self.assertFalse(header_only(a, b, "T 60 50"))
+        self.assertFalse(header_only(a, b, "N"))
+        self.assertFalse(header_only(a, frame(3, "white", "other"), cmd))
+        driver = Android(
+            None,
+            SimpleNamespace(latest=lambda: (1, a.stamp, a.image)),
+            None,
+            lambda *args, **kw: None,
+        )
+        for changed_body in (False, True):
+            if changed_body:
+                ImageDraw.Draw(c.image).rectangle((60, 239, 90, 262), fill="red")
+            frames = iter([b, c])
+            driver.fresh = lambda: next(frames)
+            with patch(
+                "phonedive.agent.inspect_screen",
+                return_value=[dict(text="城市", bounds=[10, 200, 180, 270])],
+            ):
+                self.assertEqual(await driver.valid(a, cmd), not changed_body)
+        driver.fresh = lambda: b
+        with patch(
+            "phonedive.agent.inspect_screen", return_value=[dict(text="安全验证")]
+        ):
+            with self.assertRaisesRegex(RuntimeError, "verification"):
+                await driver.valid(a, cmd)
+        driver.supervised_cart = True
+        self.assertFalse(await driver.valid(a, cmd))
