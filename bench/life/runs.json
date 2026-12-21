@@ -1100,5 +1100,127 @@
     "completion": null,
     "coverage": null,
     "reason": "device_error"
+  },
+  {
+    "mode": "codex",
+    "case": "date",
+    "protocol": "life-v2",
+    "model": "gpt-6.1-terra",
+    "elapsed_s": 629.153,
+    "actions": 72,
+    "median_gap_s": 6.919,
+    "observations": 84,
+    "requests": 1,
+    "receipts": 1,
+    "input_tokens": 8674417,
+    "cached_tokens": 8595762,
+    "output_tokens": 9378,
+    "expired_hints": null,
+    "supervised_wait_s": 0,
+    "verdict": "pass",
+    "run": "c1c",
+    "revision": "5d52207",
+    "en": "Delivered a movie date with two commutes, dinner and taxi home. Partial venue comparison. Walk and last trains unverified.",
+    "zh": "交付双起点约会、晚餐及打车回程。第二家影院通勤比较、步行和末班换乘未充分核实。",
+    "cohort": "date-v2-01",
+    "completion": 86.4,
+    "coverage": 86.4,
+    "reason": "answer",
+    "delivered": true,
+    "items": [
+      [
+        1,
+        1,
+        [
+          70.4,
+          122.1,
+          236.9,
+          319.7
+        ]
+      ],
+      [
+        2,
+        2,
+        [
+          64.4,
+          102.4
+        ]
+      ],
+      [
+        2,
+        2,
+        [
+          70.4,
+          122.1
+        ]
+      ],
+      [
+        2,
+        2,
+        [
+          236.9,
+          256.8,
+          264.3
+        ]
+      ],
+      [
+        2,
+        2,
+        [
+          312.8,
+          319.7
+        ]
+      ],
+      [
+        2,
+        2,
+        [
+          122.1,
+          236.9,
+          319.7
+        ]
+      ],
+      [
+        2,
+        2,
+        [
+          414
+        ]
+      ],
+      [
+        1,
+        1,
+        [
+          122.1,
+          414
+        ]
+      ],
+      [
+        2,
+        2,
+        [
+          508
+        ]
+      ],
+      [
+        1,
+        1,
+        [
+          508,
+          514.7
+        ]
+      ],
+      [
+        2,
+        2,
+        [
+          122.1,
+          236.9,
+          319.7,
+          414,
+          508
+        ]
+      ]
+    ]
   }
 ]

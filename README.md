@@ -12,7 +12,7 @@
 
 |End-to-end task|Codex CLI|PhoneDive|Paired speedup|
 |---|---|---|---|
-|Movie date and last train|Awaiting run|Awaiting run|—|
+|Movie date and last train|86.4 / 100 · 629.2s|Awaiting run|—|
 |New Year at Sayram Lake|Awaiting run|Awaiting run|—|
 |Soy milk makers and cart|Awaiting run|Awaiting run|—|
 
@@ -20,7 +20,7 @@
 
 |Controller|Integration|Passed / tested|Latency score|Token score|
 |---|---|---|---|---|
-|Codex CLI|CLI|—|—|—|
+|Codex CLI|CLI|1/1|—|—|
 |[Skydive](https://openai.com/index/meet-skydive/)|Mac mirror|—|—|—|
 |[Freefall](https://github.com/walidboulanouar/freefall)|Android port|—|—|—|
 |[Linger-Skydive](https://github.com/simplexai-labs/linger-skydive)|Android port|—|—|—|
@@ -48,6 +48,7 @@ Tables show the latest reviewed attempt per controller on the second brief. A da
 |f2b · Freefall|Trip|16.6s|0 / 0|55,948|Retry again stopped at second tap on the flight form.|
 |p2b · PhoneDive|Trip|263.6s|19.2 / 19.2|≥1,092,872|Preliminary flight notes for both plans, current drive estimate. Date wheel stopped the trip. Ground plan and budget missing.|
 |c1b · Codex CLI|Date|14.2s|—|29,359|No focused phone window before first observation. No action. Device issue, excluded.|
+|c1c · Codex CLI|Date|629.2s|86.4 / 86.4|8,683,795|Delivered a movie date with two commutes, dinner and taxi home. Partial venue comparison. Walk and last trains unverified.|
 
 Times include waits before stops. ≥ marks partial receipts. Retrospective scores are diagnostic. Adapter and device interruptions are unscored.
 
