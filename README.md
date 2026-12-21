@@ -4,6 +4,38 @@
 
 [简体中文](README.zh-CN.md) · [Offline demo](#try-the-replay) · [Connect Android](#connect-android) · [Speed data](bench/live/fixed-pairs.json) · [Four-agent scores](bench/paired/README.md)
 
+## The app opens before the voice turn ends
+
+[Watch the early launch · 28 s](docs/media/early-open.mp4) · [Take over and ask a follow-up · 58 s](docs/media/handover.mp4) · [Field notes](bench/field/README.md)
+
+“Open Maoyan and tell me…” The movie app is visible at **8.94 s**. Local ASR marks the end of the utterance at **10.86 s**. Only an allowed app launch can start early. In the second clip, a person takes over between questions and picks another film. PhoneDive remembers the first film and correctly finds a tie at 151 minutes each.
+
+Real phone, synthesized Mandarin streamed in real time, scripted gestures for the human turn. Microphone range was not tested.
+
+## Can two commuters make the same movie?
+
+[![Four controllers on one Xiaomi. Watch the first 32 seconds and compare full-task results.](docs/media/race.gif)](docs/media/race.mp4)
+
+[Watch in HD · 14 s](docs/media/race.mp4) · First 32 seconds at 4×, then full-task results. The PhoneDive recording is the 163.7 s run with routes to both cinemas.
+
+| PhoneDive on device | Score | End to end | Median action gap | Cached input | Est. USD |
+|---|---:|---:|---:|---:|---:|
+| Dec 21 reference | 95 | 205.9 s | 3.22 s | 77.1% | $0.2672 |
+| Two showtimes, two routes to the winner | 95 | **125.1 s** | 2.90 s | 76.3% | **$0.1834** |
+| Both routes to both cinemas | **100** | 163.7 s | **2.29 s** | **83.6%** | $0.2521 |
+
+The two 95-point runs differed by **39.3%** in elapsed time. The reduction vs a post-merge 171.4 s control was **27.0%**. On the 100-point run the actor read 89.1% of input from cache. Whole-task share exceeded the two Android ports and trailed Codex CLI. Skydive scored 95 in **203.6 s of active time** via a separate desktop mirror. It set 18:00 departures. PhoneDive used night estimates plus explicit buffers as allowed. Clocks, routes and services differ. These examples do not establish a general speed ratio. Our best one-way rental attempt in this round scored 70.8, below the 80-point threshold.
+
+[Scores, usage and misses](bench/field/README.md) · [Reference table](bench/paired/metrics.csv) · [Dual-track notes in Chinese](docs/dual-track.md)
+
+## A second between gestures
+
+[Watch the 21 s comparison, Chinese captions](docs/media/pace.zh-CN.mp4) · [All five runs](bench/field/README.md#how-long-between-gestures)
+
+Eight films, two schedules, 52/52 on each attempt. The last two runs had median action gaps of **1.16 s and 1.14 s**. One delivered in 78.1 s with just 15 actor responses for 35 actions. The model can reserve visible targets. The executor rechecks the list and target before resuming. A development run spent 182.8 s revisiting evidence. Cross-app forms remain slower.
+
+## Three earlier list tasks
+
 | **3.62×** end-to-end speed vs Codex CLI | **95/100** for a separate cross-app task |
 |---|---|
 | Three selected real-phone task pairs. **901.7 → 248.9 seconds** total. Both scored 194/194. | Movie tickets + two commutes. **15 points higher, 36.7 seconds sooner** than Codex CLI. |
@@ -27,7 +59,7 @@ One Xiaomi, same model, different service paths (Codex CLI account vs Responses 
 
 [Run notes and limits](docs/live-results.md) · [Event times and checks](bench/live/fixed-pairs-events.json) · [Recalculate](bench/paired/README.md#reproduce-the-headlines)
 
-## Quality · Four agents, two apps, one movie night
+## Dec 21 snapshot · Four agents, two apps, one movie night
 
 Two people leave work at 6 PM. Check two cinemas in Maoyan and use Amap to pick a screening both can make. PhoneDive chose **19:30**, leaving **38 and 29 minutes** after transit buffers. It missed one transfer station. The fastest agent, Linger, flagged a 19:07 arrival for a 19:00 showing.
 
@@ -42,7 +74,7 @@ Two people leave work at 6 PM. Check two cinemas in Maoyan and use Amap to pick 
 
 **No credit for outside help.** Freefall stopped early. Linger never delivered its first answer after a missing frame. The adapter changed between runs. Extra runs include engineering retests, not manual steps in a single session. Three Freefall rescue summaries earned **zero** independent points. PhoneDive also had a separate 12.9 s permission interruption before scoring started. [See every port attempt and setup exclusions](bench/paired/README.md#independent-delivery).
 
-On this task PhoneDive saved **15.1%** in elapsed time vs CLI and cost **$0.098 more**. Linger finished 4.4 seconds earlier. One Freefall usage receipt is missing. We did not benchmark OpenAI Skydive.
+On this task PhoneDive saved **15.1%** in elapsed time vs CLI and cost **$0.098 more**. Linger finished 4.4 seconds earlier. One Freefall usage receipt is missing. The [later mirror trial](bench/field/README.md) records Skydive separately.
 
 <details>
 <summary>Where it broke · No agent verified all three SUV prices</summary>
