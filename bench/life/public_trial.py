@@ -95,6 +95,7 @@ async def trial(args):
             model,
             event,
             escalate=args.escalate,
+            navigation_limit=args.navigation_limit,
         )
 
     p = Phone(args.serial, args.package)
@@ -134,6 +135,7 @@ async def trial(args):
                     mode="phonedive",
                     model=model,
                     escalation=args.escalate,
+                    navigation_limit=args.navigation_limit,
                     protocol="public-spec-v1",
                     task_hash=hashlib.sha256(task.encode()).hexdigest(),
                     provider="api",
@@ -152,12 +154,21 @@ def main():
     parser.add_argument("--actor", choices=sorted(MODELS | {MODEL}), required=True)
     parser.add_argument("--escalate", action="store_true")
     parser.add_argument(
+        "--navigation-limit",
+        type=int,
+        help="Hand off after this many committed navigations. Requires --escalate.",
+    )
+    parser.add_argument(
         "--apply",
         action="store_true",
         required=True,
         help="Operate this device and send public screens to the selected providers",
     )
     args = parser.parse_args()
+    if args.navigation_limit is not None and (
+        not args.escalate or args.navigation_limit < 1
+    ):
+        parser.error("use --escalate with a positive --navigation-limit")
     os.umask(0o077)
     asyncio.run(trial(args))
 

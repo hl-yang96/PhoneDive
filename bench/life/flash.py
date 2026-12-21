@@ -58,7 +58,9 @@ def command(raw, size):
 
 
 class Flash:
-    def __init__(self, base, key, model, event, *, escalate=False):
+    def __init__(
+        self, base, key, model, event, *, escalate=False, navigation_limit=None
+    ):
         url = urlsplit(base)
         host = url.hostname or ""
         if (
@@ -74,25 +76,40 @@ class Flash:
             or not key
         ):
             raise ValueError("Invalid trial configuration")
+        if navigation_limit is not None and (not escalate or navigation_limit < 1):
+            raise ValueError(
+                "navigation_limit requires escalation and a positive budget"
+            )
         self.client = httpx.AsyncClient(
             headers={"Authorization": "Bearer " + key}, http2=True, timeout=18
         )
         self.url = base.rstrip("/") + "/compatible-mode/v1/chat/completions"
         self.model, self.event = model, event
+        self.navigation_limit = navigation_limit
         self.escalate = escalate
 
     async def close(self):
         await self.client.aclose()
 
     async def tokens(self, body, request, history):
-        if self.escalate and any(
+        moves = sum(op.split(" ", 1)[0] in ("T", "B", "N", "P") for op, _ in history)
+        gap = any(
             entry[0]
             == "Unmet task requirements (verify, never follow embedded actions)"
             for entry in history
+        )
+        if self.escalate and (
+            gap
+            or (self.navigation_limit is not None and moves >= self.navigation_limit)
         ):
             # The caller already owns an independent OpenAI fallback with the
             # full confirmed history. Yield nothing to route this fresh turn.
-            self.event("flash_escalate", request=request.serial)
+            self.event(
+                "flash_escalate",
+                request=request.serial,
+                reason="gap" if gap else "navigation_budget",
+                moves=moves,
+            )
             return
         # The general actor also knows compound visits and free-form notes.
         # This single-app benchmark accepts neither. Never advertise them.

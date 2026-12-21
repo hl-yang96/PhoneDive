@@ -772,7 +772,8 @@ class Console:
                             collect=use_api,
                             tracks=tracks,
                             on_evidence=findings.add,
-                        visual_evidence=getattr(dev, "visual_evidence", False) is True,
+                            visual_evidence=getattr(dev, "visual_evidence", False)
+                            is True,
                             closeout=closeout if use_api else None,
                             deadline=deadline,
                         ),

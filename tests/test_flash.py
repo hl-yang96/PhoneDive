@@ -71,6 +71,28 @@ class FlashTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual([t async for t in actor.tokens({}, request, history)], [])
         self.assertEqual(events, ["flash_escalate"])
 
+    async def test_escalation_only_counts_confirmed_navigation(self):
+        events = []
+        actor = Flash(
+            "https://dashscope.aliyuncs.com",
+            "test",
+            "qwen3.5-flash",
+            lambda name, **kw: events.append((name, kw)),
+            escalate=True,
+            navigation_limit=2,
+        )
+        await actor.close()
+        req = SimpleNamespace(serial=4)
+        history = [("T 1 2", ""), ("W", ""), ("Withheld", "T 5 6")]
+        with self.assertRaisesRegex(ValueError, "standalone"):
+            await anext(actor.tokens({"input": []}, req, history))
+        self.assertFalse(events)
+        self.assertEqual(
+            [t async for t in actor.tokens({}, req, history + [("N", "")])], []
+        )
+        self.assertEqual(events[0][1]["moves"], 2)
+        self.assertEqual(events[0][1]["reason"], "navigation_budget")
+
     async def test_never_apply_before_terminal_confirmation(self):
         actor = Flash(
             "https://dashscope.aliyuncs.com",
