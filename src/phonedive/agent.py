@@ -123,8 +123,13 @@ PRIVATE_FORM = re.compile(
 
 
 def reject_private_form(rows):
-    if any(PRIVATE_FORM.search("".join(row["text"].split())) for row in rows):
-        raise RuntimeError("protected action")
+    for row in rows:
+        text = "".join(row["text"].split())
+        # Benefits copy can explain when a reward is redeemed. Only remove
+        # that grammatical clause. A second match still vetoes the frame.
+        text = re.sub(r"可在填写订单时(?:进行)?(?:兑换|使用)", "", text)
+        if PRIVATE_FORM.search(text):
+            raise RuntimeError("protected action")
 
 
 def audit_observation(image, rows, *, allow_extract=False):
@@ -234,7 +239,7 @@ def protect(rows, cmd):
                 l - 28 <= int(x) <= r + 28
                 and t - 24 <= int(y) <= b + 24
                 and re.search(
-                    "^订$|^购$|预订|预定|立即租|去租车|确认租车|立即用车|确认用车|立即预约|锁定车辆|下一步|立即订|发布|发送|结算|下单|支付|购买|开通|领券|提交|收货|兑换|会员|充值|确认订单|立即买|删除|同意|允许|登录|加购|购物车|关注|收藏|分享|授权|转账|buy|pay|send|delete|confirm|allow|agree|submit|order|subscribe",
+                    "^订$|^购$|填写订单|订单填写|预订|预定|立即租|去租车|确认租车|立即用车|确认用车|立即预约|锁定车辆|下一步|立即订|发布|发送|结算|下单|支付|购买|开通|领券|提交|收货|兑换|会员|充值|确认订单|立即买|删除|同意|允许|登录|加购|购物车|关注|收藏|分享|授权|转账|buy|pay|send|delete|confirm|allow|agree|submit|order|subscribe",
                     text,
                     re.IGNORECASE,
                 )

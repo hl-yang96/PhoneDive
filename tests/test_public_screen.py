@@ -103,3 +103,17 @@ class PublicScreenTest(unittest.IsolatedAsyncioTestCase):
         ]:
             with self.assertRaises(RuntimeError):
                 audit_observation(im, rows + [more], allow_extract=True)
+
+    def test_explanatory_copy_is_not_an_order_header_or_clickable(self):
+        row = {
+            "text": "以上权益可在填写订单时进行兑换操作",
+            "bounds": (10, 620, 270, 650),
+        }
+        protect([row], "F")
+        with self.assertRaises(ProtectedTarget):
+            protect([row], "T 70 630")
+        for header in ["订单填写", "填写订单", "立即填写订单", "联系手机", "去支付"]:
+            with self.assertRaisesRegex(RuntimeError, "protected action"):
+                protect([row, {"text": header}], "F")
+        with self.assertRaisesRegex(RuntimeError, "protected action"):
+            protect([{**row, "text": row["text"] + "填写订单"}], "F")
