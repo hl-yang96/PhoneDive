@@ -102,8 +102,8 @@ def protect(rows, cmd):
         raise MetricOverlap("protected action near metric")
 
 
-def header_only(a, b, cmd):
-    """A changing masthead above an otherwise identical, populated page."""
+def isolated_banner(a, b, cmd, *, dual=False):
+    """A changing banner outside an otherwise identical, populated form."""
     if (
         not cmd.startswith("T ")
         or not a.window
@@ -119,10 +119,21 @@ def header_only(a, b, cmd):
     if y - 36 < h * 0.25 or h < 400:
         return False
     old, new = grid(a.image), grid(b.image)
-    # Nothing under the top quarter may have moved, including other controls.
+    # A second carousel requires a fixed footer and a stable middle sheet.
     if not 0.075 < delta(old, new) <= 0.19:
         return False
     body = (0, 72, old.width, old.height)
+    if dual:
+        if y + 36 > h * 0.70:
+            return False
+        body = (0, 72, old.width, 216)
+        footer = (0, 260, old.width, old.height)
+        if delta(old.crop(footer), new.crop(footer)) > 0.001:
+            return False
+        for start, end in ((12, 68), (216, 260)):
+            band = (0, start, old.width, end)
+            if delta(old.crop(band), new.crop(band)) < 0.06:
+                return False
     if delta(old.crop(body), new.crop(body)) > 0.0008:
         return False
     from PIL import ImageChops, ImageStat
@@ -366,28 +377,47 @@ class Android:
                     self.event("animated_back")
                     return True
         valid = time.monotonic() - f.stamp < ttl and not changed(f, new, cmd)
+        dual = not valid and isolated_banner(f, new, cmd, dual=True)
         if (
             not valid
             and self.pending_resume is None
             and not getattr(self, "supervised_cart", False)
             and time.monotonic() - f.stamp < ttl
-            and header_only(f, new, cmd)
+            and (dual or isolated_banner(f, new, cmd))
         ):
             # Re-audit even the changed header. No action is sent before
             # confirming the window and body again after this audit.
             rows = await asyncio.to_thread(inspect_screen, new.image, self.tool)
             protect(rows, cmd)
+            if dual:
+                # Require a text label under the tap in both safety audits.
+                _, x, y = cmd.split()
+
+                def under(items):
+                    return {
+                        row["text"].strip()
+                        for row in items
+                        for l, t, r, b in [row["bounds"]]
+                        if l - 5 <= int(x) <= r + 5
+                        and t - 6 <= int(y) <= b + 6
+                        and row["text"].strip()
+                    }
+
+                if self.audit is None or not (under(await self.audit) & under(rows)):
+                    self.stale_before_dispatch = True
+                    self.event("stale_target", window_changed=False, expired=False)
+                    return False
             try:
                 last = await asyncio.to_thread(self.fresh)
             except CaptureTransition:
                 return False
             if (
                 time.monotonic() - f.stamp < ttl
-                and header_only(f, last, cmd)
+                and isolated_banner(f, last, cmd, dual=dual)
                 and last.seq >= new.seq
                 and not changed(new, last, cmd)
             ):
-                self.event("header_revalidated")
+                self.event("edges_revalidated" if dual else "header_revalidated")
                 new, valid = last, True
         if not valid and cmd.startswith("T ") and self.pending_resume is None:
             self.stale_before_dispatch = True

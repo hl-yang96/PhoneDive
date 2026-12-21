@@ -127,7 +127,7 @@ class HeaderTest(unittest.IsolatedAsyncioTestCase):
 
         from PIL import ImageDraw
 
-        from phonedive.agent import header_only
+        from phonedive.agent import isolated_banner
 
         def frame(i, shade, window="form"):
             im = Image.new("RGB", (288, 576), "white")
@@ -138,13 +138,13 @@ class HeaderTest(unittest.IsolatedAsyncioTestCase):
 
         a, b, c = frame(1, "black"), frame(2, "white"), frame(3, "white")
         cmd = "T 60 240"
-        self.assertTrue(header_only(a, b, cmd))
+        self.assertTrue(isolated_banner(a, b, cmd))
         # The complete 72px-high inspection box must clear the header.
-        self.assertTrue(header_only(a, b, "T 60 180"))
-        self.assertFalse(header_only(a, b, "T 60 179"))
-        self.assertFalse(header_only(a, b, "T 60 50"))
-        self.assertFalse(header_only(a, b, "N"))
-        self.assertFalse(header_only(a, frame(3, "white", "other"), cmd))
+        self.assertTrue(isolated_banner(a, b, "T 60 180"))
+        self.assertFalse(isolated_banner(a, b, "T 60 179"))
+        self.assertFalse(isolated_banner(a, b, "T 60 50"))
+        self.assertFalse(isolated_banner(a, b, "N"))
+        self.assertFalse(isolated_banner(a, frame(3, "white", "other"), cmd))
         driver = Android(
             None,
             SimpleNamespace(latest=lambda: (1, a.stamp, a.image)),
@@ -169,3 +169,42 @@ class HeaderTest(unittest.IsolatedAsyncioTestCase):
                 await driver.valid(a, cmd)
         driver.supervised_cart = True
         self.assertFalse(await driver.valid(a, cmd))
+
+    async def test_dual_banners_require_matching_label_and_fresh_stationary_frame(self):
+        from unittest.mock import patch
+
+        from PIL import ImageDraw
+
+        from phonedive.agent import isolated_banner
+
+        def make(seq, color):
+            im = Image.new("RGB", (288, 576), "white")
+            d = ImageDraw.Draw(im)
+            d.rectangle((0, 28, 287, 82), fill=color)
+            d.rectangle((0, 454, 220, 498), fill=color)
+            d.rectangle((44, 180, 120, 223), fill="black")
+            return Frame(seq, time.monotonic() - 1 + seq / 10, im, "form")
+
+        a, b, c = make(1, "black"), make(2, "white"), make(3, "white")
+        cmd = "T 80 195"
+        self.assertFalse(isolated_banner(a, b, cmd))
+        self.assertTrue(isolated_banner(a, b, cmd, dual=True))
+        self.assertFalse(isolated_banner(a, b, "T 80 454", dual=True))
+        driver = Android(
+            None,
+            SimpleNamespace(latest=lambda: (1, a.stamp, a.image)),
+            None,
+            lambda *args, **kw: None,
+        )
+        rows = [dict(text="城市", bounds=[44, 183, 120, 213])]
+        driver.audit = asyncio.create_task(asyncio.sleep(0, result=rows))
+        for label, expected in [("日期", False), ("城市", True)]:
+            frames = iter([b, c])
+            driver.fresh = lambda: next(frames)
+            with patch(
+                "phonedive.agent.inspect_screen",
+                return_value=[dict(rows[0], text=label)],
+            ):
+                self.assertEqual(await driver.valid(a, cmd), expected)
+        ImageDraw.Draw(c.image).rectangle((40, 530, 100, 544), fill="red")
+        self.assertFalse(isolated_banner(a, c, cmd, dual=True))

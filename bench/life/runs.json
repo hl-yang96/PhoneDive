@@ -2058,5 +2058,142 @@
     "completion": null,
     "coverage": null,
     "reason": "adapter_error"
+  },
+  {
+    "mode": "codex",
+    "case": "lake",
+    "protocol": "life-v2",
+    "model": "gpt-6.1-terra",
+    "elapsed_s": 1134.305,
+    "actions": 90,
+    "median_gap_s": 8.716,
+    "observations": 128,
+    "requests": 1,
+    "receipts": 1,
+    "input_tokens": 18125375,
+    "cached_tokens": 18007512,
+    "output_tokens": 15592,
+    "expired_hints": null,
+    "supervised_wait_s": 0,
+    "verdict": "partial",
+    "run": "c2c",
+    "revision": "602c19b",
+    "en": "Four fare details, two driving routes, three nights for two. Contradictory A arrival in opening statement. No airport commute evidence, weather, car quote or full budget.",
+    "zh": "四段报价、两条驾车路线和三晚双人房。开头误写 A 抵达日，与表格相矛盾。缺机场通勤依据、天气、租车报价和总预算。",
+    "completion": 65.4,
+    "coverage": 69.2,
+    "reason": "missing_fields",
+    "delivered": true,
+    "items": [
+      [
+        2,
+        2,
+        [
+          126.2,
+          287.2
+        ]
+      ],
+      [
+        2,
+        2,
+        [
+          163.5,
+          382.4
+        ]
+      ],
+      [
+        1,
+        1,
+        [
+          126.2,
+          163.5,
+          382.4
+        ]
+      ],
+      [
+        1,
+        2,
+        [
+          126.2,
+          163.5,
+          287.2,
+          382.4
+        ]
+      ],
+      [
+        2,
+        2,
+        [
+          692.9,
+          868.1,
+          934.6
+        ]
+      ],
+      [
+        1,
+        1,
+        [
+          619,
+          628.6
+        ]
+      ],
+      [
+        2,
+        2,
+        [
+          923.3,
+          934.6
+        ]
+      ],
+      [
+        2,
+        2,
+        [
+          816,
+          835.9,
+          859.2,
+          868.1
+        ]
+      ],
+      [
+        1,
+        1,
+        [
+          868.1
+        ]
+      ],
+      [
+        1,
+        1,
+        [
+          1001.3,
+          1026.1
+        ]
+      ],
+      [
+        0,
+        0,
+        []
+      ],
+      [
+        1,
+        1,
+        [
+          619,
+          868.1
+        ]
+      ],
+      [
+        1,
+        1,
+        [
+          126.2,
+          163.5,
+          287.2,
+          382.4,
+          868.1
+        ]
+      ]
+    ]
   }
 ]

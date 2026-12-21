@@ -13,14 +13,14 @@
 |End-to-end task|Codex CLI|PhoneDive|Paired speedup|
 |---|---|---|---|
 |Movie date and last train|86.4 / 100 · 629.2s|86.4 / 100 · 528.2s|1.191×|
-|New Year at Sayram Lake|Awaiting run|73.1 / 100|—|
+|New Year at Sayram Lake|65.4 / 100|73.1 / 100|—|
 |Soy milk makers and cart|Awaiting run|No answer · evidence 13.6%|—|
 
 ### 02 · Desktop and mobile controllers
 
 |Controller|Integration|Passed / tested|Delivery (date / trip / shop)|Latency score|Token score|
 |---|---|---|---|---|---|
-|Codex CLI|CLI|1/1|86.4 / — / —|Date vs PhoneDive 83.9|Date vs PhoneDive incomplete or incompatible|
+|Codex CLI|CLI|1/2|86.4 / 65.4 / —|Date vs PhoneDive 83.9|Date vs PhoneDive incomplete or incompatible|
 |[Skydive](https://openai.com/index/meet-skydive/)|Mac mirror|—|— / — / —|—|—|
 |[Freefall](https://github.com/walidboulanouar/freefall)|Android port|0/1|0 / — / —|—|—|
 |[Linger-Skydive](https://github.com/simplexai-labs/linger-skydive)|Android port|—|— / — / —|—|—|
@@ -61,6 +61,7 @@ Tables show the latest reviewed attempt per controller on the second brief. Unpa
 |p2c · PhoneDive|Trip|602.8s|73.1 / 73.1|≥ 459,570 / 1,895,552 / 6,520|Both flight windows, ground routes, one hotel night and snow fallback. No daily forecast, rental quote or full budget. Flights retained two filters.|
 |c2 · Codex CLI|Trip|44.0s|—|18,660 / 129,054 / 833|Two undispatched taps on a loading form and a rotating header. Ambiguous bridge message caused CLI to stop. Excluded.|
 |c2b · Codex CLI|Trip|58.7s|—|11,583 / 279,719 / 1,135|Recovered two stale taps and revalidated a rotating header. CLI requested W 2, unsupported by the adapter. Excluded.|
+|c2c · Codex CLI|Trip|1134.3s|69.2 / 65.4|117,863 / 18,007,512 / 15,592|Four fare details, two driving routes, three nights for two. Contradictory A arrival in opening statement. No airport commute evidence, weather, car quote or full budget.|
 
 Times include waits before stops. ≥ marks partial receipts. Retrospective scores are diagnostic. Adapter and device interruptions are unscored.
 
