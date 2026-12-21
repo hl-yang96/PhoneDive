@@ -127,6 +127,21 @@ def reject_private_form(rows):
         raise RuntimeError("protected action")
 
 
+def shield_suggestions(image, rows):
+    # Keep the raw device pixels only in memory for stale-action checks.
+    # Coordinates are fractions so thumbnails inherit the same exclusions.
+    bounds = []
+    for row in rows:
+        if re.search(
+            r"(?:已同步|根据).{0,8}(?:住宿|酒店|机票|火车票)订单",
+            "".join(row["text"].split()),
+        ):
+            top = row["bounds"][1] / image.height
+            bounds.append((max(0, top - 0.014), min(1, top + 0.128)))
+    if bounds:
+        image.info["phonedive_hidden"] = tuple(bounds)
+
+
 def clipped_offer(frame, rows, cmd):
     """A price summary plus a cut-off action strip is not a safe tap target."""
     if not cmd.startswith("T "):
@@ -393,7 +408,9 @@ class Android:
         self.audit = asyncio.create_task(
             asyncio.to_thread(inspect_screen, f.image, self.tool)
         )
-        reject_private_form(await self.audit)
+        rows = await self.audit
+        reject_private_form(rows)
+        shield_suggestions(f.image, rows)
         return f
 
     async def wait_for_content(self, f, timeout=0.72, *, prior=None):
@@ -687,6 +704,11 @@ class Android:
 
     async def check_action(self, frame, rows, cmd):
         protect(rows, cmd)
+        if cmd.startswith("T ") and any(
+            lo <= int(cmd.split()[2]) / frame.image.height <= hi
+            for lo, hi in frame.image.info.get("phonedive_hidden", ())
+        ):
+            raise ProtectedTarget()
         if clipped_offer(frame, rows, cmd):
             raise ProtectedTarget()
 

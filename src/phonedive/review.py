@@ -8,10 +8,12 @@ import re
 
 import httpx
 
+from .runtime import model_image
+
 
 def _image(frame):
     buf = io.BytesIO()
-    frame.save(buf, "JPEG", quality=89)
+    model_image(frame).save(buf, "JPEG", quality=89)
     return {
         "type": "input_image",
         "image_url": "data:image/jpeg;base64,"

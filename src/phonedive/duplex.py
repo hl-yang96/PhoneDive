@@ -14,7 +14,7 @@ from .guard import ProtectedTarget
 from .hedge import hedged
 from .resume import RULE as VISIT_RULE
 from .resume import Resume, split_visit, visit_targets
-from .runtime import grid
+from .runtime import grid, model_image
 from .scan import delta
 from .wheel import moved
 
@@ -369,6 +369,7 @@ async def stream(
     supervised_cart=False,
 ):
     def encode(frame):
+        frame = model_image(frame)
         buf = io.BytesIO()
         if instructions and not local:
             frame.quantize(colors=64, method=2).save(buf, "PNG")

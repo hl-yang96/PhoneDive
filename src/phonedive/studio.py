@@ -15,13 +15,13 @@ from pathlib import Path
 
 import httpx
 
-from .agent import Android, inspect_screen, protect
+from .agent import Android, inspect_screen, protect, shield_suggestions
 from .continuation import Continuation, PlannerContinuation, api_key
 from .device import CACHE, NoFocus, Phone, select, server
 from .duplex import RULE, Frame, run, stable_page_body, stream
 from .readiness import placeholders
 from .review import check_answer, checked_synthesis
-from .runtime import grid, mask
+from .runtime import grid, mask, model_image
 from .scan import delta
 from .tracks import Tracks, compatible
 from .video import Video
@@ -90,7 +90,7 @@ async def cli_turn(im, task, history, deep, prior=()):
         attachments = []
         for index, frame in enumerate([*prior, im]):
             name = f"frame-{index}.jpg"
-            frame.save(path / name, quality=90)
+            model_image(frame).save(path / name, quality=90)
             attachments.extend(["-i", name])
         prompt = (
             (
@@ -286,6 +286,7 @@ class StudioDriver(Android):
                 continue
             rows = await asyncio.to_thread(inspect_screen, new.image, self.tool)
             protect(rows, "F")
+            shield_suggestions(new.image, rows)
             await asyncio.to_thread(check.check)
             audited = Frame(new.seq, new.stamp, new.image, check.window)
             latest = self.latest()

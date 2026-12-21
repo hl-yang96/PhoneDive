@@ -11,6 +11,20 @@ from .guard import compare
 clock = time.monotonic
 
 
+def model_image(im):
+    """Remove known personal suggestion bands from outgoing images only."""
+    bands = im.info.get("phonedive_hidden", ())
+    if not bands:
+        return im
+    clean = im.copy()
+    pen = ImageDraw.Draw(clean)
+    for lo, hi in bands:
+        pen.rectangle(
+            (0, int(lo * im.height), im.width, int(hi * im.height)), fill="white"
+        )
+    return clean
+
+
 def mask(im):
     im = im.copy()
     d = ImageDraw.Draw(im)

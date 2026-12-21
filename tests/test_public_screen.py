@@ -33,3 +33,24 @@ class PublicScreenTest(unittest.IsolatedAsyncioTestCase):
         await Android.check_action(
             None, frame, [{**rows[0], "text": "播放列表"}], "T 521 1199"
         )
+
+    async def test_synced_order_hidden_in_both_sizes_and_not_tappable(self):
+        from phonedive.agent import shield_suggestions
+        from phonedive.runtime import model_image
+
+        rows = [{"text": "已同步您的住宿订单", "bounds": [40, 664, 402, 693]}]
+        im = Image.new("RGB", (576, 1280), "black")
+        shield_suggestions(im, rows)
+        for sample in (im, im.resize((288, 640))):
+            clean = model_image(sample)
+            self.assertEqual(
+                clean.getpixel((50, round(sample.height * 0.59))), (255, 255, 255)
+            )
+            self.assertEqual(
+                clean.getpixel((50, round(sample.height * 0.75))), (0, 0, 0)
+            )
+        self.assertEqual(im.getpixel((50, 760)), (0, 0, 0))
+        with self.assertRaises(ProtectedTarget):
+            await Android.check_action(
+                None, SimpleNamespace(image=im), rows, "T 250 760"
+            )
