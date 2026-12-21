@@ -12,6 +12,13 @@ from PIL import Image
 _PIXEL_DELTA = 24
 
 
+class ProtectedTarget(RuntimeError):
+    """An individual proposed touch was rejected strictly before dispatch."""
+
+    def __init__(self):
+        super().__init__("protected action")
+
+
 def _difference(old: Image.Image, new: Image.Image) -> np.ndarray:
     a = np.asarray(old.convert("RGB"), dtype=np.int16)
     b = np.asarray(new.convert("RGB"), dtype=np.int16)

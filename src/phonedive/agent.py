@@ -27,6 +27,7 @@ from .duplex import (
     stable_page_body,
     stream,
 )
+from .guard import ProtectedTarget
 from .paging import drag, page
 from .readiness import dim_overlay, placeholders
 from .record import Recording
@@ -81,7 +82,7 @@ class MetricOverlap(RuntimeError):
 def protect(rows, cmd):
     if not rows:
         raise RuntimeError("unreadable screen")
-    metric = False
+    metric = denied = False
     for row in rows:
         text = row["text"].replace(" ", "")
         if re.search(
@@ -107,7 +108,11 @@ def protect(rows, cmd):
                 ):
                     metric = True
                     continue
-                raise RuntimeError("protected action")
+                # Scan the remaining labels too. A page-wide veto must win
+                # even if a protected button happens to be the first OCR row.
+                denied = True
+    if denied:
+        raise ProtectedTarget()
     if metric:
         raise MetricOverlap("protected action near metric")
 

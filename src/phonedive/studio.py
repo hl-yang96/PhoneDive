@@ -48,6 +48,8 @@ LABELS = {
     "observe": "读取界面",
     "first_token": "收到模型输出",
     "cancel": "画面变化，撤销上一步计划",
+    "replan_requested": "当前路径受阻，重新安排剩余任务",
+    "coverage_updated": "已更新各项任务的完成进度",
     "coverage_start": "检查是否查全各项依据",
     "coverage_gap": "仍缺关键依据，继续查询",
     "review_start": "核对原图与任务要求",
@@ -741,6 +743,7 @@ class Console:
                         overlap=overlap,
                         deliberate=deep,
                         controller=bool(slow),
+                        checklist=slow.coverage if slow else "",
                         stream_final=mode == "api",
                         event=self.event,
                     )
