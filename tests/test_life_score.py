@@ -60,3 +60,32 @@ class GradingTest(unittest.TestCase):
                 dict(a, protocol="life-v2", mode="phonedive"),
             )
         )
+
+    def test_unmatched_times_only_in_diagnostics(self):
+        from bench.life.report import tables
+
+        def row(points, mode):
+            return dict(
+                self.score(points),
+                protocol="life-v2",
+                mode=mode,
+                run=mode,
+                zh="说明",
+                en="note",
+                cached_tokens=0,
+            )
+
+        for zh in (True, False):
+            a, b = row(8, "codex"), row(9, "phonedive")
+            result = tables([a, b], zh)
+            main, logs = result.split("<details>")
+            self.assertNotIn("100.0s", main)
+            self.assertIn("100.0s", logs)
+            self.assertNotIn("1×", main)
+            main = tables([row(9, "codex"), b, row(9, "freefall")], zh).split(
+                "<details>"
+            )[0]
+            self.assertIn("100.0s", main)
+            self.assertIn("1×", main)
+            self.assertIn("vs Freefall 100", main)
+            self.assertIn("vs PhoneDive 100", main)

@@ -73,29 +73,35 @@ def tables(rows, zh):
             None,
         )
 
-    def value(row):
+    def value(row, comparable):
         if row is None:
             return tr("待复测", "Awaiting run")
-        return f"{row['completion']:g} / 100 · {row['elapsed_s']:.1f}s"
+        points = f"{row['completion']:g} / 100"
+        if comparable:
+            return f"{points} · {row['elapsed_s']:.1f}s"
+        if not row.get("delivered"):
+            return (
+                tr("未交付", "No answer")
+                + tr(" · 已查 ", " · evidence ")
+                + f"{row['coverage']:g}%"
+            )
+        return points + (" · " + tr("达标", "Pass") if row["verdict"] == "pass" else "")
 
-    comparisons = {}
     for task, title in zip(tasks, cases):
         a, b = choose(task, "codex"), choose(task, "phonedive")
         both = a and b and pair(a, b)
         speed = f"{both['speedup']:g}×" if both else "—"
-        lines.append(f"|{title}|{value(a)}|{value(b)}|{speed}|")
-        if both:
-            comparisons[task] = both
+        lines.append(f"|{title}|{value(a, both)}|{value(b, both)}|{speed}|")
     lines.extend(
         [
             "",
             tr("### 02 · 桌面与手机控制器", "### 02 · Desktop and mobile controllers"),
             "",
             tr(
-                "|控制器|接入方式|达标题数 / 已测|延迟分|用量分|",
-                "|Controller|Integration|Passed / tested|Latency score|Token score|",
+                "|控制器|接入方式|达标题数 / 已测|交付分（约会 / 旅行 / 选购）|延迟分|用量分|",
+                "|Controller|Integration|Passed / tested|Delivery (date / trip / shop)|Latency score|Token score|",
             ),
-            "|---|---|---|---|---|",
+            "|---|---|---|---|---|---|",
         ]
     )
     for mode, kind in zip(
@@ -116,27 +122,34 @@ def tables(rows, zh):
         for name, task, r in zip(labels, tasks, attempts):
             if not r:
                 continue
-            if mode == "phonedive":
-                obj = comparisons.get(task)
-                idx = 1
-            else:
-                b = choose(task, "phonedive")
-                obj = b and pair(r, b)
-                idx = 0
-            if obj:
-                ref = " vs CLI" if idx == 1 else " vs PhoneDive"
-                speed.append(f"{name}{ref} {obj['latency'][idx]:g}")
-                if obj["token_cost"] is not None:
-                    cost.append(f"{name}{ref} {obj['token_cost'][idx]:g}")
+            peers = (
+                [m for m in NAMES if m != mode]
+                if mode == "phonedive"
+                else ["phonedive"]
+            )
+            for peer in peers:
+                other = choose(task, peer)
+                obj = other and pair(r, other)
+                if obj:
+                    ref = NAMES[peer].split("]")[0].lstrip("[")
+                    speed.append(f"{name} vs {ref} {obj['latency'][0]:g}")
+                    if obj["token_cost"] is not None:
+                        cost.append(f"{name} vs {ref} {obj['token_cost'][0]:g}")
+                    else:
+                        cost.append(
+                            f"{name} vs {ref} "
+                            + tr("回执不全或口径不同", "incomplete or incompatible")
+                        )
+        points = " / ".join(f"{r['completion']:g}" if r else "—" for r in attempts)
         lines.append(
-            f"|{NAMES[mode]}|{kind}|{status}|{'<br>'.join(speed) or '—'}|{'<br>'.join(cost) or '—'}|"
+            f"|{NAMES[mode]}|{kind}|{status}|{points}|{'<br>'.join(speed) or '—'}|{'<br>'.join(cost) or '—'}|"
         )
     lines.extend(
         [
             "",
             tr(
-                "表中列出第二版题面每组最近一次已评分结果。— 表示不满足比较条件。延迟和用量按配对中较低值计 100 分。仅完整同模型回执可比较 token，用量不等同于账单。直取手机帧能省去完整桌面的外围像素，裁剪窗口也能减少冗余。实际费用仍取决于重试、缓存和模型价格。",
-                "Tables show the latest reviewed attempt per controller on the second brief. A dash means no eligible comparison. The lower time or usage in each pair scores 100. Token scores require complete receipts for the same model. Mobile capture avoids unrelated desktop pixels. Window cropping can help too. Bills depend on retries, caching and model pricing.",
+                "表中列出第二版题面每组最近一次已评分结果。未配对的停止用时仅在下方试跑记录中展示。— 表示无有效结果或不满足比较条件。延迟和用量按配对中较低值计 100 分。仅完整同模型回执可比较 token，用量不等同于账单。直取手机帧能省去完整桌面的外围像素，裁剪窗口也能减少冗余。实际费用仍取决于重试、缓存和模型价格。",
+                "Tables show the latest reviewed attempt per controller on the second brief. Unpaired times appear only in the diagnostic log below. A dash means no eligible result or comparison. The lower time or usage in each pair scores 100. Token scores require complete receipts for the same model. Mobile capture avoids unrelated desktop pixels. Window cropping can help too. Bills depend on retries, caching and model pricing.",
             ),
             "",
             tr(

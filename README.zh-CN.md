@@ -13,20 +13,20 @@
 |端到端任务|Codex CLI|PhoneDive|同题提速|
 |---|---|---|---|
 |周二约会与末班地铁|86.4 / 100 · 629.2s|86.4 / 100 · 528.2s|1.191×|
-|元旦赛里木湖|待复测|73.1 / 100 · 602.8s|—|
-|豆浆机口碑与加购|待复测|0 / 100 · 96.9s|—|
+|元旦赛里木湖|待复测|73.1 / 100|—|
+|豆浆机口碑与加购|待复测|未交付 · 已查 13.6%|—|
 
 ### 02 · 桌面与手机控制器
 
-|控制器|接入方式|达标题数 / 已测|延迟分|用量分|
-|---|---|---|---|---|
-|Codex CLI|原生 CLI|1/1|约会 vs PhoneDive 83.9|—|
-|[Skydive](https://openai.com/index/meet-skydive/)|Mac 投屏|—|—|—|
-|[Freefall](https://github.com/walidboulanouar/freefall)|Android 移植|0/1|—|—|
-|[Linger-Skydive](https://github.com/simplexai-labs/linger-skydive)|Android 移植|—|—|—|
-|PhoneDive|原生 Android|1/3|约会 vs CLI 100|—|
+|控制器|接入方式|达标题数 / 已测|交付分（约会 / 旅行 / 选购）|延迟分|用量分|
+|---|---|---|---|---|---|
+|Codex CLI|原生 CLI|1/1|86.4 / — / —|约会 vs PhoneDive 83.9|约会 vs PhoneDive 回执不全或口径不同|
+|[Skydive](https://openai.com/index/meet-skydive/)|Mac 投屏|—|— / — / —|—|—|
+|[Freefall](https://github.com/walidboulanouar/freefall)|Android 移植|0/1|0 / — / —|—|—|
+|[Linger-Skydive](https://github.com/simplexai-labs/linger-skydive)|Android 移植|—|— / — / —|—|—|
+|PhoneDive|原生 Android|1/3|86.4 / 73.1 / 0|约会 vs Codex CLI 100|约会 vs Codex CLI 回执不全或口径不同|
 
-表中列出第二版题面每组最近一次已评分结果。— 表示不满足比较条件。延迟和用量按配对中较低值计 100 分。仅完整同模型回执可比较 token，用量不等同于账单。直取手机帧能省去完整桌面的外围像素，裁剪窗口也能减少冗余。实际费用仍取决于重试、缓存和模型价格。
+表中列出第二版题面每组最近一次已评分结果。未配对的停止用时仅在下方试跑记录中展示。— 表示无有效结果或不满足比较条件。延迟和用量按配对中较低值计 100 分。仅完整同模型回执可比较 token，用量不等同于账单。直取手机帧能省去完整桌面的外围像素，裁剪窗口也能减少冗余。实际费用仍取决于重试、缓存和模型价格。
 
 [评分细则](bench/life/README.md) · [逐项记录](bench/life/runs.json)
 

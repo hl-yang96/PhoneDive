@@ -13,20 +13,20 @@
 |End-to-end task|Codex CLI|PhoneDive|Paired speedup|
 |---|---|---|---|
 |Movie date and last train|86.4 / 100 · 629.2s|86.4 / 100 · 528.2s|1.191×|
-|New Year at Sayram Lake|Awaiting run|73.1 / 100 · 602.8s|—|
-|Soy milk makers and cart|Awaiting run|0 / 100 · 96.9s|—|
+|New Year at Sayram Lake|Awaiting run|73.1 / 100|—|
+|Soy milk makers and cart|Awaiting run|No answer · evidence 13.6%|—|
 
 ### 02 · Desktop and mobile controllers
 
-|Controller|Integration|Passed / tested|Latency score|Token score|
-|---|---|---|---|---|
-|Codex CLI|CLI|1/1|Date vs PhoneDive 83.9|—|
-|[Skydive](https://openai.com/index/meet-skydive/)|Mac mirror|—|—|—|
-|[Freefall](https://github.com/walidboulanouar/freefall)|Android port|0/1|—|—|
-|[Linger-Skydive](https://github.com/simplexai-labs/linger-skydive)|Android port|—|—|—|
-|PhoneDive|Native Android|1/3|Date vs CLI 100|—|
+|Controller|Integration|Passed / tested|Delivery (date / trip / shop)|Latency score|Token score|
+|---|---|---|---|---|---|
+|Codex CLI|CLI|1/1|86.4 / — / —|Date vs PhoneDive 83.9|Date vs PhoneDive incomplete or incompatible|
+|[Skydive](https://openai.com/index/meet-skydive/)|Mac mirror|—|— / — / —|—|—|
+|[Freefall](https://github.com/walidboulanouar/freefall)|Android port|0/1|0 / — / —|—|—|
+|[Linger-Skydive](https://github.com/simplexai-labs/linger-skydive)|Android port|—|— / — / —|—|—|
+|PhoneDive|Native Android|1/3|86.4 / 73.1 / 0|Date vs Codex CLI 100|Date vs Codex CLI incomplete or incompatible|
 
-Tables show the latest reviewed attempt per controller on the second brief. A dash means no eligible comparison. The lower time or usage in each pair scores 100. Token scores require complete receipts for the same model. Mobile capture avoids unrelated desktop pixels. Window cropping can help too. Bills depend on retries, caching and model pricing.
+Tables show the latest reviewed attempt per controller on the second brief. Unpaired times appear only in the diagnostic log below. A dash means no eligible result or comparison. The lower time or usage in each pair scores 100. Token scores require complete receipts for the same model. Mobile capture avoids unrelated desktop pixels. Window cropping can help too. Bills depend on retries, caching and model pricing.
 
 [Scoring](bench/life/README.md) · [Per-check records](bench/life/runs.json)
 
