@@ -253,6 +253,7 @@ async def checked_synthesis(
     controller=False,
     stream_final=False,
     overlap=False,
+    overlap_long=False,
     checklist="",
 ):
     """Only a completed, independently approved synthesis can reach the caller."""
@@ -276,18 +277,20 @@ async def checked_synthesis(
     if not (controller or (deliberate and len(history) >= 12)):
         return await write()
 
-    # Only an audited last-detail transition can request overlap. Never send
+    # A short audited handoff or explicitly enabled multi-screen review. Never send
     # the operator's draft. Both calls are read-only and use a frozen snapshot.
     draft = None
     event("coverage_start")
     if controller and checklist:
         event("coverage_handoff")
     if (
-        overlap
+        (
+            (overlap and 1 < len(images) <= 6)
+            or (overlap_long and 6 < len(images) <= 16 and checklist)
+        )
         and controller
         and stream_final
         and answer == "ready"
-        and 1 < len(images) <= 6
     ):
         event("review_overlap")
         draft = asyncio.create_task(write())

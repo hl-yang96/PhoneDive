@@ -19,6 +19,8 @@ class ReviewOverlapTests(unittest.IsolatedAsyncioTestCase):
             event=Mock(),
             stream_final=True,
             overlap=True,
+            overlap_long=kw.get("long", False),
+            checklist=kw.get("checklist", ""),
         )
 
     async def test_both_lanes_agree_before_publication(self):
@@ -93,3 +95,23 @@ class ReviewOverlapTests(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual(await self.review(**kw), "MORE gap")
                 check.assert_awaited_once()
                 self.assertTrue(check.await_args.kwargs["audit"])
+
+    async def test_long_review_requires_checklist_and_audit(self):
+        for size, coverage, expect in [
+            (16, "options 2/2", True),
+            (16, "", False),
+            (17, "options 2/2", False),
+        ]:
+            started = asyncio.Event()
+
+            async def check(*args, started=started, **kw):
+                if kw.get("audit"):
+                    await asyncio.sleep(0)
+                    return "MORE verify"
+                started.set()
+                return "FINAL draft"
+
+            with patch("phonedive.review.check_answer", new=check):
+                answer = await self.review(size=size, long=True, checklist=coverage)
+            self.assertEqual(answer, "MORE verify")
+            self.assertEqual(started.is_set(), expect)

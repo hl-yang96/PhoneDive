@@ -742,6 +742,10 @@ class Console:
                         answer,
                         images,
                         overlap=overlap,
+                        overlap_long=mode == "api"
+                        and bool(slow)
+                        and not dev.supervised_cart
+                        and os.getenv("PHONEDIVE_PARALLEL_REVIEW", "0") == "1",
                         deliberate=deep,
                         controller=bool(slow),
                         checklist=slow.coverage if slow else "",
