@@ -12,7 +12,8 @@ class FlashTests(unittest.IsolatedAsyncioTestCase):
         for raw in [
             "T 300 550|T 450 900;",
             "B|offer;",
-            "Z 200 400;",
+            "Z 200 400;B;",
+            "Z 200 400|ready;",
             "T 3 4;B;",
             "A 1;",
             "F done;",
@@ -21,7 +22,8 @@ class FlashTests(unittest.IsolatedAsyncioTestCase):
                 catalog_action(raw, size)
         for raw in ["N;", "W;", "B;", "P;", "!;", "X blocked;"]:
             self.assertEqual(catalog_action(raw, size), raw)
-        self.assertEqual(catalog_action("T 500 250;", size), "T 288 320;")
+        for op in ("T", "Z"):
+            self.assertEqual(catalog_action(f"{op} 500 250;", size), f"{op} 288 320;")
 
     def test_pixel_conversion_and_truncated_commands(self):
         for text, expected in [
