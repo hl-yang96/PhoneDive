@@ -24,6 +24,7 @@ phonedive = "phonedive.cli:main"
 phonedive-voice = "phonedive.voice:main"
 phonedive-agent = "phonedive.agent:main"
 phonedive-studio = "phonedive.studio:main"
+phonedive-ios = "phonedive.ios:main"
 [tool.setuptools.packages.find]
 where = ["src"]
 
