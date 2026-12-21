@@ -23,11 +23,15 @@
 ```bash
 python -m pip install -e .
 phonedive-ios doctor
+# 可选，列出已配对的 iPhone 真机，核对机型、传输方式和连接状态
+phonedive-ios devices
 # 两个端口已转发至本机，目标 App 已打开
 phonedive-ios probe --bundle com.apple.Preferences --seconds 10
 # 隔离测试网示例，替换为自己的测试机地址
 phonedive-ios probe --trusted-lan --host 192.168.1.25 --bundle com.apple.Preferences
 ```
+
+devices 仅查询本机的配对设备列表，排除模拟器，隐藏私人设备名和标识符。多台真机会给出提醒，不自动选择。连接状态只代表开发连接，控制服务需单独检查。
 
 probe 不创建控制会话、不向模型发图、不保存画面。帧率是本地解码后的接收频率，可能包含重复画面。p95 是帧间隔的第 95 百分位，不能用来估算点击响应或模型任务耗时。
 

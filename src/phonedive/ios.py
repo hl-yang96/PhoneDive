@@ -348,7 +348,7 @@ def main():
     parser = argparse.ArgumentParser(
         description="Experimental iOS driver for an already running, dedicated WebDriverAgent"
     )
-    parser.add_argument("command", choices=["doctor", "probe", "run"])
+    parser.add_argument("command", choices=["doctor", "devices", "probe", "run"])
     parser.add_argument("--host", default="127.0.0.1")
     parser.add_argument(
         "--trusted-lan",
@@ -368,6 +368,11 @@ def main():
         help="Send observations to OpenAI and allow touch actions",
     )
     args = parser.parse_args()
+    if args.command == "devices":
+        from .ios_devices import list_devices
+
+        list_devices()
+        return
     if args.command == "doctor":
         import shutil
         import subprocess
