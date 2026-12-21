@@ -1,0 +1,783 @@
+{
+  "runs": [
+    {
+      "run": "flash35",
+      "model": "qwen3.5-flash",
+      "time": 46.1808,
+      "status": "部分完成",
+      "applied": [
+        2.3222,
+        3.8805,
+        5.7923,
+        10.4468,
+        12.0113,
+        14.4242,
+        15.7721,
+        22.3322,
+        23.9454,
+        28.0409,
+        29.718,
+        31.4585
+      ],
+      "gap": 1.741,
+      "cancels": 4,
+      "handoff": [],
+      "review": [],
+      "frames": [],
+      "synthesis": [],
+      "retries": [],
+      "openai_tokens": 13773,
+      "usd": 0.01449,
+      "bailian": [
+        49883,
+        302
+      ],
+      "flash_latency": [
+        0.6575,
+        0.4759,
+        0.5568,
+        0.7257,
+        0.6241,
+        0.8248,
+        0.6435,
+        0.4573,
+        0.3875,
+        0.3551,
+        0.4266,
+        0.4393,
+        0.5906,
+        0.5675,
+        0.3331,
+        0.7415,
+        0.3487,
+        0.947,
+        0.6068
+      ],
+      "flash_median": 0.568,
+      "escalation": [],
+      "cny": 0.0105806,
+      "handoff_check": [],
+      "verdict": [],
+      "first_model_applied": 12,
+      "ops": [
+        "T",
+        "W",
+        "T",
+        "B",
+        "T",
+        "B",
+        "T",
+        "B",
+        "T",
+        "T",
+        "B",
+        "T"
+      ],
+      "escalation_reason": null,
+      "flash_requests": 19,
+      "flash_receipts": 19
+    },
+    {
+      "run": "clean35",
+      "model": "qwen3.5-flash",
+      "time": 34.6862,
+      "status": "部分完成",
+      "applied": [
+        2.5487,
+        5.661,
+        6.9517,
+        8.5628,
+        9.6832,
+        12.532,
+        14.9431
+      ],
+      "gap": 2.011,
+      "cancels": 1,
+      "handoff": [],
+      "review": [
+        16.6423,
+        22.6374,
+        26.4869
+      ],
+      "frames": [
+        1,
+        1,
+        1
+      ],
+      "synthesis": [],
+      "retries": [],
+      "openai_tokens": 18581,
+      "usd": 0.02015,
+      "bailian": [
+        16422,
+        82
+      ],
+      "flash_latency": [
+        1.5015,
+        0.5443,
+        0.5751,
+        0.4779,
+        0.5351,
+        0.5112,
+        0.3457,
+        0.4676,
+        0.5075,
+        0.5341,
+        0.306,
+        0.3083
+      ],
+      "flash_median": 0.509,
+      "escalation": [],
+      "cny": 0.0034484,
+      "handoff_check": [],
+      "verdict": [],
+      "first_model_applied": 7,
+      "ops": [
+        "T",
+        "T",
+        "T",
+        "T",
+        "T",
+        "P",
+        "P"
+      ],
+      "escalation_reason": null,
+      "flash_requests": 12,
+      "flash_receipts": 12
+    },
+    {
+      "run": "retain35",
+      "model": "qwen3.5-flash",
+      "time": 31.9488,
+      "status": "已停止",
+      "applied": [
+        2.061,
+        6.0569,
+        11.1304,
+        11.9483,
+        13.2009,
+        14.532,
+        17.4265,
+        19.6122,
+        21.2235,
+        24.1047,
+        28.6698,
+        29.5783
+      ],
+      "gap": 2.186,
+      "cancels": 4,
+      "handoff": [],
+      "review": [],
+      "frames": [],
+      "synthesis": [],
+      "retries": [],
+      "openai_tokens": 11544,
+      "usd": 0.01111,
+      "bailian": [
+        24036,
+        128
+      ],
+      "flash_latency": [
+        0.9261,
+        0.4622,
+        1.4297,
+        0.432,
+        0.4742,
+        0.3255,
+        0.5457,
+        0.6787,
+        0.4339,
+        0.5418,
+        0.5746,
+        0.5221,
+        0.6461,
+        0.6455,
+        0.3107,
+        0.4361,
+        0.3335
+      ],
+      "flash_median": 0.522,
+      "escalation": [],
+      "cny": 0.0050632,
+      "handoff_check": [],
+      "verdict": [],
+      "first_model_applied": 12,
+      "ops": [
+        "T",
+        "T",
+        "N",
+        "B",
+        "T",
+        "T",
+        "B",
+        "T",
+        "T",
+        "T",
+        "N",
+        "T"
+      ],
+      "escalation_reason": null,
+      "flash_requests": 17,
+      "flash_receipts": 17
+    },
+    {
+      "run": "mix35",
+      "model": "qwen3.5-flash",
+      "time": 10.4895,
+      "status": "部分完成",
+      "applied": [
+        1.8142
+      ],
+      "gap": null,
+      "cancels": 0,
+      "handoff": [],
+      "review": [],
+      "frames": [],
+      "synthesis": [],
+      "retries": [],
+      "openai_tokens": 3389,
+      "usd": 0.00593,
+      "bailian": [
+        3617,
+        32
+      ],
+      "flash_latency": [
+        0.6984,
+        0.6777,
+        0.5025
+      ],
+      "flash_median": 0.678,
+      "escalation": [],
+      "cny": 0.0007874,
+      "handoff_check": [],
+      "verdict": [],
+      "first_model_applied": 1,
+      "ops": [
+        "T"
+      ],
+      "escalation_reason": null,
+      "flash_requests": 3,
+      "flash_receipts": 3
+    },
+    {
+      "run": "route35",
+      "model": "qwen3.5-flash",
+      "time": 27.548,
+      "status": "已完成",
+      "applied": [
+        4.3489,
+        11.2454,
+        17.2438
+      ],
+      "gap": 6.447,
+      "cancels": 3,
+      "handoff": [],
+      "review": [
+        19.6402
+      ],
+      "frames": [
+        4
+      ],
+      "synthesis": [],
+      "retries": [],
+      "openai_tokens": 34194,
+      "usd": 0.03462,
+      "bailian": [
+        1167,
+        18
+      ],
+      "flash_latency": [
+        0.5993
+      ],
+      "flash_median": 0.599,
+      "escalation": [
+        2.0027
+      ],
+      "cny": 0.0002694,
+      "handoff_check": [
+        18.3111
+      ],
+      "verdict": [
+        26.5409
+      ],
+      "first_model_applied": 0,
+      "ops": [
+        "T",
+        "T",
+        "T"
+      ],
+      "escalation_reason": "withheld",
+      "flash_requests": 1,
+      "flash_receipts": 1
+    },
+    {
+      "run": "baseline",
+      "model": "gpt-6.1-terra",
+      "time": 26.6006,
+      "status": "已完成",
+      "applied": [
+        3.8836,
+        8.9293,
+        15.0656
+      ],
+      "gap": 5.591,
+      "cancels": 3,
+      "handoff": [],
+      "review": [
+        17.3337
+      ],
+      "frames": [
+        4
+      ],
+      "synthesis": [],
+      "retries": [],
+      "openai_tokens": 36811,
+      "usd": 0.03128,
+      "bailian": [
+        0,
+        0
+      ],
+      "flash_latency": [],
+      "flash_median": null,
+      "escalation": [],
+      "cny": 0.0,
+      "handoff_check": [
+        16.0878
+      ],
+      "verdict": [
+        25.5929
+      ],
+      "first_model_applied": 3,
+      "ops": [
+        "T",
+        "T",
+        "T"
+      ],
+      "escalation_reason": null,
+      "flash_requests": 0,
+      "flash_receipts": 0
+    },
+    {
+      "run": "direct",
+      "model": "gpt-6.1-terra",
+      "time": 60.4441,
+      "status": "已完成",
+      "applied": [
+        3.8416,
+        5.7116,
+        11.1084,
+        17.8055
+      ],
+      "gap": 5.397,
+      "cancels": 3,
+      "handoff": [
+        18.8503
+      ],
+      "review": [
+        18.8943
+      ],
+      "frames": [
+        5
+      ],
+      "synthesis": [],
+      "retries": [
+        53.327
+      ],
+      "openai_tokens": 39673,
+      "usd": 0.02803,
+      "bailian": [
+        0,
+        0
+      ],
+      "flash_latency": [],
+      "flash_median": null,
+      "escalation": [],
+      "cny": 0.0,
+      "handoff_check": [
+        18.8503
+      ],
+      "verdict": [
+        59.4406
+      ],
+      "first_model_applied": 4,
+      "ops": [
+        "T",
+        "T",
+        "T",
+        "T"
+      ],
+      "escalation_reason": null,
+      "flash_requests": 0,
+      "flash_receipts": 0
+    },
+    {
+      "run": "hybrid38",
+      "model": "qwen3.8-flash",
+      "time": 23.7386,
+      "status": "已完成",
+      "applied": [
+        2.9469,
+        8.3605,
+        14.8644
+      ],
+      "gap": 5.959,
+      "cancels": 2,
+      "handoff": [
+        15.8615
+      ],
+      "review": [
+        15.9153
+      ],
+      "frames": [
+        4
+      ],
+      "synthesis": [],
+      "retries": [],
+      "openai_tokens": 25192,
+      "usd": 0.02618,
+      "bailian": [
+        1167,
+        11
+      ],
+      "flash_latency": [
+        1.8447
+      ],
+      "flash_median": 1.845,
+      "escalation": [
+        3.4211
+      ],
+      "cny": 0.0009633,
+      "handoff_check": [
+        15.8615
+      ],
+      "verdict": [
+        22.7295
+      ],
+      "first_model_applied": 1,
+      "ops": [
+        "T",
+        "T",
+        "T"
+      ],
+      "escalation_reason": "navigation_budget",
+      "flash_requests": 1,
+      "flash_receipts": 1
+    },
+    {
+      "run": "stream35",
+      "model": "qwen3.5-flash",
+      "time": 0.0368,
+      "status": "已停止",
+      "applied": [],
+      "gap": null,
+      "cancels": 0,
+      "handoff": [],
+      "review": [],
+      "frames": [],
+      "synthesis": [],
+      "retries": [],
+      "openai_tokens": 0,
+      "usd": 0,
+      "bailian": [
+        0,
+        0
+      ],
+      "flash_latency": [],
+      "flash_median": null,
+      "escalation": [],
+      "cny": 0.0,
+      "handoff_check": [],
+      "verdict": [],
+      "first_model_applied": 0,
+      "ops": [],
+      "escalation_reason": null,
+      "flash_requests": 0,
+      "flash_receipts": 0
+    },
+    {
+      "run": "stream38",
+      "model": "qwen3.8-flash",
+      "time": 26.3778,
+      "status": "已完成",
+      "applied": [
+        1.9883,
+        7.3397,
+        14.2253
+      ],
+      "gap": 6.119,
+      "cancels": 2,
+      "handoff": [
+        15.7227
+      ],
+      "review": [
+        15.7765
+      ],
+      "frames": [
+        4
+      ],
+      "synthesis": [
+        23.1078
+      ],
+      "retries": [],
+      "openai_tokens": 25394,
+      "usd": 0.02685,
+      "bailian": [
+        1167,
+        11
+      ],
+      "flash_latency": [
+        0.8905
+      ],
+      "flash_median": 0.89,
+      "escalation": [
+        2.4601
+      ],
+      "cny": 0.0009633,
+      "handoff_check": [
+        15.7227
+      ],
+      "verdict": [
+        25.3733
+      ],
+      "first_model_applied": 1,
+      "ops": [
+        "T",
+        "T",
+        "T"
+      ],
+      "escalation_reason": "navigation_budget",
+      "flash_requests": 1,
+      "flash_receipts": 1
+    },
+    {
+      "run": "retry35",
+      "model": "qwen3.5-flash",
+      "time": 24.5842,
+      "status": "已完成",
+      "applied": [
+        3.9126,
+        9.1939,
+        15.795
+      ],
+      "gap": 5.941,
+      "cancels": 2,
+      "handoff": [
+        16.8129
+      ],
+      "review": [
+        16.8737
+      ],
+      "frames": [
+        4
+      ],
+      "synthesis": [
+        21.6205
+      ],
+      "retries": [],
+      "openai_tokens": 28756,
+      "usd": 0.02907,
+      "bailian": [
+        1167,
+        6
+      ],
+      "flash_latency": [
+        0.4352
+      ],
+      "flash_median": 0.435,
+      "escalation": [
+        1.8095
+      ],
+      "cny": 0.0002454,
+      "handoff_check": [
+        16.8129
+      ],
+      "verdict": [
+        23.5764
+      ],
+      "first_model_applied": 0,
+      "ops": [
+        "T",
+        "T",
+        "T"
+      ],
+      "escalation_reason": "withheld",
+      "flash_requests": 1,
+      "flash_receipts": 1
+    },
+    {
+      "run": "streamterra",
+      "model": "gpt-6.1-terra",
+      "time": 27.7779,
+      "status": "已完成",
+      "applied": [
+        4.2141,
+        6.8731,
+        10.9667,
+        17.4174
+      ],
+      "gap": 4.094,
+      "cancels": 2,
+      "handoff": [
+        18.4377
+      ],
+      "review": [
+        18.4957
+      ],
+      "frames": [
+        4
+      ],
+      "synthesis": [
+        24.7777
+      ],
+      "retries": [],
+      "openai_tokens": 32268,
+      "usd": 0.03064,
+      "bailian": [
+        0,
+        0
+      ],
+      "flash_latency": [],
+      "flash_median": null,
+      "escalation": [],
+      "cny": 0.0,
+      "handoff_check": [
+        18.4377
+      ],
+      "verdict": [
+        26.7701
+      ],
+      "first_model_applied": 4,
+      "ops": [
+        "T",
+        "W",
+        "T",
+        "T"
+      ],
+      "escalation_reason": null,
+      "flash_requests": 0,
+      "flash_receipts": 0
+    }
+  ],
+  "planner": [
+    {
+      "variant": "old",
+      "stage": 2,
+      "s": 5.357,
+      "prices": 2,
+      "valid": true,
+      "review": false,
+      "output": 127,
+      "usd": 0.0028167
+    },
+    {
+      "variant": "expanded",
+      "stage": 2,
+      "s": 6.617,
+      "prices": 4,
+      "valid": true,
+      "review": false,
+      "output": 293,
+      "usd": 0.0039017
+    },
+    {
+      "variant": "tight",
+      "stage": 2,
+      "s": 6.875,
+      "prices": 4,
+      "valid": true,
+      "review": false,
+      "output": 221,
+      "usd": 0.0036068
+    },
+    {
+      "variant": "old",
+      "stage": 3,
+      "s": 5.178,
+      "prices": 0,
+      "valid": true,
+      "review": false,
+      "output": 117,
+      "usd": 0.0032368
+    },
+    {
+      "variant": "expanded",
+      "stage": 3,
+      "s": 4.922,
+      "prices": 4,
+      "valid": true,
+      "review": false,
+      "output": 278,
+      "usd": 0.0042968
+    },
+    {
+      "variant": "tight",
+      "stage": 3,
+      "s": 6.277,
+      "prices": 4,
+      "valid": true,
+      "review": false,
+      "output": 216,
+      "usd": 0.0040517
+    },
+    {
+      "variant": "old",
+      "stage": 4,
+      "s": 3.329,
+      "prices": 0,
+      "valid": true,
+      "review": true,
+      "output": 89,
+      "usd": 0.003568
+    },
+    {
+      "variant": "expanded",
+      "stage": 4,
+      "s": 4.233,
+      "prices": 4,
+      "valid": true,
+      "review": true,
+      "output": 220,
+      "usd": 0.004478
+    },
+    {
+      "variant": "tight",
+      "stage": 4,
+      "s": 5.634,
+      "prices": 4,
+      "valid": true,
+      "review": true,
+      "output": 192,
+      "usd": 0.004403
+    },
+    {
+      "variant": "old",
+      "stage": 1,
+      "s": 5.775,
+      "prices": 0,
+      "valid": true,
+      "review": false,
+      "output": 145,
+      "usd": 0.002438
+    },
+    {
+      "variant": "expanded",
+      "stage": 1,
+      "s": 3.929,
+      "prices": 0,
+      "valid": true,
+      "review": false,
+      "output": 236,
+      "usd": 0.003148
+    },
+    {
+      "variant": "tight",
+      "stage": 1,
+      "s": 4.521,
+      "prices": 0,
+      "valid": true,
+      "review": false,
+      "output": 193,
+      "usd": 0.002998
+    }
+  ]
+}
