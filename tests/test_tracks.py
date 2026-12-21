@@ -688,6 +688,32 @@ class TrackTests(unittest.IsolatedAsyncioTestCase):
         closeout.assert_awaited_once_with([("B", "public fact")], [self.frame.image])
         self.assertIn("strategy_review", [k for k, _ in self.events])
 
+    async def test_queued_first_delta_must_have_arrived_by_deadline(self):
+        from phonedive.tracks import ActorSilence
+
+        async def planner(*args):
+            yield ""
+            await asyncio.sleep(0.05)
+            yield "T 11 22;"
+
+        self.tr.first_delta_timeout = 0.01
+        stream, reader = self.tr.pump(planner, self.tr.request(self.frame, []), [])
+        await reader  # the consumer was descheduled until the entire reply arrived
+        with self.assertRaises(ActorSilence):
+            await anext(stream)
+        self.assertEqual([k for k, _ in self.events].count("actor_silent"), 1)
+
+    async def test_timely_stop_survives_a_late_consumer(self):
+        async def planner(*args):
+            yield "X "
+            await asyncio.sleep(0.07)
+            yield "blocked;"
+
+        self.tr.first_delta_timeout = 0.04
+        stream, reader = self.tr.pump(planner, self.tr.request(self.frame, []), [])
+        await reader
+        self.assertEqual("".join([v async for v in stream]), "X blocked;")
+
     async def test_silent_actor_reobserves_without_dispatching_late_output(self):
         from unittest.mock import AsyncMock
 

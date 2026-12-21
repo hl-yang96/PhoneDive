@@ -1025,16 +1025,25 @@ class Tracks:
         # Own the response until completion so that the trailing usage event
         # isn't lost when the parser commits on the first command delimiter.
         q = asyncio.Queue()
+        now = asyncio.get_running_loop().time
+        deadline = (
+            now() + self.first_delta_timeout
+            if self.first_delta_timeout is not None
+            else None
+        )
+        first_at = None
 
         async def read():
-            first = True
+            nonlocal first_at
             try:
                 if self.done or (self.strategy and self.strategy.halted):
                     return
                 async for tok in planner(req.frame.image, history, True, req):
-                    if first and tok:
+                    if not tok:
+                        continue
+                    if first_at is None:
+                        first_at = now()
                         self.event("actor_delta", request=req.serial)
-                        first = False
                     q.put_nowait(tok)
             except Exception as e:  # noqa: BLE001 - forward errors to the sole consumer
                 q.put_nowait(e)
@@ -1043,24 +1052,36 @@ class Tracks:
 
         job = self.launch(read())
 
+        def expire():
+            self.event("actor_silent", request=req.serial)
+            self.last_prediction = None
+            self.revoke(job)
+            raise ActorSilence("actor silent before output") from None
+
         async def tokens():
-            # Applies only to the first byte of a fresh read. After even one
-            # fragment (including a partial stop), never restart on this timer.
-            limit = self.first_delta_timeout
+            # Timestamp the producer, not the consumer. A late first fragment
+            # can already be queued when an event loop wakes for its timer.
+            # Once output started on time, even a split stop must finish.
+            first = True
             while True:
-                if limit is None:
-                    item = await q.get()
-                else:
-                    try:
-                        item = await asyncio.wait_for(q.get(), limit)
-                    except asyncio.TimeoutError:
-                        if q.empty():
-                            self.event("actor_silent", request=req.serial)
-                            self.last_prediction = None
-                            self.revoke(job)
-                            raise ActorSilence("actor silent before output") from None
+                if first and deadline is not None:
+                    while q.empty():
+                        remaining = deadline - now()
+                        if remaining <= 0:
+                            expire()
+                        try:
+                            item = await asyncio.wait_for(q.get(), remaining)
+                            break
+                        except asyncio.TimeoutError:
+                            # Timer precision differs across event loops.
+                            continue
+                    else:
                         item = q.get_nowait()
-                    limit = None
+                    if first_at is not None and first_at > deadline:
+                        expire()
+                    first = False
+                else:
+                    item = await q.get()
                 if item is None:
                     return
                 if isinstance(item, Exception):
