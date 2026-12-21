@@ -11,6 +11,8 @@ with socket.socket(socket.AF_UNIX) as s:
     result = json.loads(s.makefile("rb").readline())
     if "remaining" in result:
         print("剩余秒数", result["remaining"], "，剩120秒优先交付，剩60秒立即答复。")
+    if result.get("refused"):
+        print("上条操作未执行。已重新截图，请核对新画面后另作判断，勿反复发送相同命令。")
     if "error" in result:
         raise SystemExit(result["error"])
     if "value" in result:

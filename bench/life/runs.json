@@ -1838,5 +1838,30 @@
     "completion": null,
     "coverage": null,
     "reason": "adapter_error"
+  },
+  {
+    "mode": "codex",
+    "case": "soy",
+    "protocol": "life-v2",
+    "model": "gpt-6.1-terra",
+    "elapsed_s": 241.735,
+    "actions": 22,
+    "median_gap_s": 7.187,
+    "observations": 33,
+    "requests": 1,
+    "receipts": 1,
+    "input_tokens": 1993774,
+    "cached_tokens": 1960567,
+    "output_tokens": 3868,
+    "expired_hints": null,
+    "supervised_wait_s": 0,
+    "verdict": "device_error",
+    "run": "c3b",
+    "revision": "29d61af",
+    "en": "The device slept after repeated rejected page commands. Partial notes only. No writes.",
+    "zh": "动态页多次拒绝操作后熄屏，仅有摘录，未加购。",
+    "completion": null,
+    "coverage": null,
+    "reason": "device_error"
   }
 ]

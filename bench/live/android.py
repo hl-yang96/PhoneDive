@@ -30,6 +30,7 @@ class Real(Game):
                 raise RuntimeError("blocked")
             text = " ".join(json.loads(await r.readline())).strip()
             async with self.lock:
+                refused = False
                 if text:
                     cmd, result = parse(text)
                     if self.turn_game:
@@ -43,7 +44,8 @@ class Real(Game):
                         w.close()
                         return
                     if not self.current or not await self.device.act(self.current, cmd):
-                        self.log("reject")
+                        refused = True
+                        self.log("reject", op=cmd[0])
                     else:
                         stage = "settle_after_action"
                         self.log("action", op=cmd[0])
@@ -54,7 +56,7 @@ class Real(Game):
                 name = f"{self.n:04}.png"
                 self.current.image.save(self.root / name)
                 self.log("frame", seq=self.current.seq)
-                out = {"images": [name]}
+                out = {"images": [name], "refused": refused}
                 if getattr(self, "deadline", None):
                     out["remaining"] = max(0, int(self.deadline - time.monotonic()))
         except Exception as exc:  # noqa: BLE001 - stop on any controller failure
