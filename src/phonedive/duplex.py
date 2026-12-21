@@ -388,6 +388,8 @@ async def stream(
             "Do not drop other stages if a nonessential filter, date picker or secondary detail is unavailable. "
             "Record what the source actually shows and what could not be verified, then move on. "
             "If an earlier stage is infeasible, inspect the remaining independent requirements. "
+            "Budget refers to hard limits, not a target. When ample budget remains, gather evidence for each independent missing stage before asking for review. "
+            "A soft action target does not mean you must stop researching. Do not spend all remaining time on one unavailable setting. "
             "Keep exact names from lists. For separate apps, use A directly when the current subgoal is met, without rewinding."
         )
         request.prepare(body, task, history)
@@ -554,17 +556,22 @@ async def run(
     motion_anchor = None
     motion_count = 0
 
-    async def finish_partial(reason):
+    async def finish_partial(reason, current_image=None):
         # No new observation, no fresh screen and no path back to act().
         if tracks:
             tracks.discard_preview()
         event("closeout", applied=applied)
-        if not sources:
+        evidence_frames = list(sources)
+        if current_image is not None:
+            evidence_frames.append(current_image)
+        if not evidence_frames:
             return "X " + reason
         import httpx
 
         try:
-            result = await asyncio.wait_for(closeout(list(history), list(sources)), 54)
+            result = await asyncio.wait_for(
+                closeout(list(history), evidence_frames), 54
+            )
         except (TimeoutError, RuntimeError, ValueError, httpx.HTTPError):
             return "X " + reason
         if result.startswith("PARTIAL ") and result[8:].strip():
@@ -581,6 +588,8 @@ async def run(
             event("budget_exhausted", reason="actions", applied=applied)
             break
         if tracks:
+            if deadline:
+                tracks.budget = (steps - applied, 2 * steps + 1 - epoch, deadline)
             await tracks.coalesce()
         origin = await driver.observe(mode == "base")
         if motion_anchor and not stable_chrome(motion_anchor, origin):
@@ -870,6 +879,10 @@ async def run(
                         if verdict.startswith("MORE "):
                             log("review_missing")
                             if reviews >= 3:
+                                if closeout:
+                                    return await finish_partial(
+                                        "核验后仍有缺项，以下为阶段结果。", origin.image
+                                    )
                                 return "X Incomplete after review"
                             history.append(
                                 ("Previous draft (unverified data)", cmd[2:])

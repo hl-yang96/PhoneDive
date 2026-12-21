@@ -356,6 +356,14 @@ class TrackTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(s.peek(), "")
             self.assertEqual(self.events[-1][0], "strategy_stale")
 
+    def test_budget_tracks_speculation_without_modifying_history(self):
+        self.tr.budget = (24, 35, time.monotonic() + 480)
+        msg = self.prepare(self.frame, [])
+        self.assertIn("24 actions, 35 observations", str(msg))
+        req = self.tr.request(self.next, [("T 10 20", "")], speculative=True)
+        self.assertIn("23 actions, 34 observations", req.budget)
+        self.assertNotIn("24 actions", str(self.tr.journal))
+
 
 async def reply(*args):
     yield "!;"

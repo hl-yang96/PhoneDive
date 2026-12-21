@@ -19,7 +19,7 @@ from .agent import Android, inspect_screen, protect
 from .device import CACHE, NoFocus, Phone, select, server
 from .duplex import RULE, Frame, run, stream
 from .readiness import placeholders
-from .review import check_answer
+from .review import check_answer, checked_synthesis
 from .runtime import grid, mask
 from .scan import delta
 from .tracks import Tracks, compatible
@@ -40,6 +40,8 @@ LABELS = {
     "observe": "读取界面",
     "first_token": "收到模型输出",
     "cancel": "画面变化，撤销上一步计划",
+    "coverage_start": "检查是否查全各项依据",
+    "coverage_gap": "仍缺关键依据，继续查询",
     "review_start": "核对原图与任务要求",
     "closeout": "整理已核实内容和缺项",
     "review_missing": "补充核验",
@@ -575,14 +577,13 @@ class Console:
                     )
 
                 async def review(h, answer, images):
-                    return await check_answer(
+                    return await checked_synthesis(
                         client,
                         MODEL,
                         query,
                         h,
                         answer,
                         images,
-                        synthesize=True,
                         deliberate=deep,
                         event=self.event,
                     )

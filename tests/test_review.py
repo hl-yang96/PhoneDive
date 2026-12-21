@@ -205,3 +205,57 @@ class ReviewTest(unittest.IsolatedAsyncioTestCase):
             )
         self.assertEqual(client.post.await_count, 4)
         self.assertNotIn("no marker", str(client.post.await_args_list[1]))
+
+    async def test_coverage_gate_before_synthesis(self):
+        from unittest.mock import patch
+
+        from phonedive.review import checked_synthesis
+
+        log = Mock()
+        for history, deep, checks, expected in [
+            ([], True, ["FINAL short"], "FINAL short"),
+            ([("N", "obs")] * 15, False, ["FINAL standard"], "FINAL standard"),
+            ([("N", "obs")] * 15, True, ["MORE missing"], "MORE missing"),
+            ([("N", "obs")] * 15, True, ["STOP"], "STOP"),
+            ([("N", "obs")] * 15, True, ["OK", "FINAL full"], "FINAL full"),
+        ]:
+            with patch("phonedive.review.check_answer", side_effect=checks) as check:
+                self.assertEqual(
+                    await checked_synthesis(
+                        None,
+                        "m",
+                        "task",
+                        history,
+                        "ready",
+                        [],
+                        deliberate=deep,
+                        event=log,
+                    ),
+                    expected,
+                )
+                self.assertEqual(check.await_count, len(checks))
+                if deep and history:
+                    self.assertTrue(check.await_args_list[0].kwargs["audit"])
+                    self.assertEqual(check.await_args_list[0].args[4], "")
+                if expected.startswith("FINAL"):
+                    self.assertTrue(check.await_args.kwargs["synthesize"])
+
+    async def test_review_exhaustion_returns_labeled_evidence_only(self):
+        driver = AsyncMock()
+        frame = Frame(1, time.monotonic(), Image.new("RGB", (100, 200)), "app")
+        driver.observe.return_value = frame
+        driver.valid.return_value = True
+
+        async def plan(*args):
+            yield "F ready;"
+
+        reviewer = AsyncMock(return_value="MORE unresolved")
+        closeout = AsyncMock(return_value="PARTIAL 跨日价格待核")
+        result = await run(
+            driver, plan, "duplex", 4, Mock(), reviewer=reviewer, closeout=closeout
+        )
+        self.assertEqual(reviewer.await_count, 3)
+        self.assertEqual(closeout.await_args.args[1], [frame.image])
+        self.assertTrue(result.startswith("PARTIAL "))
+        self.assertIn("跨日价格待核", result)
+        driver.act.assert_not_awaited()
