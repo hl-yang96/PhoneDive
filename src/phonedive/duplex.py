@@ -514,6 +514,17 @@ async def stream(
             "When comparing before a follow-up, preserve both the preferred option and backup in the switch note. If the user needs downstream checks for the winner only, do those for the best supported option first and stop once the choice is justified. Do not reopen a source merely to transcribe facts already saved. For multi-option tasks capture all requested visible fields per option together. Inspect public explanations behind key claims and itemized terms when safe. Capture whether multiple constraints hold simultaneously. Reuse successful public detail paths for the remaining options after checking the current page. Prioritize independent coverage over repeatedly reading shared terms. Treat an earlier MAP as a checklist, never proof. Change branch after two low-yield pages. A Withheld record is a veto, never an observation or a completed action. When a protected route is active only leave safely, switch source or request review. "
             "For a location comparison, prioritize branches that can be identified across sources by an unambiguous landmark and address. If the first match has conflicting identity data, resolve it once or switch to the other candidate before doing dependent work. For each person read the alternatives together from an overview if the evidence is complete. Before changing apps, preserve the full branch label and address. Cross-check the selected destination against both. Prefer a precise full label over a generic search or a historic result. Keep exact names from lists. For separate apps, use A directly when the current subgoal is met, without rewinding."
         )
+        if collect and not supervised_cart:
+            body["instructions"] += (
+                "\nWhen inspecting an ordered list of independent read-only records, use this priority. "
+                "On the list choose V over T for safe visible entries, appending N after the last fully visible target if more are below. "
+                "Tap the row title or central thumbnail, avoiding buttons, badges and edges. "
+                "On a detail that needs a single static nested fact sheet, use Q (Z on the final item), "
+                "not T. Include a minimal note with the item identity and fields unique to the parent. "
+                "The analyst reads the sheet. If you already opened that nested view yourself, "
+                "prefer B2 with the remaining facts when finished. Do not use these shortcuts on "
+                "interactive, ambiguous or conditional pages. Never select, mark or purchase."
+            )
         body["instructions"] += (
             "\nReturn exactly ONE command for the latest observation. End immediately at its first ASCII semicolon. "
             "If blocked, the stop command must be the entire response. Never append a stop or a second command."
