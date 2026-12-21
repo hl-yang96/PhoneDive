@@ -184,6 +184,18 @@ class Flash:
                 self.event(
                     "catalog_history", request=request.serial, previous=parent.serial
                 )
+        # Keep the user's unmet constraints salient after a long phase plan.
+        user.append(
+            {
+                "type": "text",
+                "text": (
+                    "只操作最后一张图。先核对原任务每一项。列表和属性摘要出现数字，不等于查到限定条件原文。"
+                    "有缺项时先点目标条目，再点带下划线的属性或说明。若这次点击预计能展开最后的证据，用 Z x y;。"
+                    "只要还有相关安全入口未查就不要输出 !;。已看到说明原文且查齐时立即 !;。"
+                    "遇验证、风险、隐私或安全不确定始终 X blocked;。"
+                ),
+            }
+        )
         payload = {
             "model": self.model,
             "stream": True,
