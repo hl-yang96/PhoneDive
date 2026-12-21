@@ -1,0 +1,699 @@
+[
+  {
+    "run": "streamterra",
+    "model": "gpt-6.1-terra",
+    "time": 27.7779,
+    "status": "已完成",
+    "applied": [
+      4.2141,
+      6.8731,
+      10.9667,
+      17.4174
+    ],
+    "gap": 4.094,
+    "cancels": 2,
+    "handoff": [
+      18.4377
+    ],
+    "review": [
+      18.4957
+    ],
+    "frames": [
+      4
+    ],
+    "synthesis": [
+      24.7777
+    ],
+    "retries": [],
+    "openai_tokens": 32268,
+    "bailian": [
+      0,
+      0
+    ],
+    "flash_latency": [],
+    "flash_median": null,
+    "escalation": [],
+    "ops": [
+      "T",
+      "W",
+      "T",
+      "T"
+    ],
+    "planned": 3,
+    "requests": 0,
+    "misses": 0,
+    "oa_actor_receipts": 6,
+    "verified": [
+      26.7701
+    ],
+    "extra_images": 0
+  },
+  {
+    "run": "native38",
+    "model": "qwen3.8-flash",
+    "time": 32.2525,
+    "status": "已完成",
+    "applied": [
+      2.0521,
+      3.853,
+      8.7096,
+      13.3063,
+      15.3343,
+      17.1378,
+      19.5496
+    ],
+    "gap": 2.22,
+    "cancels": 2,
+    "handoff": [],
+    "review": [
+      21.2361
+    ],
+    "frames": [
+      7
+    ],
+    "synthesis": [
+      28.1955
+    ],
+    "retries": [],
+    "openai_tokens": 25918,
+    "bailian": [
+      14892,
+      99
+    ],
+    "flash_latency": [
+      0.9665,
+      0.8318,
+      0.7284,
+      0.8132,
+      0.7499,
+      1.3074,
+      0.7637,
+      0.8586,
+      0.6755,
+      0.9062,
+      0.5514
+    ],
+    "flash_median": 0.813,
+    "escalation": [],
+    "ops": [
+      "T",
+      "W",
+      "T",
+      "T",
+      "T",
+      "B",
+      "T"
+    ],
+    "planned": 6,
+    "requests": 11,
+    "misses": 0,
+    "oa_actor_receipts": 0,
+    "verified": [
+      31.2488
+    ],
+    "extra_images": 0
+  },
+  {
+    "run": "plus37",
+    "model": "qwen3.7-plus",
+    "time": 36.2069,
+    "status": "部分完成",
+    "applied": [
+      2.5493,
+      7.5703,
+      12.6006,
+      15.6333
+    ],
+    "gap": 5.021,
+    "cancels": 3,
+    "handoff": [],
+    "review": [],
+    "frames": [],
+    "synthesis": [
+      31.4105
+    ],
+    "retries": [],
+    "openai_tokens": 15257,
+    "bailian": [
+      15123,
+      97
+    ],
+    "flash_latency": [
+      1.3696,
+      0.9713,
+      2.1814,
+      1.3357,
+      0.9751,
+      1.4761,
+      1.2882,
+      1.9829,
+      1.5167,
+      1.4422,
+      1.6359
+    ],
+    "flash_median": 1.442,
+    "escalation": [],
+    "ops": [
+      "T",
+      "T",
+      "B",
+      "T"
+    ],
+    "planned": 8,
+    "requests": 11,
+    "misses": 0,
+    "oa_actor_receipts": 0,
+    "verified": [],
+    "extra_images": 0
+  },
+  {
+    "run": "small36",
+    "model": "qwen3.6-35b-a3b",
+    "time": 15.1234,
+    "status": "已停止",
+    "applied": [
+      1.6187,
+      2.9109,
+      4.6351
+    ],
+    "gap": 1.508,
+    "cancels": 1,
+    "handoff": [],
+    "review": [
+      8.2998
+    ],
+    "frames": [
+      3
+    ],
+    "synthesis": [],
+    "retries": [],
+    "openai_tokens": 5172,
+    "bailian": [
+      7136,
+      43
+    ],
+    "flash_latency": [
+      0.503,
+      0.4556,
+      0.396,
+      0.4219,
+      0.3642,
+      0.5081
+    ],
+    "flash_median": 0.439,
+    "escalation": [],
+    "ops": [
+      "T",
+      "W",
+      "T"
+    ],
+    "planned": 0,
+    "requests": 6,
+    "misses": 1,
+    "oa_actor_receipts": 0,
+    "verified": [],
+    "extra_images": 0
+  },
+  {
+    "run": "final38",
+    "model": "qwen3.8-flash",
+    "time": 33.2628,
+    "status": "已完成",
+    "applied": [
+      2.3947,
+      4.2462,
+      7.4518,
+      15.4179,
+      17.0046,
+      20.4202
+    ],
+    "gap": 3.206,
+    "cancels": 1,
+    "handoff": [],
+    "review": [
+      11.1694,
+      22.2274
+    ],
+    "frames": [
+      3,
+      6
+    ],
+    "synthesis": [
+      29.6471
+    ],
+    "retries": [],
+    "openai_tokens": 24335,
+    "bailian": [
+      12150,
+      67
+    ],
+    "flash_latency": [
+      1.17,
+      1.1696,
+      0.9391,
+      0.7631,
+      0.7748,
+      0.6232,
+      0.6916,
+      0.8355,
+      0.6816
+    ],
+    "flash_median": 0.775,
+    "escalation": [],
+    "ops": [
+      "T",
+      "W",
+      "T",
+      "B",
+      "T",
+      "T"
+    ],
+    "planned": 2,
+    "requests": 9,
+    "misses": 1,
+    "oa_actor_receipts": 0,
+    "verified": [
+      32.2594
+    ],
+    "extra_images": 0
+  },
+  {
+    "run": "history38",
+    "model": "qwen3.8-flash",
+    "time": 33.8781,
+    "status": "已完成",
+    "applied": [
+      2.541,
+      12.6257,
+      22.4977
+    ],
+    "gap": 9.978,
+    "cancels": 3,
+    "handoff": [
+      23.538
+    ],
+    "review": [
+      7.2436,
+      17.1976,
+      23.5928
+    ],
+    "frames": [
+      2,
+      3,
+      4
+    ],
+    "synthesis": [
+      30.1279
+    ],
+    "retries": [],
+    "openai_tokens": 23616,
+    "bailian": [
+      16045,
+      55
+    ],
+    "flash_latency": [
+      0.9393,
+      0.8043,
+      0.777,
+      1.1247,
+      0.8925,
+      1.0015,
+      0.7747,
+      1.3691
+    ],
+    "flash_median": 0.916,
+    "escalation": [],
+    "ops": [
+      "T",
+      "T",
+      "T"
+    ],
+    "planned": 1,
+    "requests": 8,
+    "misses": 2,
+    "oa_actor_receipts": 0,
+    "verified": [
+      32.8735
+    ],
+    "extra_images": 7
+  },
+  {
+    "run": "evidence38",
+    "model": "qwen3.8-flash",
+    "time": 24.1789,
+    "status": "部分完成",
+    "applied": [
+      2.9187
+    ],
+    "gap": null,
+    "cancels": 1,
+    "handoff": [],
+    "review": [
+      6.0814,
+      10.0017,
+      13.6696
+    ],
+    "frames": [
+      2,
+      2,
+      2
+    ],
+    "synthesis": [
+      18.5941
+    ],
+    "retries": [],
+    "openai_tokens": 13914,
+    "bailian": [
+      9819,
+      31
+    ],
+    "flash_latency": [
+      0.8418,
+      0.8657,
+      0.6861,
+      0.7166,
+      0.8074
+    ],
+    "flash_median": 0.807,
+    "escalation": [],
+    "ops": [
+      "T"
+    ],
+    "planned": 0,
+    "requests": 5,
+    "misses": 3,
+    "oa_actor_receipts": 0,
+    "verified": [],
+    "extra_images": 4
+  },
+  {
+    "run": "focus38",
+    "model": "qwen3.8-flash",
+    "time": 21.4294,
+    "status": "已完成",
+    "applied": [
+      1.941,
+      5.9624,
+      10.8877
+    ],
+    "gap": 4.473,
+    "cancels": 2,
+    "handoff": [
+      11.9271
+    ],
+    "review": [
+      11.998
+    ],
+    "frames": [
+      4
+    ],
+    "synthesis": [
+      17.9863
+    ],
+    "retries": [],
+    "openai_tokens": 13964,
+    "bailian": [
+      6715,
+      55
+    ],
+    "flash_latency": [
+      0.9099,
+      0.8363,
+      0.8518,
+      0.8495,
+      0.9378
+    ],
+    "flash_median": 0.852,
+    "escalation": [],
+    "ops": [
+      "T",
+      "T",
+      "T"
+    ],
+    "planned": 2,
+    "requests": 5,
+    "misses": 0,
+    "oa_actor_receipts": 0,
+    "verified": [
+      20.4259
+    ],
+    "extra_images": 0
+  },
+  {
+    "run": "focus36",
+    "model": "qwen3.6-35b-a3b",
+    "time": 53.146,
+    "status": "已完成",
+    "applied": [
+      2.1484,
+      3.5157,
+      5.0917,
+      9.2746,
+      10.8493,
+      12.9516,
+      14.4219,
+      16.6082,
+      19.4589,
+      23.399,
+      26.1403,
+      27.8662,
+      30.0697,
+      31.635,
+      33.7181
+    ],
+    "gap": 2.093,
+    "cancels": 3,
+    "handoff": [
+      34.7975
+    ],
+    "review": [
+      34.8505
+    ],
+    "frames": [
+      16
+    ],
+    "synthesis": [
+      49.0177
+    ],
+    "retries": [],
+    "openai_tokens": 51199,
+    "bailian": [
+      32530,
+      213
+    ],
+    "flash_latency": [
+      0.5556,
+      0.3971,
+      0.3777,
+      0.3746,
+      0.4994,
+      0.4249,
+      0.3407,
+      0.4236,
+      0.4004,
+      0.36,
+      0.3714,
+      0.4234,
+      0.423,
+      0.5346,
+      0.3825,
+      0.4012,
+      0.4262,
+      0.4627,
+      0.4628,
+      0.4096,
+      0.4589
+    ],
+    "flash_median": 0.423,
+    "escalation": [],
+    "ops": [
+      "T",
+      "T",
+      "T",
+      "T",
+      "B",
+      "T",
+      "T",
+      "B",
+      "T",
+      "T",
+      "T",
+      "T",
+      "T",
+      "T",
+      "T"
+    ],
+    "planned": 17,
+    "requests": 21,
+    "misses": 0,
+    "oa_actor_receipts": 0,
+    "verified": [
+      52.1424
+    ],
+    "extra_images": 0
+  },
+  {
+    "run": "focus37",
+    "model": "qwen3.7-plus",
+    "time": 29.881,
+    "status": "已完成",
+    "applied": [
+      2.8435,
+      6.8905,
+      11.9679,
+      14.8302,
+      19.4988
+    ],
+    "gap": 4.358,
+    "cancels": 2,
+    "handoff": [
+      20.5234
+    ],
+    "review": [
+      20.5922
+    ],
+    "frames": [
+      6
+    ],
+    "synthesis": [
+      26.8655
+    ],
+    "retries": [],
+    "openai_tokens": 17408,
+    "bailian": [
+      9725,
+      53
+    ],
+    "flash_latency": [
+      1.7081,
+      1.4301,
+      1.3151,
+      0.9561,
+      1.3153,
+      1.1693,
+      1.1983
+    ],
+    "flash_median": 1.315,
+    "escalation": [],
+    "ops": [
+      "T",
+      "T",
+      "B",
+      "T",
+      "T"
+    ],
+    "planned": 4,
+    "requests": 7,
+    "misses": 0,
+    "oa_actor_receipts": 0,
+    "verified": [
+      28.8786
+    ],
+    "extra_images": 0
+  },
+  {
+    "run": "wheel38",
+    "model": "qwen3.8-flash",
+    "time": 24.5918,
+    "status": "已完成",
+    "applied": [
+      2.9262,
+      4.5434,
+      7.221,
+      13.9382
+    ],
+    "gap": 2.678,
+    "cancels": 1,
+    "handoff": [
+      16.299
+    ],
+    "review": [
+      16.3564
+    ],
+    "frames": [
+      4
+    ],
+    "synthesis": [
+      21.3766
+    ],
+    "retries": [],
+    "openai_tokens": 14311,
+    "bailian": [
+      8231,
+      134
+    ],
+    "flash_latency": [
+      1.8728,
+      0.729,
+      0.6992,
+      0.6991,
+      1.8398,
+      0.8332
+    ],
+    "flash_median": 0.781,
+    "escalation": [],
+    "ops": [
+      "T",
+      "W",
+      "T",
+      "T"
+    ],
+    "planned": 3,
+    "requests": 6,
+    "misses": 0,
+    "oa_actor_receipts": 0,
+    "verified": [
+      23.5883
+    ],
+    "extra_images": 0
+  },
+  {
+    "run": "wheelTerra",
+    "model": "gpt-6.1-terra",
+    "time": 24.01,
+    "status": "已完成",
+    "applied": [
+      3.8085,
+      5.5218,
+      10.1386,
+      15.3159
+    ],
+    "gap": 4.617,
+    "cancels": 0,
+    "handoff": [
+      16.3748
+    ],
+    "review": [
+      16.4367
+    ],
+    "frames": [
+      4
+    ],
+    "synthesis": [
+      20.649
+    ],
+    "retries": [],
+    "openai_tokens": 31610,
+    "bailian": [
+      0,
+      0
+    ],
+    "flash_latency": [],
+    "flash_median": null,
+    "escalation": [],
+    "ops": [
+      "T",
+      "W",
+      "T",
+      "T"
+    ],
+    "planned": 2,
+    "requests": 0,
+    "misses": 0,
+    "oa_actor_receipts": 4,
+    "verified": [
+      23.0037
+    ],
+    "extra_images": 0
+  }
+]
