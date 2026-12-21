@@ -534,6 +534,15 @@ async def run(
         if tracks:
             await tracks.coalesce()
         origin = await driver.observe(mode == "base")
+        # OCR is asynchronous. Recheck the live video *before* starting the
+        # expensive inference if the audited page already navigated away.
+        if tracks:
+            latest = driver.latest()
+            if latest.seq > origin.seq and interrupt(origin, latest):
+                tracks.discard_preview()
+                event("drift_before_request", epoch=epoch)
+                await driver.settle()
+                continue
         event(
             "observe",
             epoch=epoch,

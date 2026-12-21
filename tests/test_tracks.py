@@ -228,6 +228,32 @@ class TrackTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(calls, ["T 130 90", "T 44 76", "T 130 190"])
         self.assertIn("visual_return", [k for k, _ in self.events])
 
+    async def test_drift_during_audit_skips_inference(self):
+        from unittest.mock import AsyncMock
+
+        self.driver.latest = lambda: self.next
+        self.driver.observe = AsyncMock(side_effect=[self.frame, self.next])
+        self.driver.settle = AsyncMock()
+        self.driver.valid = AsyncMock(return_value=True)
+        sent = []
+
+        async def planner(im, history, batch, req):
+            sent.append(req.frame.seq)
+            yield "!;"
+
+        result = await run(
+            self.driver,
+            planner,
+            "duplex",
+            3,
+            self.log,
+            reviewer=AsyncMock(return_value="FINAL checked"),
+            tracks=self.tr,
+        )
+        self.assertEqual(result, "F checked")
+        self.assertEqual(sent, [self.next.seq])
+        self.assertIn("drift_before_request", [k for k, _ in self.events])
+
     async def test_preview_during_unfinished_input(self):
         await self.check_input_overlap(False)
 
