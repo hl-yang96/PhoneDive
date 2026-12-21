@@ -26,3 +26,42 @@ class Paging(unittest.TestCase):
 
     def test_anchors(self):
         self.assertEqual(anchors("07:55 CA1251 500 MU6108"), {"CA1251", "MU6108"})
+
+    @patch("phonedive.paging.time.sleep")
+    def test_shorter_drag_preserves_endpoint_and_brake(self, sleep):
+        for op in ("N", "P"):
+
+            def positions(brisk, op=op):
+                sock = Mock()
+                sleep.reset_mock()
+                drag(sock, (576, 1280), op, fraction=0.68, brisk=brisk)
+                self.assertEqual(
+                    [s.args for s in sleep.call_args_list[-4:]], [(0.024,)] * 4
+                )
+                return [
+                    struct.unpack(">BBqiiHHHii", c.args[0])[4]
+                    for c in sock.sendall.call_args_list
+                ]
+
+            a, b = positions(True), positions(False)
+            self.assertEqual(a[0], b[0])
+            self.assertEqual(a[-5:], b[-5:])
+            self.assertLess(len(a), len(b))
+
+    def test_shortcut_is_one_write_and_cannot_submit(self):
+        from phonedive.video import Video
+
+        v = Video("test", "server")
+        v._control = Mock()
+        with self.assertRaises(ValueError):
+            v.edit_shortcut("enter")
+        v._control.sendall.assert_not_called()
+        for op, code in [("select", 29), ("paste", 50)]:
+            v.edit_shortcut(op)
+            self.assertEqual(
+                list(
+                    struct.iter_unpack(">BBIII", v._control.sendall.call_args.args[0])
+                ),
+                [(0, action, code, 0, 0x3000) for action in (0, 1)],
+            )
+        self.assertEqual(v._control.sendall.call_count, 2)

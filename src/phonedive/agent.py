@@ -399,6 +399,8 @@ class Android:
         self.stale_before_dispatch = False
         self.refresh_idle = False
         self.socket_back = False
+        self.low_latency = False
+        self.input_after = None
         self.coalesce_fades = False
         self.unresolved_fade = False
         self.page_backend = "scrcpy"
@@ -809,6 +811,19 @@ class Android:
             raise ProtectedTarget()
 
     def _visual_readback(self, text):
+        if self.input_after is not None:
+            frame = self.latest()
+            if (
+                frame.stamp > self.input_after
+                and frame.window == self.window
+                and time.monotonic() - frame.stamp < 0.45
+            ):
+                im = frame.image
+                rows = inspect_screen(
+                    im.crop((0, 0, im.width, int(im.height * 0.28))), self.tool
+                )
+                if visual_query(im, rows, text, self.tool):
+                    return True
         actual = self.p.png()
         audit = inspect_screen(
             actual.crop((0, 0, actual.width, int(0.28 * actual.height))), self.tool
@@ -956,9 +971,13 @@ class Android:
                 await asyncio.to_thread(self.v.clipboard, text)
             if not await self.valid(f, cmd) or not self.allow_dispatch():
                 return False
-            await asyncio.to_thread(
-                self.p.adb, "shell", "input", "keycombination", "113", "29"
-            )
+            direct = self.low_latency and not ascii_query
+            if direct:
+                self.v.edit_shortcut("select")
+            else:
+                await asyncio.to_thread(
+                    self.p.adb, "shell", "input", "keycombination", "113", "29"
+                )
             if await asyncio.to_thread(self.focus) != f.window:
                 raise RuntimeError("input focus changed")
             if not self.allow_dispatch():
@@ -967,14 +986,20 @@ class Android:
                 await asyncio.to_thread(
                     self.p.adb, "shell", "input", "text", text.replace(" ", "%s")
                 )
+            elif direct:
+                self.v.edit_shortcut("paste")
             else:
                 await asyncio.to_thread(
                     self.p.adb, "shell", "input", "keycombination", "113", "50"
                 )
             if self.on_motion:
                 self.on_motion()
-            await asyncio.sleep(0.25)
-            verified = await self.verify_input(f.window, text)
+            self.input_after = time.monotonic() if direct else None
+            try:
+                await asyncio.sleep(0.13 if direct else 0.25)
+                verified = await self.verify_input(f.window, text)
+            finally:
+                self.input_after = None
             self.event("readback", matched=verified)
             if not verified:
                 raise RuntimeError("search input unconfirmed, do not submit")
@@ -984,7 +1009,14 @@ class Android:
             if self.page_backend == "bounded":
                 t = time.monotonic()
                 await asyncio.to_thread(
-                    drag, self.v._control, self.size, cmd, 0.24, 0.745, 0.68
+                    drag,
+                    self.v._control,
+                    self.size,
+                    cmd,
+                    0.24,
+                    0.745,
+                    0.68,
+                    brisk=self.low_latency,
                 )
                 self.event(
                     "page",

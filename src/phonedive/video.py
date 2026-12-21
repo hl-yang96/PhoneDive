@@ -241,6 +241,20 @@ class Video:
             b"".join(struct.pack(">BBIII", 0, action, 4, 0, 0) for action in (0, 1))
         )
 
+    def edit_shortcut(self, key):
+        """Android Ctrl+A or Ctrl+V only. Never retransmit a partial write."""
+        if key not in ("select", "paste"):
+            raise ValueError("unknown shortcut")
+        if self._control is None:
+            raise RuntimeError("control unavailable")
+        code = 29 if key == "select" else 50
+        ctrl = 0x1000 | 0x2000
+        self._control.sendall(
+            b"".join(
+                struct.pack(">BBIII", 0, action, code, 0, ctrl) for action in (0, 1)
+            )
+        )
+
     def clipboard(self, text):
         if self._control is None:
             raise RuntimeError("control unavailable")

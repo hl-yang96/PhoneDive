@@ -7,7 +7,7 @@ import numpy as np
 from PIL import Image
 
 
-def drag(sock, size, direction, top=0.24, bottom=0.745, fraction=0.77):
+def drag(sock, size, direction, top=0.24, bottom=0.745, fraction=0.77, *, brisk=False):
     if (
         direction not in ("N", "P")
         or not 0.08 <= top < bottom <= 0.92
@@ -38,9 +38,10 @@ def drag(sock, size, direction, top=0.24, bottom=0.745, fraction=0.77):
     y = start
     touch(0, y)
     try:
-        for i in range(1, 21):
-            time.sleep(0.013)
-            y = start + distance * (1 - (1 - i / 20) ** 2)
+        count = 12 if brisk else 20
+        for i in range(1, count + 1):
+            time.sleep(0.011 if brisk else 0.013)
+            y = start + distance * (1 - (1 - i / count) ** 2)
             touch(2, y)
         # Hold still before UP to let Android's velocity tracker decay.
         for _ in range(4):
@@ -73,11 +74,11 @@ def page(video, direction, **kw):
             stable = time.monotonic()
         last = now
         if time.monotonic() - stable > 0.09:
-            return dict(
-                drag_ms=round((release - t) * 1000),
-                settle_ms=round((time.monotonic() - release) * 1000),
-                frame=seq,
-            )
+            return {
+                "drag_ms": round((release - t) * 1000),
+                "settle_ms": round((time.monotonic() - release) * 1000),
+                "frame": seq,
+            }
     raise RuntimeError("page did not settle")
 
 

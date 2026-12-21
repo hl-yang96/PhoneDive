@@ -651,6 +651,11 @@ class Console:
         dev = self.driver_class(self.p, self.v, self.tool, self.event)
         dev.apps = self.apps
         dev.socket_back = True
+        dev.low_latency = (
+            mode == "api"
+            and not dev.supervised_cart
+            and os.getenv("PHONEDIVE_BRISK") == "1"
+        )
         dev.coalesce_fades = mode != "cli"
         dev.refresh_idle = True
         dev.page_backend = "adb"
