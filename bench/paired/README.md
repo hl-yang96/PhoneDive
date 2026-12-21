@@ -4,6 +4,39 @@
 
 Two tasks on one USB-connected Xiaomi, 21 December 2026. Each controller had a 300 s limit, with a prompt to start wrapping up around 210 s. The film task started on the Beijing movie list. The one-way rental dates were prefilled in both apps. No bookings, account changes or payments were part of either task. Public recordings cover only selected screens. We keep full recordings, credentials, prompts with locations and unedited answers out of this repository.
 
+## Reproduce the headlines
+
+These are separate snapshots. The Dec 18 ratio uses the total time of three selected list-task pairs, including final synthesis. The Dec 21 scores come from a different cross-app task. Do not combine the two into a single performance claim.
+
+From a checkout with the package installed, run
+
+```bash
+python bench/live/recheck.py fixed-pairs
+python bench/paired/verify.py
+```
+
+The first command checks six traces against their task fingerprints, scorecards and clocks. PhoneDive took 248.9065 s in total and Codex CLI took 901.7010 s. Both scored 194 of 194 possible points. The CLI used the account service and PhoneDive used the Responses API. The same model was requested. List pages were already open. The [34-run development history](../live/android-results.json) includes failures outside these pairs. Only the last film comparison was explicitly committed in advance to running both sides regardless of outcome. See [notes and caveats](../../docs/live-results.md).
+
+The new [Douban video](../../docs/media/speed.mp4) uses synchronized 4× playback of the first 89 seconds from m11 and m12. The progress bars count review timestamps in [the recorded events](../live/fixed-pairs-events.json), not model confidence or elapsed-time percentages. At 80 seconds the counts are 8 and 2. Both completed the task with 52/52. The second command checks this milestone and the Dec 21 numbers below. The Studio demo replays the separate Dec 21 cinema task.
+
+## Independent delivery
+
+No human-written additions, extra post-stop rescue or evidence from a different run counts toward an independent score. The final runs used no external rescue. A controller's own summary before it returns is part of its elapsed time. For example, pr3's built-in summary followed a device stop. Human grading and device preparation are separate from answering.
+
+| Android controller | Movie night · independent points in order | Rental · independent points in order |
+|---|---|---|
+| PhoneDive | 95 | 58.3 |
+| Codex CLI | 80 | 66.7 |
+| Freefall port | 0 → 0 → 0 → 0 → 0 → 75 | 8.3 → 0 → 58.3 |
+| Linger port | 0 → 80 | 0 → 58.3 |
+
+These are engineering attempts across adapter changes. A retry here means a fresh run, not a person taking over a failed gesture. In [attempts.csv](attempts.csv) use **native_grade**. The optional rescue output is only diagnostic. In particular, scores of 30, 10, 25 and 62.5 from fd2, fd3, fd4 and fr1 after rescue all count as **0** in the table. Do not add or average trial times into the duration of a successful run.
+
+- **Movie night.** Freefall fd stopped after 8.4 s with no usable cinema or route evidence. Linger ld stopped at 109.1 s with no new frame after a scroll and returned no itinerary. The adapter was partly responsible. Restoring review and improving gesture feedback changed the results. The final independent scores were 75 for fd5 and 80 for ld1.
+- **Rental.** Freefall fr provided pickup and return conditions but no vehicle quotes. Linger lr ended with a parse error. The final two port answers were partial. [Adapter diagnosis](../life/android-port-notes.md).
+- **Setup exclusions.** PhoneDive's own earlier attempts were interrupted by a Meituan challenge (45.5 s), a cinema permission overlay (12.9 s) and a Qunar first-use screen (25.4 s). These attempts earned no credit. They preceded the formal comparison. Preparation included human approval and sign-in. The cinema interruption used the same task fingerprint as pd2. Neither PhoneDive nor Codex was rerun during the port repair series. The first formal scores must not be presented as first-ever success rates.
+- **Scope.** The four-way table is frozen to this series. Later development runs are outside it. The sample cannot establish failure rates for the upstream products.
+
 ## What actually happened
 
 **Movie night.** Two people leave different offices at 18:00. For the next evening, compare two cinemas in Maoyan and check two commutes to the chosen screening in Amap. Compare transit and taxi estimates, include transfer details and add an explicit buffer. No dinner or trip home in this version.

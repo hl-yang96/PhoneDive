@@ -1,18 +1,66 @@
-# PhoneDive
+# PhoneDive · Skydive-style Phone Use for Android
 
-**Give your agent a phone.** Skydive-inspired visual control for Android. A standard vision model watches selected frames, chooses gestures and checks the result across apps. Run it on a Mac with a USB phone or Android emulator.
+**Continuous screen observation. Native Android gestures. Standard vision models.** Run on a Mac with a USB phone or emulator. Open source under MIT, independently built and inspired by [OpenAI Skydive](https://openai.com/index/meet-skydive/).
 
-[简体中文](README.zh-CN.md) · [Try the replay](#try-the-replay) · [Connect Android](#connect-android) · [Benchmark data](bench/paired/README.md) · [MIT](LICENSE)
+[简体中文](README.zh-CN.md) · [Offline demo](#try-the-replay) · [Connect Android](#connect-android) · [Speed data](bench/live/fixed-pairs.json) · [Four-agent scores](bench/paired/README.md)
 
-![PhoneDive Studio replaying a real cinema search with a phone preview, task and action timeline](docs/media/cover.jpg)
+| **3.62×** end-to-end speed vs Codex CLI | **95/100** for a separate cross-app task |
+|---|---|
+| Three selected real-phone task pairs. **901.7 → 248.9 seconds** total. Both scored 194/194. | Movie tickets + two commutes. **15 points higher, 36.7 seconds sooner** than Codex CLI. |
 
-> Two people leave work at six, across town from each other. Find a movie they can both make. Check two cinemas, compare ticket conditions and verify both commutes on a map.
+[![Synchronized Xiaomi recordings on Douban. At 80 seconds PhoneDive had reached all eight film detail checkpoints and Codex CLI had reached two.](docs/media/speed.gif)](docs/media/speed.mp4)
 
-**95/100 in 205.9 seconds.** In one paired Xiaomi run, PhoneDive checked a second cinema and answered **36.7 seconds earlier** than Codex CLI. It also cost **$0.098 more**. Both missed transfer details.
+[Watch in HD · 32 s](docs/media/speed.mp4) · Both recordings play at 4× for the first 89 seconds. The counters follow reviewed film detail screens. The end card reports the full task including the answer.
 
-[![Selected frames of the same task on PhoneDive and Codex CLI with synchronized clocks and full-run scores](docs/media/cinema.gif)](docs/media/cinema.mp4)
+## Speed · Eight films in 89 seconds
 
-[Watch the 30-second comparison](docs/media/cinema.mp4) · First 74 seconds at 4×, then full-task results. The ticks include waits. The two sessions ran separately.
+Start on Douban. Check the first eight films, then choose the highest-rated pair that fits between 7 PM and 11:30 PM with a 15-minute break. **At 80 seconds PhoneDive had reached 8/8 film details. Codex CLI had reached 2/8.** Both ultimately got the answer right.
+
+| Selected Android tasks · Dec 18 | Codex CLI | PhoneDive | Time ratio | Score on each side |
+|---|---:|---:|---:|---:|
+| [Program a double feature from 8 films](docs/movies-fixed.svg) | 337.23 s | **89.17 s** | 3.78× | 52/52 |
+| [Choose trains for a conference from 12 options](docs/conference-timeline.svg) | 265.66 s | **68.76 s** | 3.86× | 78/78 |
+| [Select a book pair under budget from 10 titles](docs/reading-timeline.svg) | 298.81 s | **90.98 s** | 3.28× | 64/64 |
+| **Combined** | **901.70 s** | **248.91 s** | **3.62×** | **194/194** |
+
+One Xiaomi, same model, different service paths (Codex CLI account vs Responses API). Time starts on an open list and ends at delivery, excluding setup and reset. Only the film pair was explicitly committed to running both ways regardless of outcome. These three successful pairs illustrate speed on list-heavy tasks. Across [34 development runs](bench/live/android-results.json), PhoneDive passed 7/24 and CLI 6/10 on different mixes of tasks and versions. Those totals do not estimate comparative reliability.
+
+[Run notes and limits](docs/live-results.md) · [Event times and checks](bench/live/fixed-pairs-events.json) · [Recalculate](bench/paired/README.md#reproduce-the-headlines)
+
+## Quality · Four agents, two apps, one movie night
+
+Two people leave work at 6 PM. Check two cinemas in Maoyan and use Amap to pick a screening both can make. PhoneDive chose **19:30**, leaving **38 and 29 minutes** after transit buffers. It missed one transfer station. The fastest agent, Linger, flagged a 19:07 arrival for a 19:00 showing.
+
+[Watch the separate cinema comparison](docs/media/cinema.mp4) · Dec 21, same Terra API and user brief. Each time and cost below belongs to the **last independent answer**. The first score shows the initial formal run. Freefall and Linger used our Android adapters.
+
+| Controller | First score | Extra runs | Final score / 100 | Time | Tokens | Est. API cost |
+|---|---:|---:|---:|---:|---:|---:|
+| **PhoneDive** | **95** | 0 | **95** | 205.9 s | 753,579 | $0.2672 |
+| Codex CLI | 80 | 0 | 80 | 242.6 s | 1,965,415 | **$0.1692** |
+| [Freefall](https://github.com/walidboulanouar/freefall) port | 0 | 5 | 75 | 216.1 s | ≥236,058 | ≥$0.3116 |
+| [Linger-Skydive](https://github.com/simplexai-labs/linger-skydive) port | 0 | 1 | 80 | **201.5 s** | 301,824 | $0.2888 |
+
+**No credit for outside help.** Freefall stopped early. Linger never delivered its first answer after a missing frame. The adapter changed between runs. Extra runs include engineering retests, not manual steps in a single session. Three Freefall rescue summaries earned **zero** independent points. PhoneDive also had a separate 12.9 s permission interruption before scoring started. [See every port attempt and setup exclusions](bench/paired/README.md#independent-delivery).
+
+On this task PhoneDive saved **15.1%** in elapsed time vs CLI and cost **$0.098 more**. Linger finished 4.4 seconds earlier. One Freefall usage receipt is missing. We did not benchmark OpenAI Skydive.
+
+<details>
+<summary>Where it broke · No agent verified all three SUV prices</summary>
+
+**One-way SUV rental** — compare three vehicles, winter equipment, insurance and the final 72-hour price across two apps. **Every answer was partial.**
+
+| Controller | Score / 100 | Time to partial answer | Tokens | Est. API cost |
+|---|---:|---:|---:|---:|
+| PhoneDive | 58.3 | 107.0 s | 234,349 | **$0.1031** |
+| Codex CLI | **66.7** | 205.2 s | 1,540,557 | $0.1437 |
+| Freefall port | 58.3 | 217.4 s | 246,691 | $0.3416 |
+| Linger-Skydive port | 58.3 | 217.5 s | 418,212 | $0.4218 |
+
+PhoneDive hit a safety stop at 91.5 seconds and summarized its findings. At 58.3 points its estimated cost was **69.8% below Freefall** and **75.6% below Linger**. No controller verified all three all-in quotes. Codex earned the highest score.
+
+[Audit the checks and retries](bench/paired/README.md) · [CSV](bench/paired/metrics.csv) · [Earlier experiments](bench/life/legacy.md) · Recalculate with `python3 bench/paired/verify.py`.
+
+</details>
 
 ## Try the replay
 
@@ -26,33 +74,7 @@ python3 demo.py
 
 Scrub to **00:50** for a cancelled plan, **01:11** for the evening showtimes and **02:55** for the second commute. Click **看结论** for the edited answer. The Chinese Studio replay uses selected public frames and recorded event times. The last image stays visible between keyframes. Export a standalone copy with `python3 demo.py --save replay.html`.
 
-## One phone, four controllers
-
-One retained run per controller and task on the same Xiaomi with the same user brief and Terra API. These are development snapshots. The public checkout can replay the examples. Live results will vary. Freefall and Linger used our Android ports. We did not benchmark OpenAI Skydive.
-
-**01 · Movie night** — showtimes in Maoyan, two routes in Amap. Higher scores mean more of the requested evidence made it into the answer.
-
-| Controller | Score / 100 | Time to answer | Median action gap | Tokens | Est. API cost |
-|---|---:|---:|---:|---:|---:|
-| **PhoneDive** | **95** | 205.9 s | **3.224 s** | 753,579 | $0.2672 |
-| Codex CLI | 80 | 242.6 s | 6.540 s | 1,965,415 | **$0.1692** |
-| [Freefall](https://github.com/walidboulanouar/freefall) port | 75 | 216.1 s | 5.014 s | ≥236,058 | ≥$0.3116 |
-| [Linger-Skydive](https://github.com/simplexai-labs/linger-skydive) port | 80 | **201.5 s** | 3.248 s | 301,824 | $0.2888 |
-
-**2.03× the action cadence** of Codex CLI (6.540 ÷ 3.224). PhoneDive took 47 actions versus 28. End-to-end time fell **15.1%**. Linger finished 4.4 seconds earlier than PhoneDive, but one arrival fell after its chosen showtime with its own buffer. One Freefall receipt is missing.
-
-**02 · One-way SUV rental** — compare three vehicles, winter equipment, insurance and the final 72-hour price across two apps. **Every answer was partial.**
-
-| Controller | Score / 100 | Time to partial answer | Tokens | Est. API cost |
-|---|---:|---:|---:|---:|
-| PhoneDive | 58.3 | 107.0 s | 234,349 | **$0.1031** |
-| Codex CLI | **66.7** | 205.2 s | 1,540,557 | $0.1437 |
-| Freefall port | 58.3 | 217.4 s | 246,691 | $0.3416 |
-| Linger-Skydive port | 58.3 | 217.5 s | 418,212 | $0.4218 |
-
-PhoneDive hit a safety stop at 91.5 seconds and summarized its findings. At 58.3 points its estimated cost was **69.8% below Freefall** and **75.6% below Linger**. No controller verified all three all-in quotes. Codex earned the highest score.
-
-[Audit the checks and retries](bench/paired/README.md) · [CSV](bench/paired/metrics.csv) · [Earlier experiments](bench/life/legacy.md) · Recalculate with `python3 bench/paired/verify.py`.
+![PhoneDive Studio · replay](docs/media/cover.jpg)
 
 ## What makes it mobile native?
 

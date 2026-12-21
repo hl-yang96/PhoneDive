@@ -21,6 +21,7 @@ jobs:
       - run: python -m unittest discover -s tests
       - run: phonedive demo --interrupt --trace demo.jsonl
       - run: phonedive replay demo.jsonl
+      - run: python bench/live/recheck.py fixed-pairs
       - run: python bench/paired/verify.py
       - run: python demo.py --save build/replay.html
   studio:

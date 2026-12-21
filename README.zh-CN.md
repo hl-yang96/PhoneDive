@@ -1,18 +1,66 @@
-# PhoneDive
+# PhoneDive · Skydive 式原生手机操作
 
-**给 AI 助手一部真手机。** 受 Skydive 启发，PhoneDive 让普通视觉模型连续观察 Android、执行手势、跨 App 核对结果。把手机用 USB 接上 Mac，或者启动一台 Android 模拟器，就能在同一个窗口里发任务、看操作、读答案。
+**把 Skydive 的连续交互带到 Android。** 一台 Mac 接上真机或模拟器，普通视觉模型就能连续看屏、翻页、跨 App 查证。独立开源项目，MIT 许可。
 
-[English](README.md) · [离线回放](#离线回放) · [连接手机](#连接手机) · [评测明细](bench/paired/README.md) · [MIT](LICENSE)
+[English](README.md) · [免密钥回放](#离线回放) · [连接手机](#连接手机) · [速度明细](bench/live/fixed-pairs.json) · [四方评测](bench/paired/README.md)
 
-![PhoneDive Studio 真机任务回放，左侧看排片，右侧看每次操作和任务进展](docs/media/cover-zh.png)
+| **3.62 倍** · 三组同分任务的端到端用时比 | **95 分** · 另一道跨 App 影院题 |
+|---|---|
+| 对比 Codex CLI，三组真机任务合计从 **901.7 秒降至 248.9 秒**，双方均得 194/194。 | 同查猫眼和高德，PhoneDive 比 Codex CLI **多 15 分，早 36.7 秒交付**。 |
 
-> 两个人都在晚上六点下班，隔着半个北京。查两家影院的排片、票价，再打开地图，选一场两个人都赶得上的电影。
+[![豆瓣同题真机对照。第 80 秒，左边已覆盖 8 部影片资料，右边覆盖 2 部。](docs/media/speed.gif)](docs/media/speed.zh-CN.mp4)
 
-**205.9 秒，95 分。** 同一台小米、同一道题，PhoneDive 比 Codex CLI 多核实了一家影院，早 **36.7 秒**交付，多得 **15 分**，API 估算多花 **0.098 美元**。两边都有换乘细节没查全。
+[看 32 秒中文高清对照](docs/media/speed.zh-CN.mp4) · 两次录屏前 89 秒同步四倍速播放。进度条按复核过的影片资料页计数，片尾给出包含最终答复的整题耗时。
 
-[![两组真机录像按任务时间对齐，先看开场，再看整题结果](docs/media/cinema.gif)](docs/media/cinema.zh-CN.mp4)
+## 速度 · 同样查完 8 部电影，早 4 分 08 秒交卷
 
-[看 30 秒中文对比视频](docs/media/cinema.zh-CN.mp4) · 两次独立运行，前 74 秒同步四倍速回放，末尾展示整题成绩。每条短线对应一次动作，含等待。
+豆瓣一周口碑榜前八名，逐部打开资料。晚上七点开始，中间休息 15 分钟，选两部评分之和最高、能在 23:30 前看完的电影。**第 80 秒，PhoneDive 已覆盖 8 部，Codex CLI 覆盖 2 部。** 最后双方都答对了。
+
+| 12 月 18 日真机配对 | Codex CLI | PhoneDive | 用时比 | 双方各自得分 |
+|---|---:|---:|---:|---:|
+| [8 部电影选双片排期](docs/movies-fixed.svg) | 337.23 秒 | **89.17 秒** | 3.78× | 52/52 |
+| [12 班高铁选会程](docs/conference-timeline.svg) | 265.66 秒 | **68.76 秒** | 3.86× | 78/78 |
+| [10 本书按预算选两本](docs/reading-timeline.svg) | 298.81 秒 | **90.98 秒** | 3.28× | 64/64 |
+| **合计** | **901.70 秒** | **248.91 秒** | **3.62×** | **194/194** |
+
+同一台小米，同一模型，Codex CLI 走账号服务，PhoneDive 走 Responses API。从打开的列表页接收任务算到交付，含计算和核验，不含启动和复位。三组为已完成的列表类配对，只有电影复测提前约定双方无论成败都跑。看[全部 34 次开发记录](bench/live/android-results.json)，PhoneDive 通过 7/24，CLI 通过 6/10，任务分布和版本不同，不能据此推断整体胜率。
+
+[实验边界](docs/live-results.md) · [事件与验收表](bench/live/fixed-pairs-events.json) · [复算方法](bench/paired/README.md#reproduce-the-headlines)
+
+## 完成度 · 四个 Agent，谁能选出两人都赶得上的场次
+
+两个人 18:00 从不同地点下班，先查猫眼两家影院，再用高德比较路线。PhoneDive 选了 **19:30**，加上地铁缓冲后，分别还剩 **38 和 29 分钟**，有一处换乘站没查全。最快的 Linger 给出 19:00 场，也指出按自己的估计有一人 19:07 才到。
+
+[看这道题的独立录像](docs/media/cinema.zh-CN.mp4) · 12 月 21 日，同一 Terra API、同一题面。首轮指环境准备后的正式运行。耗时和费用按末轮独立答复计算。Freefall、Linger 均由我们移植到 Android。
+
+| 方案 | 首轮独立分 | 追加试跑 | 末轮独立分 / 100 | 末轮用时 | 总 Token | API 估算 |
+|---|---:|---:|---:|---:|---:|---:|
+| **PhoneDive** | **95** | 0 | **95** | 205.9 秒 | 753,579 | $0.2672 |
+| Codex CLI | 80 | 0 | 80 | 242.6 秒 | 1,965,415 | **$0.1692** |
+| [Freefall](https://github.com/walidboulanouar/freefall) 移植版 | 0 | 5 | 75 | 216.1 秒 | ≥236,058 | ≥$0.3116 |
+| [Linger-Skydive](https://github.com/simplexai-labs/linger-skydive) 移植版 | 0 | 1 | 80 | **201.5 秒** | 301,824 | $0.2888 |
+
+**人工补答和额外整理一律不加分。** 首轮 Freefall 提前结束，Linger 在滚动后没拿到新帧，未交付。后续试跑包含适配器修复，不能当作原版软件的失败率。Freefall 中间三次额外整理的结果都按独立 0 分计。PhoneDive 正式运行前也有一次 12.9 秒的权限弹窗中断。[逐轮记录和预跑说明](bench/paired/README.md#independent-delivery)
+
+这道题 PhoneDive 比 CLI 省时 **15.1%**，贵 **0.098 美元**。Linger 早 4.4 秒交卷。Freefall 缺一份用量回执。未直接对跑 OpenAI Skydive。
+
+<details>
+<summary>失败案例 · 四组都没查齐三款 SUV 的最终价</summary>
+
+**机场异地还车**　两家平台查三款 SUV，核实雪地胎、最高保障和 72 小时含费总价。**四组都只完成了部分要求。**
+
+| 方案 | 交付分 / 100 | 部分答复耗时 | 总 Token | API 估算 |
+|---|---:|---:|---:|---:|
+| PhoneDive | 58.3 | 107.0 秒 | 234,349 | **$0.1031** |
+| Codex CLI | **66.7** | 205.2 秒 | 1,540,557 | $0.1437 |
+| Freefall 移植版 | 58.3 | 217.4 秒 | 246,691 | $0.3416 |
+| Linger-Skydive 移植版 | 58.3 | 217.5 秒 | 418,212 | $0.4218 |
+
+PhoneDive 在第 91.5 秒触发操作保护，随后整理已有证据。同为 58.3 分，费用估算比 Freefall 低 **69.8%**、比 Linger 低 **75.6%**。该题 Codex 得分最高。没有一组拿到三款车的最终应付价。
+
+[逐项评分、失败与重试](bench/paired/README.md) · [原始数值](bench/paired/metrics.csv) · [早期实验](bench/life/legacy.zh-CN.md) · 用 `python3 bench/paired/verify.py` 本地复算。
+
+</details>
 
 ## 离线回放
 
@@ -26,33 +74,7 @@ python3 demo.py
 
 拖到 **00:50** 看计划被撤销，**01:11** 看晚场票价，**02:55** 看第二个人的通勤。点击「看结论」读答复摘要。回放采用真实操作时间，画面只保留公开关键帧，两帧之间停留在上一张图。执行 `python3 demo.py --save replay.html` 可以导出单文件，直接发给同事体验。
 
-## 同一台手机，四个 Agent
-
-同一道题使用相同用户指令、同一台小米、同一 Terra API，每组保留一次结果。下表记录开发版当日表现，公开版可回看这次任务。Freefall 和 Linger 由我们适配到 Android。没有实测 OpenAI Skydive。
-
-**01 · 下班看电影**　猫眼查场次，高德查两个人的路线。评分看最后交给用户的答案有多少证据支持。
-
-| 方案 | 交付分 / 100 | 整题耗时 | 动作间隔中位数 | 总 Token | API 估算 |
-|---|---:|---:|---:|---:|---:|
-| **PhoneDive** | **95** | 205.9 秒 | **3.224 秒** | 753,579 | $0.2672 |
-| Codex CLI | 80 | 242.6 秒 | 6.540 秒 | 1,965,415 | **$0.1692** |
-| [Freefall](https://github.com/walidboulanouar/freefall) 移植版 | 75 | 216.1 秒 | 5.014 秒 | ≥236,058 | ≥$0.3116 |
-| [Linger-Skydive](https://github.com/simplexai-labs/linger-skydive) 移植版 | 80 | **201.5 秒** | 3.248 秒 | 301,824 | $0.2888 |
-
-**操作节奏达到 Codex CLI 的 2.03 倍**，按 6.540 ÷ 3.224 计算。PhoneDive 做了 47 步，Codex 做了 28 步，整题省时 **15.1%**。Linger 最快，比 PhoneDive 早 4.4 秒交付，但按它自己留的缓冲，有一人会迟到。Freefall 少一份用量回执。
-
-**02 · 机场异地还车**　两家平台查三款 SUV，核实雪地胎、最高保障和 72 小时含费总价。**四组都只完成了部分要求。**
-
-| 方案 | 交付分 / 100 | 部分答复耗时 | 总 Token | API 估算 |
-|---|---:|---:|---:|---:|
-| PhoneDive | 58.3 | 107.0 秒 | 234,349 | **$0.1031** |
-| Codex CLI | **66.7** | 205.2 秒 | 1,540,557 | $0.1437 |
-| Freefall 移植版 | 58.3 | 217.4 秒 | 246,691 | $0.3416 |
-| Linger-Skydive 移植版 | 58.3 | 217.5 秒 | 418,212 | $0.4218 |
-
-PhoneDive 在第 91.5 秒触发操作保护，随后整理已有证据。同为 58.3 分，费用估算比 Freefall 低 **69.8%**、比 Linger 低 **75.6%**。该题 Codex 得分最高。没有一组拿到三款车的最终应付价。
-
-[逐项评分、失败与重试](bench/paired/README.md) · [原始数值](bench/paired/metrics.csv) · [早期实验](bench/life/legacy.zh-CN.md) · 用 `python3 bench/paired/verify.py` 本地复算。
+![PhoneDive Studio · replay](docs/media/cover-zh.png)
 
 ## Mobile Native 具体做了什么
 
