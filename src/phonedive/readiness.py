@@ -9,6 +9,18 @@ def placeholders(image):
     # Skeletons commonly use stacked uniform, light-gray bars in a plain
     # sheet. A modal may cover only the lower part of a detailed page.
     pixels = np.asarray(grid(image))[24:264].astype(np.int16)
+    if paired_placeholders(pixels):
+        return True
+    # Regular gutters in populated filters, fare tables and itinerary lists
+    # can look like skeletons. Require local contrast across the entire body.
+    # A sparse lower sheet still waits, even with a fully rendered header.
+    ink = (
+        (pixels.min(axis=1) < 152)
+        & (np.ptp(pixels, axis=1) > 70)
+        & ((pixels < 170).sum(axis=1) < 90)
+    )
+    if ink.reshape(6, 40).sum(axis=1).min() >= 3:
+        return False
     gray = (pixels > 220) & (pixels < 251)
     continuous = gray & (np.abs(np.diff(pixels, prepend=0, axis=1)) < 4)
     bars = np.flatnonzero(continuous.sum(axis=1) >= 45)
@@ -23,8 +35,6 @@ def placeholders(image):
         stripes = np.split(rows, np.flatnonzero(np.diff(rows) > 1) + 1)
         if sum(2 <= len(band) <= 16 for band in stripes) >= 10:
             return True
-    if paired_placeholders(pixels):
-        return True
     if len(bars) < 8:
         return False
     runs = np.split(bars, np.flatnonzero(np.diff(bars) > 1) + 1)
