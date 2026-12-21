@@ -11,17 +11,17 @@
 |End-to-end task|Codex CLI|PhoneDive|Paired speedup|
 |---|---|---|---|
 |A movie date from two offices, dinner and the last train|1200.0s failed|180.3s failed / 219.9s failed|—|
-|Two New Year leave options, flights, hotels and a snow fallback|Pending|Pending|—|
+|Two New Year leave options, flights, hotels and a snow fallback|Pending|383.0s failed|—|
 |Community reviews, noise and three verified soy milk makers in the cart|Pending|Pending|—|
 
 ### 02 · Desktop and mobile controllers
 
-|Controller|Integration|Tasks passed|Elapsed|Cost|
+|Controller|Integration|Tasks passed|Elapsed to stop|Reported tokens|
 |---|---|---|---|---|
 |[Skydive](https://openai.com/index/meet-skydive/)|Mac mirror|—|—|Plan usage pending|
-|[Freefall](https://github.com/walidboulanouar/freefall)|Android port|0/1 tested|5.2s / 22.6s|13,693 / 70,061 tokens|
-|[Linger-Skydive](https://github.com/simplexai-labs/linger-skydive)|Android port|0/1 tested|65.3s / 254.5s|259,683 / 1,112,998 tokens|
-|PhoneDive|Native Android|0/1 tested|180.3s / 219.9s|≥765,467 / ≥908,025 tokens|
+|[Freefall](https://github.com/walidboulanouar/freefall)|Android port|0/2 tested|Date 5.2s / 22.6s<br>Trip 16.9s / 16.6s|Date 13,693 / 70,061<br>Trip 55,502 / 55,948|
+|[Linger-Skydive](https://github.com/simplexai-labs/linger-skydive)|Android port|0/1 tested|Date 65.3s / 254.5s|Date 259,683 / 1,112,998|
+|PhoneDive|Native Android|0/2 tested|Date 180.3s / 219.9s<br>Trip 383.0s|Date ≥765,467 / ≥908,025<br>Trip ≥1,496,437|
 
 [Per-attempt data and failure analysis](bench/life/runs.json) · Development runs, 2026-12-21 Beijing time. Times include failed stops, separated by trial order. Speedup requires paired passes. The 3–5× figure is a target. Cost shows reported input plus output tokens, including cache hits. ≥ means partial receipts. Subscription cost is unknown. Ports share direct phone frames. Skydive uses a separate Mac mirror.
 
@@ -31,7 +31,7 @@ Evaluation in progress. Dashes mean unavailable. Direct capture avoids carrying 
 
 - **Mobile Native.** Stream portrait video over USB at up to 1280 px on the long edge. Use JPEG quality 89 for model frames. Short commands like `T x y;`, `N;` and `P;` drive taps and bounded paging with controlled release. Recheck list positions before resuming.
 - **Continuous visual interaction.** Observe during execution and pre-read while verification runs. Ordinary vision calls remain turn-based. Only selected frames go to the model.
-- **Two decision rates.** Terra chooses the next action. An asynchronous planner checks outstanding evidence and constraints. Both default to Terra. Set `PHONEDIVE_PLANNER_MODEL` to a Responses model supporting low reasoning effort to change the planner.
+- **Two decision rates.** Terra chooses the next action. An asynchronous planner checks outstanding evidence and constraints. Earlier notes remain available during long navigation. At a repeat stop, Studio labels partial notes as unverified. Both default to Terra. Set `PHONEDIVE_PLANNER_MODEL` to a Responses model supporting low reasoning effort to change the planner.
 - **Cross-turn repeat protection.** One writer. Withhold repeated gestures on unchanged screens, even across waits, and stop on a second refusal. Small legitimate changes can trigger a conservative stop.
 - **Streaming Mandarin voice.** Push to talk or detect the end of one utterance. Optionally switch to an approved app before speech ends. Full queries wait for the final transcript. [Setup and tests](docs/voice.md)
 

@@ -36,3 +36,13 @@ class ReadinessTest(unittest.IsolatedAsyncioTestCase):
             self.assertIs(await Android.wait_for_content(driver, before, budget), after)
             driver.fresh.assert_called_once()
             driver.act.assert_not_called()
+
+    def test_paired_blocks_on_gray_sheet(self):
+        cards = Image.new("RGB", (144, 288), (246, 246, 246))
+        draw = ImageDraw.Draw(cards)
+        draw.rectangle((4, 180, 58, 187), fill=(225, 225, 225))
+        self.assertFalse(placeholders(cards))
+        draw.rectangle((90, 180, 139, 187), fill=(225, 225, 225))
+        self.assertTrue(placeholders(cards))
+        draw.rectangle((94, 180, 110, 187), fill="black")
+        self.assertFalse(placeholders(cards))

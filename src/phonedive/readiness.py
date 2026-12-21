@@ -12,6 +12,8 @@ def placeholders(image):
     gray = (pixels > 220) & (pixels < 251)
     continuous = gray & (np.abs(np.diff(pixels, prepend=0, axis=1)) < 4)
     bars = np.flatnonzero(continuous.sum(axis=1) >= 45)
+    if paired_placeholders(pixels):
+        return True
     if len(bars) < 8:
         return False
     runs = np.split(bars, np.flatnonzero(np.diff(bars) > 1) + 1)
@@ -33,3 +35,25 @@ def dim_overlay(previous, current):
         return False
     scale = np.median((b + 1) / (a + 1))
     return bool(0.18 < scale < 0.84 and (np.abs(b - a * scale) < 14).mean() > 0.84)
+
+
+def paired_placeholders(pixels):
+    """Two broad placeholder cards separated by blank space, even on gray."""
+    # Only a reason to wait. Never authorizes an action.
+    dark = (pixels >= 210) & (pixels <= 233)
+    smooth = np.abs(np.diff(pixels, prepend=0, axis=1)) < 4
+    fill = dark & smooth
+    hits = (
+        (fill[:, :60].sum(axis=1) >= 36)
+        & (fill[:, -60:].sum(axis=1) >= 36)
+        & (pixels[:, 60:84].min(axis=1) >= 238)
+        & (pixels.min(axis=1) >= 205)
+    )
+    bars = np.flatnonzero(hits)
+    if len(bars) < 4:
+        return False
+    runs = np.split(bars, np.flatnonzero(np.diff(bars) > 1) + 1)
+    return any(
+        4 <= len(r) <= 16 and r[0] >= 6 and pixels[r[0] - 6 : r[0] - 3].min() >= 235
+        for r in runs
+    )
