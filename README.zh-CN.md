@@ -1,50 +1,49 @@
-# PhoneDive · 让普通视觉模型连续操作 Android 真机
+# PhoneDive · 让普通视觉模型连续操作 Android
 
-**三项真机任务，平均 300.57 秒 → 82.97 秒。两边均通过 194 项核验。**
+**一条指令，实时看手机怎么做。** 在 Mac 上输入文字或说一句普通话，左侧是手机画面，右侧是任务进度和最终答案。受 Skydive 和 Freefall 启发的独立开源项目。MIT · Alpha · 仅限有人监督的公开查询。
 
-[English](README.md) · [快速上手](#phonedive-studio-实时控制台) · [技术拆解](docs/skydive.md) · [真机时间轴](docs/dual-track.md) · [实验复现](bench/live/README.md)
+[English](README.md) · [上手](#phonedive-studio-实时控制台) · [评测协议](bench/life/README.md) · [设计记录](docs/skydive.md)
 
-说一句“今晚想连看两部电影，帮我排到十一点前”，在电脑上看着手机翻榜单、核对详情、算散场时间。PhoneDive 受 Skydive 和 Freefall 启发，用普通多模态 API、USB 视频流和 Android 原生触控实现连续视觉交互。独立 MIT 项目，Alpha 阶段，首发面向 macOS 和 Android。请在有人监督的公开页面使用。
+### 01 · 传统 Codex 与 PhoneDive
 
-## 01 · 比传统 Codex Agent 快多少
-
-同一台小米 Android 15，同为 GPT-6.1 Terra。从准备好的 App 列表提交任务，计到最终答案，包括看图、推理、操作、等待与纠错。
-
-|真实任务|传统 Codex CLI 会话|PhoneDive|提速|双方各自通过|
-|---|---:|---:|---:|---:|
-|[八部电影选片排期](docs/movies-fixed.svg)|337.23 秒|89.17 秒|3.78×|52/52|
-|[十二班高铁选会程](docs/conference-timeline.svg)|265.66 秒|68.76 秒|3.86×|78/78|
-|[十本书配对采购](docs/reading-timeline.svg)|298.81 秒|90.98 秒|3.28×|64/64|
-|**平均用时**|**300.57 秒**|**82.97 秒**|**3.62×**|**合计 194/194**|
-
-三题都落在 3–5 倍目标区间，实测 **3.28–3.86 倍**，总用时减少 72.4%。两款 App，每题一组配对，服务入口不同。只代表这三组历史运行，未复测本次新增语音及防重复功能的速度。开发期另有失败，整体成功率仍待验证。[验收与失败记录](docs/live-results.md) · [离线复算](bench/live/fixed-pairs-events.json) `python bench/live/recheck.py fixed-pairs`
-
-## 02 · 桌面控制手机与 Mobile Native
-
-桌面产品可通过模拟器窗口或真机投屏操作手机。下面把待测的模拟器组合和已有真机数据分栏。真机速度取同一豆瓣榜单前三名选两片并排期，列成功均时和严格通过次数。Freefall 和 Linger 用上游控制循环接同一套 Android 接口。
-
-|方案|安卓模拟器原版端到端|小米真机同题速度|成本与传输证据|
+|端到端任务|传统 Codex|PhoneDive|同题提速|
 |---|---|---|---|
-|[Skydive](https://openai.com/index/meet-skydive/) + 模拟器|待测|未跑此题|产品额度，缺同题用量|
-|[Freefall](https://github.com/walidboulanouar/freefall) + 模拟器|待测|移植版 29.13 秒 · 2/2|ff3 有 13 次模型请求，缺账单|
-|[Linger-Skydive](https://github.com/simplexai-labs/linger-skydive) + 模拟器|待测|移植版 28.98 秒 · 1/2|lg3 有 14 次模型请求，缺账单|
-|**PhoneDive · 原生 Android**|直接连接真机|**19.47 秒 · 2/2**|r2 有 5 次导航首字和 1 次多图复核，缺完整账单|
+|周二约会，双起点、复联 5、晚餐、末班车|待验收|待验收|—|
+|赛里木湖跨年，两种请假方案、航班、住宿与雪天预案|待验收|待验收|—|
+|豆浆机，社区口碑、噪音、三款型号与购物车|待验收|待验收|—|
 
-同一 Terra 模型。不同的提示、历史图、复核和重试会改变成本。首次输出次数不能替代账单。另一组四题 Studio 测试按已收回执估算合计约 **$0.128**，含规划和复核，部分取消请求缺回执。[逐轮记录与难题失败](bench/live/phone-compare/README.md) · [用量口径与成本复测](docs/measurement.md)
+### 02 · 桌面与手机控制器
 
-**为什么直接接手机？** 当桌面方案按整屏截图时，窗口边框和其他区域会占用像素，整图等比缩小还会让手机小字更难读。我们取 11 张 576×1280 真机帧，保持手机内容大小相同，对照 2048×1280 纯色桌面，手机内容占比从 28.1% 提高到 100%，JPEG 字节少了 **21.65%**。仅截取手机窗口也能减少这部分冗余。是否降低同模型总费用，还取决于图像计费、缓存和任务轮数。
+|控制器|接入方式|三题通过数|耗时|成本|
+|---|---|---|---|---|
+|[Skydive](https://openai.com/index/meet-skydive/)|Mac 投屏|—|—|订阅用量待核|
+|[Freefall](https://github.com/walidboulanouar/freefall)|Android 移植|—|—|待核|
+|[Linger-Skydive](https://github.com/simplexai-labs/linger-skydive)|Android 移植|—|—|待核|
+|PhoneDive|原生 Android|—|—|待核|
+
+测试中。破折号表示数据尚不可用。整屏截桌面会占用手机内容以外的像素，直接取手机帧可以避免这部分传输。只截手机窗口也能降低开销。模型总费用要结合历史图片、重试、缓存与用量回执判断。
 
 ## 项目亮点
 
 1. **Mobile Native**。直接读 USB 视频，长边上限 1280，保留竖屏比例，模型图使用 JPEG 89。模型用 `T x y;` 点击、`N;` 翻到下一段、`P;` 回看，驱动控制拖动距离和抬手节奏。公开列表可预留下一项，返回后重新匹配位置。
-2. **连续视觉交互**。边操作边观察，边核验边预读。模型流出完整短指令就能交给执行器。普通请求按轮推理，只有选中的帧进入模型。影院实测 4.15 秒发出下一请求，5.33 秒收到首字，6.13 秒才完成上一轮输入回读。
+2. **连续视觉交互**。边操作边观察，边核验边预读。模型流出完整短指令就能交给执行器。普通请求按轮推理，只有选中的帧进入模型。执行前再检查窗口和画面。
 3. **快慢双轨**。Terra 看图决定下一步。低频规划器检查进度、遗漏的条件和证据，只有仍有效的建议才能进入后续轮次。默认同模型，API 模式可用 `PHONEDIVE_PLANNER_MODEL` 单独指定支持 low 推理的模型。
 4. **跨轮防重**。仅一个执行器能操作手机。画面缺乏进展时拦截重复翻页、相邻坐标重复点击、重复输入和返回。等待不会解除保护。再犯则停止，避免在旧画面上连续操作。小变化也可能被保守拦截。
 5. **本地流式语音**。按住说话或点击后自动断句。可选提前切换到已授权 App，完整指令确认后才执行查询。支持 Esc 取消后续动作。[安装与测试边界](docs/voice.md)
 
-![影院查询的实测重叠时间轴](docs/dual-track.svg)
+
 
 ## PhoneDive Studio 实时控制台
+
+在 Mac 安装 Python 3.12、Chrome、Swift 命令行工具和 Android Platform Tools。启动 Android 模拟器或连接已授权 USB 真机，打开公开页面，保持解锁。使用已登录 Codex 的流式模式或设置 OPENAI_API_KEY。
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install '.[bench]'
+phonedive-studio
+```
+单台设备自动识别前台，多台指定 `--serial`。允许跨应用时重复传入 `--companion 包名`。首次自动下载并校验 scrcpy 服务端。
 
 如需中文语音，在启动前执行 `python -m pip install ".[bench,voice]"` 和 `phonedive-voice setup`。[语音模式与安装说明](docs/voice.md)
 
@@ -60,7 +59,7 @@ phonedive-studio --package com.douban.frodo
 
 跨应用查询可从猫眼公开热映榜开始，运行 `phonedive-studio --package com.sankuai.movie --companion com.autonavi.minimap`。仅允许这两个应用，切换后重新检查前台。省略第二个包名时仍限单个应用。
 
-设置 OPENAI_API_KEY 后可选 Terra API 流式模式。已登录的 Codex CLI 可以作为备用模式，每轮单独启动进程并等待完整输出，延迟和计费方式不同。两种模式都会将任务和所需画面发送给模型。API 模式的加强核验只给最后的多图分析增加推理，CLI 模式会提高每轮推理强度。请监督操作，勿用于付款、账户变更或其他敏感任务。
+设置 OPENAI_API_KEY 后可选 Terra API 流式模式。已登录的 Codex CLI 可以用实验性流式接入（本地 app-server，验证版本 0.179.0-alpha.5.1），也可以用逐轮模式，每轮单独启动进程并等待完整输出。三种模式都会将任务和所需画面发送给模型。API 模式的加强核验只给最后的多图分析增加推理，CLI 模式会提高每轮推理强度。请监督操作，勿用于付款、账户变更或其他敏感任务。
 
 ## 在自己的应用里跑一次任务
 

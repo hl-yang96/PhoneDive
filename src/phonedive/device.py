@@ -3,6 +3,7 @@ import hashlib
 import io
 import os
 import re
+import shutil
 import subprocess
 import tempfile
 import urllib.request
@@ -38,18 +39,59 @@ def server(fetch=False):
     return JAR
 
 
+def foreground(serial):
+    raw = subprocess.check_output(
+        ["adb", "-s", serial, "shell", "dumpsys", "window", "displays"],
+        timeout=8,
+        text=True,
+    )
+    hits = re.findall(r"mCurrentFocus=Window\{([^}]+)", raw)
+    component = hits[0].split()[-1] if len(hits) == 1 else ""
+    pkg = component.split("/")[0]
+    if "/" not in component or pkg in {
+        "com.android.systemui",
+        "com.android.settings",
+        "com.miui.home",
+        "com.android.launcher3",
+        "com.google.android.apps.nexuslauncher",
+    }:
+        raise RuntimeError("Unlock the device and open a public app page first")
+    return pkg
+
+
 def select(serial):
-    devices = [
-        s.split()[0]
-        for s in subprocess.check_output(
-            ["adb", "devices"], timeout=8, text=True
-        ).splitlines()
-        if s.split()[1:2] == ["device"]
-    ]
+    if not shutil.which("adb"):
+        folders = [
+            os.getenv("ANDROID_HOME"),
+            os.getenv("ANDROID_SDK_ROOT"),
+            Path.home() / "Library/Android/sdk",
+            Path.home() / "Android/Sdk",
+        ]
+        for folder in folders:
+            if folder and shutil.which(
+                "adb", path=str(Path(folder) / "platform-tools")
+            ):
+                os.environ["PATH"] = (
+                    str(Path(folder) / "platform-tools")
+                    + os.pathsep
+                    + os.environ.get("PATH", "")
+                )
+                break
+    try:
+        raw = subprocess.check_output(["adb", "devices"], timeout=8, text=True)
+    except FileNotFoundError as e:
+        raise RuntimeError(
+            "Install Android SDK Platform Tools or set ANDROID_HOME"
+        ) from e
+    devices = [s.split()[0] for s in raw.splitlines() if s.split()[1:2] == ["device"]]
     if serial is None and len(devices) == 1:
-        serial = devices[0]
-    if not serial or serial not in devices:
-        raise RuntimeError("select exactly one authorized device with --serial")
+        return devices[0]
+    if serial not in devices:
+        if not devices:
+            raise RuntimeError(
+                "Start an Android emulator or unlock a phone and authorize USB debugging in the device prompt"
+            )
+        raise RuntimeError("Choose --serial from: " + ", ".join(devices))
     return serial
 
 

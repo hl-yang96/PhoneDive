@@ -12,7 +12,7 @@ add(init);
 let nextid=0;const pending=new Map();
 async function read(){for(;;){let r=await receive();if(r.type==='reply'){const completed=performance.now();if(r.frame)add(r.frame);planner.handleCommandResult({cmd_id:r.id,ok:r.ok,status:r.ok?'succeeded':'failed',error:r.error,post_state:r.ok?{settled_frame_seq:n,settle_reason:'frames_stable'}:undefined,completed_monotonic_ms:completed});}
 else {const ctrl=pending.get(r.id);if(r.type==='delta')ctrl.enqueue(new TextEncoder().encode('data: '+JSON.stringify({choices:[{delta:{content:r.text}}]})+'\n\n'));else {ctrl.enqueue(new TextEncoder().encode('data: [DONE]\n\n'));ctrl.close();pending.delete(r.id);}}}}
-const model=new OpenAIModelAdapter({model:init.model,apiKey:'no-secret-in-bridge',reasoningEffort:'none',maxTokens:1200,fetchFn:async(_,o)=>{
+const model=new OpenAIModelAdapter({model:init.model,apiKey:'no-secret-in-bridge',reasoningEffort:'none',maxTokens:init.life?3200:1200,fetchFn:async(_,o)=>{
  const id=++nextid;send({type:'request',id,messages:JSON.parse(o.body).messages});return new Response(new ReadableStream({start(c){pending.set(id,c)}}),{status:200,headers:{'content-type':'text/event-stream'}})}});
 const sink={sendLabelUpdated(){},sendSafetyStarted(){},sendSafetyFinished(){},sendConfirmRequest(){send({type:'stop'})},sendSay(){},sendInkClear(){},sendInkDraw(){},sendCommands(d){send({type:'action',id:d.cmd_id,seq:d.frame_seq,cmds:d.cmds});return true;}};
 const planner=new PlannerLoop({model,composition,frameRing:ring,fence:new DisplayFrameFence(composition),sink,safetyGate:new SafetyGate(),awaitCommandResults:true,commandResultTimeoutMs:6000,settleTimeoutMs:1000,turnTimeoutMs:155000});

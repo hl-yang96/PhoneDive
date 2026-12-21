@@ -16,7 +16,7 @@ from freefall.types import DisplayGeometry, Frame
 from phonedive.duplex import changed
 
 
-async def runff(dev, client, model, task, log):
+async def runff(dev, client, model, task, log, *, life=False):
     from phonedive.tracks import usage
 
     clock = SessionClock()
@@ -99,6 +99,10 @@ async def runff(dev, client, model, task, log):
                 c = "B"
             elif v == "scroll" and not a["dx"] and a["dy"]:
                 c = "N" if a["dy"] > 0 else "P"
+            elif life and v in ("type", "open"):
+                from mobile_input import convert
+
+                c = convert(v, a["text"], dev.apps)
             elif v == "wait":
                 c = "W"
                 await asyncio.sleep(min(2, a["ms"] / 1000))
@@ -129,10 +133,10 @@ async def runff(dev, client, model, task, log):
         config=BrainConfig(
             dry_run=False,
             draw=False,
-            max_tokens=1200,
+            max_tokens=3200 if life else 1200,
             coordinate_space="pixels",
-            max_turns=32,
-            max_seconds=155,
+            max_turns=100 if life else 32,
+            max_seconds=1200 if life else 155,
             verify_done=False,
             early_done_threshold=None,
         ),
@@ -140,7 +144,7 @@ async def runff(dev, client, model, task, log):
     )
     result = await brain.run(
         task
-        + '\nYou control the Android phone image directly. Use click X Y, press escape for Android Back, scroll X Y 0 DY for one page, wait, note "facts" before leaving details, and done "full final answer". No other device inputs. Reobserve after each navigation. Coordinates are screenshot pixels.'
+        + '\nYou control the Android phone image directly. Use click X Y, press escape for Android Back, scroll X Y 0 DY for one page, wait, note "facts" before leaving details, and done "full final answer". Only the specified phone inputs. Reobserve after each navigation. Coordinates are screenshot pixels.'
     )
     log("ff_result", status=result.status, turns=result.turns)
     return result.status + " " + result.summary

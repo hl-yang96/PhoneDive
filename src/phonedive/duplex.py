@@ -175,7 +175,7 @@ def parse(raw):
     cmd = cmd.strip()
     if (
         not re.fullmatch(
-            r"A [01]|B2|[NPBW]|[TZQR] [0-9]{1,5} [0-9]{1,5}|I [\w ·()（）-]{1,48}|[FX] [\s\S]{1,4000}",
+            r"A [0-7]|B2|[NPBW]|[TZQR] [0-9]{1,5} [0-9]{1,5}|I [\w ·()（）-]{1,48}|[FX] [\s\S]{1,4000}",
             cmd,
         )
         or len(note) > 800

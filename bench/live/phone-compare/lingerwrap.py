@@ -6,7 +6,7 @@ import os
 import re
 
 
-async def runlinger(dev, client, model, task, log):
+async def runlinger(dev, client, model, task, log, *, life=False):
     from phonedive.tracks import usage
 
     proc = await asyncio.create_subprocess_exec(
@@ -55,7 +55,7 @@ async def runlinger(dev, client, model, task, log):
             "reasoning": {"effort": "none"},
             "store": False,
             "stream": True,
-            "max_output_tokens": 1200,
+            "max_output_tokens": 3200 if life else 1200,
             "input": inputs,
         }
         first = True
@@ -84,11 +84,26 @@ async def runlinger(dev, client, model, task, log):
         await send(
             **(await observe()),
             model=model,
+            life=life,
             task=task
-            + '\nYou control the Android phone image directly. Use click X Y, press escape for Android Back, scroll X Y 0 DY for one page, wait, note "facts" before leaving details, and done "full final answer". No other device inputs. Reobserve after each navigation. Coordinates are screenshot pixels.',
+            + '\nYou control the Android phone image directly. Use click X Y, press escape for Android Back, scroll X Y 0 DY for one page, wait, note "facts" before leaving details, and done "full final answer". Only the specified phone inputs. Reobserve after each navigation. Coordinates are screenshot pixels.',
         )
         while True:
-            obj = json.loads(await proc.stdout.readline())
+            pending = asyncio.create_task(proc.stdout.readline())
+            try:
+                while not pending.done():
+                    await asyncio.wait(
+                        [pending, *calls], return_when=asyncio.FIRST_COMPLETED
+                    )
+                    for job in calls[:]:
+                        if job.done():
+                            calls.remove(job)
+                            job.result()
+                obj = json.loads(pending.result())
+            finally:
+                if not pending.done():
+                    pending.cancel()
+                await asyncio.gather(pending, return_exceptions=True)
             kind = obj["type"]
             if kind == "request":
                 calls.append(asyncio.create_task(ask(obj)))
@@ -117,6 +132,10 @@ async def runlinger(dev, client, model, task, log):
                     c = "B"
                 elif v == "scroll" and int(a[-1]):
                     c = "N" if int(a[-1]) > 0 else "P"
+                elif life and v in ("type", "open"):
+                    from mobile_input import convert
+
+                    c = convert(v, item["text"], dev.apps)
                 elif v == "wait":
                     c = "W"
                     await asyncio.sleep(min(2, int(a[0]) / 1000))

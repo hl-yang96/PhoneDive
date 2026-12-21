@@ -8,8 +8,8 @@
 </style>
 <main><aside><header><i class=dot></i><b id=device>Android · USB</b><span id=rate></span></header>
 <img id=screen alt="手机实时画面" draggable=false hidden><div id=off>正在连接…</div>
-<footer><button id=wake>唤醒</button><span>USB 实时投屏 · 仅预览</span></footer></aside>
-<section><header><h1>PhoneDive <small> / 实时控制台</small></h1><small>ANDROID  /  USB</small></header>
+<footer><button id=wake>唤醒</button><span>ADB 实时投屏 · 仅预览</span></footer></aside>
+<section><header><h1>PhoneDive <small> / 实时控制台</small></h1><small>ANDROID  /  LIVE</small></header>
 <div class=panel id=autoPanel><header><h2>让手机做什么？</h2><button id=sample>填入示例</button></header>
 <textarea id=task placeholder="输入要在当前 App 内完成的查询任务…" maxlength=1200></textarea>
 <div id=speech hidden><button id=mic>语音指令</button><span>或按住 Ctrl + 空格</span><label id=earlyBox hidden><input type=checkbox id=early>说完前允许切换 App</label></div>
@@ -24,7 +24,7 @@ let busy=false,active=false,stamp=0,t0=0,frames=0,prev=performance.now()
 const screenEl=$('screen')
 function frame(src,seq){stamp=seq;screenEl.hidden=!src;$('off').hidden=!!src;if(src){screenEl.src='data:image/jpeg;base64,'+src;frames++}else screenEl.removeAttribute('src')}
 function info(t){$('off').textContent=t}
-function providers(api,cli){for(const [v,label,ok] of [['api','Terra · API 流式',api],['cli','Terra · Codex 登录',cli]])if(ok)$('provider').add(new Option(label,v));$('go').disabled=!(api||cli);if(!api&&!cli)info('请配置模型连接')}
+function providers(api,cli){for(const [v,label,ok] of [['api','Terra · API 流式',api],['codex','Terra · Codex 流式',cli],['cli','Terra · 逐轮 CLI',cli]])if(ok)$('provider').add(new Option(label,v));$('go').disabled=!(api||cli);if(!api&&!cli)info('请配置模型连接')}
 function log(t){let a=document.createElement('div'),b=document.createElement('span');b.textContent=new Date().toLocaleTimeString('zh-CN',{hour12:false});a.append(b,document.createTextNode(t));$('log').append(a);$('log').scrollTop=1e6}
 function tick(){if(active)$('time').textContent=((performance.now()-t0)/1000).toFixed(1)+' s'}
 function start(){active=true;t0=performance.now();$('log').replaceChildren();$('result').textContent='';$('count').textContent='';tick()}

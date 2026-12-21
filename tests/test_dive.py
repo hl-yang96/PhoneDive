@@ -183,3 +183,52 @@ class MeterTest(unittest.TestCase):
         self.assertIsNone(summarize([req])["reported_usd_estimate"])
         self.assertEqual(summarize([req, req, receipt])["status"], "partial")
         self.assertEqual(summarize([req, receipt])["reported_usd_estimate"], 0.00077)
+
+
+class AdapterTest(unittest.TestCase):
+    def test_local_vision_transport(self):
+        from phonedive.codex_stream import inputs, receipt
+
+        self.assertEqual(inputs({"input": "a"})[-1]["text"], "a")
+        body = {
+            "input": [
+                {
+                    "role": "user",
+                    "content": [
+                        {
+                            "type": "input_image",
+                            "image_url": "https://example.com/other.jpg",
+                        }
+                    ],
+                }
+            ]
+        }
+        with self.assertRaises(ValueError):
+            inputs(body)
+        self.assertEqual(
+            receipt({"inputTokens": 200, "cachedInputTokens": 80, "outputTokens": 12})[
+                "input_tokens_details"
+            ]["cached_tokens"],
+            80,
+        )
+
+    def test_device_auto_and_multi(self):
+        from phonedive.device import foreground
+        from phonedive.studio import packages
+
+        self.assertEqual(packages("a.one", ["b.two", "c.three"])[2], "c.three")
+        with self.assertRaises(ValueError):
+            packages("a.one", ["a.one"])
+        with (
+            patch(
+                "subprocess.check_output",
+                return_value="mCurrentFocus=Window{1 u0 com.android.systemui/.Lock}",
+            ),
+            self.assertRaises(RuntimeError),
+        ):
+            foreground("a")
+        with patch(
+            "subprocess.check_output",
+            return_value="mCurrentFocus=Window{1 u0 org.app/.Main}",
+        ):
+            self.assertEqual(foreground("a"), "org.app")

@@ -1,48 +1,37 @@
 # PhoneDive
 
-**Continuous visual control for real Android phones. Ordinary vision API, native gestures, live progress.**
+**One instruction. A live Android screen. Watch the task unfold.** A Mobile Native take on Skydive and Freefall using ordinary vision models. Type or speak in Mandarin on your Mac. Follow live progress in Studio. Independent MIT project · Alpha · Supervised public browsing.
 
-[简体中文](README.zh-CN.md) · [Start Studio](#live-desktop-console) · [Architecture](docs/design.md) · [Benchmarks](bench/live/README.md) · [Contributing](CONTRIBUTING.md)
+[简体中文](README.zh-CN.md) · [Start Studio](#live-desktop-console) · [Life Bench](bench/life/README.md) · [Design](docs/design.md)
 
-Give one instruction by text or voice. Watch your phone compare listings, check details and work out a movie schedule. PhoneDive brings ideas from Skydive and Freefall to Android over USB. Independent MIT project, alpha, tested on Apple Silicon and one Xiaomi Android 15 phone. Supervised public browsing only.
+### 01 · Traditional Codex vs PhoneDive
 
-## 01 · PhoneDive vs a traditional Codex agent
-
-**3.62× faster across three paired tasks, with both paths passing all 194 checks.** Same phone and GPT-6.1 Terra. Times start at task submission on a prepared list and end at the final answer, including observation, reasoning, actions, waits and recovery.
-
-|Task|Fresh Codex CLI session|PhoneDive|Speedup|Checks per side|
-|---|---:|---:|---:|---:|
-|[Schedule two films from eight](docs/movies-fixed.svg)|337.23 s|89.17 s|3.78×|52/52|
-|[Compare twelve trains for a meeting](docs/conference-timeline.svg)|265.66 s|68.76 s|3.86×|78/78|
-|[Choose a pair from ten books](docs/reading-timeline.svg)|298.81 s|90.98 s|3.28×|64/64|
-|**Mean time**|**300.57 s**|**82.97 s**|**3.62×**|**194/194 total**|
-
-All three fell within our 3–5× target. Observed range 3.28–3.86×, 72.4% less time overall. One historical pair per task across two apps, different service routes, predating the new voice and repeat checks. Broader success parity is unproven. [Failures and limitations](docs/live-results.md) · [Evidence](bench/live/fixed-pairs-events.json) · Recompute using `python bench/live/recheck.py fixed-pairs`.
-
-## 02 · Desktop agents and Mobile Native
-
-For the measured column, pick two of the top three movies on Douban and fit both into a specified time window. Mean time for successful runs and strict passes are shown. Freefall and Linger used upstream loops ported to the same phone driver. Desktop emulator pairings are listed separately for future trials.
-
-|Configuration|Stock product + Android emulator|Same task on Xiaomi|Cost evidence|
+|End-to-end task|Codex CLI|PhoneDive|Paired speedup|
 |---|---|---|---|
-|[Skydive](https://openai.com/index/meet-skydive/) + emulator|Unmeasured|Unmeasured|Plan usage unavailable|
-|[Freefall](https://github.com/walidboulanouar/freefall) + emulator|Unmeasured|Port 29.13 s · 2/2|ff3 had 13 requests, bill unavailable|
-|[Linger-Skydive](https://github.com/simplexai-labs/linger-skydive) + emulator|Unmeasured|Port 28.98 s · 1/2|lg3 had 14 requests, bill unavailable|
-|**PhoneDive · native Android**|Direct USB|**19.47 s · 2/2**|r2 had 5 navigation first outputs + 1 multi-image review, incomplete billing data|
+|A movie date from two offices, dinner and the last train|Pending|Pending|—|
+|Two New Year leave options, flights, hotels and a snow fallback|Pending|Pending|—|
+|Community reviews, noise and three verified soy milk makers in the cart|Pending|Pending|—|
 
-Same Terra model across phone runs. Request counts alone cannot show billed cost. A separate four-task Studio sample had about **$0.128** in reported usage combined, including planning and review. Some cancellations lack receipts. [Traces and harder tasks](bench/live/phone-compare/README.md) · [Cost methodology](docs/measurement.md)
+### 02 · Desktop and mobile controllers
 
-Full-desktop capture can spend pixels on unrelated windows and shrink text after resizing. Across 11 real phone frames, direct capture kept the same 576×1280 phone pixels while using **21.65% fewer JPEG bytes** than embedding each in a flat 2048×1280 canvas. The phone occupied 100% vs 28.1% of the frame. Window cropping can close this gap. End-to-end cost also depends on image billing, caching and retries.
+|Controller|Integration|Tasks passed|Elapsed|Cost|
+|---|---|---|---|---|
+|[Skydive](https://openai.com/index/meet-skydive/)|Mac mirror|—|—|Plan usage pending|
+|[Freefall](https://github.com/walidboulanouar/freefall)|Android port|—|—|Pending|
+|[Linger-Skydive](https://github.com/simplexai-labs/linger-skydive)|Android port|—|—|Pending|
+|PhoneDive|Native Android|—|—|Pending|
+
+Evaluation in progress. Dashes mean unavailable. Direct capture avoids carrying unrelated desktop pixels. Window cropping can also remove this overhead. Actual costs depend on image history, retries, caching and usage receipts.
 
 ## Highlights
 
 - **Mobile Native.** Stream portrait video over USB at up to 1280 px on the long edge. Use JPEG quality 89 for model frames. Short commands like `T x y;`, `N;` and `P;` drive taps and bounded paging with controlled release. Recheck list positions before resuming.
-- **Continuous visual interaction.** Observe during execution and pre-read while verification runs. In one cinema query, a request started at 4.15 s, its first token arrived at 5.33 s, and the previous input check finished at 6.13 s. Ordinary vision calls remain turn-based. Only selected frames go to the model.
+- **Continuous visual interaction.** Observe during execution and pre-read while verification runs. Ordinary vision calls remain turn-based. Only selected frames go to the model.
 - **Two decision rates.** Terra chooses the next action. An asynchronous planner checks outstanding evidence and constraints. Both default to Terra. Set `PHONEDIVE_PLANNER_MODEL` to a Responses model supporting low reasoning effort to change the planner.
 - **Cross-turn repeat protection.** One writer. Withhold repeated gestures on unchanged screens, even across waits, and stop on a second refusal. Small legitimate changes can trigger a conservative stop.
 - **Streaming Mandarin voice.** Push to talk or detect the end of one utterance. Optionally switch to an approved app before speech ends. Full queries wait for the final transcript. [Setup and tests](docs/voice.md)
 
-[Studio timing diagram](docs/dual-track.md) · [Research diary](docs/skydive.md) · [Failure cases](docs/live-results.md)
+[Research diary](docs/skydive.md) · [Failure cases](docs/live-results.md)
 
 ## Offline demo
 
@@ -62,13 +51,23 @@ On Windows, activate with `.venv\Scripts\Activate.ps1` in PowerShell. The offlin
 
 ## Live desktop console
 
+On macOS, install Python 3.12, Chrome, Swift CLI tools and Android Platform Tools. Start an emulator or authorize a USB phone. Unlock it and open a public app page. Sign in to Codex or set OPENAI_API_KEY.
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install '.[bench]'
+phonedive-studio
+```
+Studio auto-detects a single device and its foreground app. Specify `--serial` for multiple devices. Repeat `--companion PACKAGE` to allow switching. First launch downloads and verifies the scrcpy server.
+
 Optional Mandarin voice requires `python -m pip install ".[bench,voice]"` and `phonedive-voice setup` before launching Studio. [Voice guide](docs/voice.md)
 
 With Chrome, Swift, ADB and an authorized Android phone on macOS, install with `python -m pip install '.[bench]'`, run `phonedive setup`, then `phonedive-studio --package com.douban.frodo` or substitute your foreground app's package. Acquire exclusive device access first. The preview is view-only. Enter a text task, follow progress and press Escape to stop future actions. Close the window to release the local lock. The desktop console has a Chinese interface.
 
 For a supervised two-app task, start on the public movie list and run `phonedive-studio --package com.sankuai.movie --companion com.autonavi.minimap`. Only these two apps are in scope. Omit the companion to stay in one app. A package switch uses the Android launcher and requires a new foreground check.
 
-Use OPENAI_API_KEY for streaming or a signed-in Codex CLI for slower, turn-based operation. Both send task data and images to the selected model. Use only supervised public browsing. System bars are masked but private content inside apps can still appear. Do not use a second controller concurrently.
+Choose API streaming with OPENAI_API_KEY, experimental Codex streaming (CLI 0.179.0-alpha.5.1, local app-server stdio), or a separate CLI process per turn. All three send task data and images to the selected model. Use only supervised public browsing. System bars are masked but private content inside apps can still appear. Do not use a second controller concurrently.
 
 ## Bring your own phone
 

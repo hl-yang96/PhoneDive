@@ -1,0 +1,136 @@
+"""Timed, single-controller real-phone benchmark. Run from the repository root."""
+
+import argparse
+import asyncio
+import hashlib
+import json
+import os
+import sys
+import time
+from pathlib import Path
+
+import httpx
+
+HERE = Path(__file__).resolve().parent
+sys.path[:0] = [str(HERE.parent / "live"), str(HERE.parent / "live/phone-compare")]
+from android import Real
+
+from phonedive.codex_stream import CodexTransport
+from phonedive.record import Recording
+from phonedive.studio import CACHE, MODEL, Console, Phone, StudioDriver, Video, server
+from phonedive.voice import LABELS
+
+TASKS = json.loads((HERE / "tasks.json").read_text())
+
+
+class Life(Real):
+    async def run(self, a):
+        spec = TASKS[a.case]
+        apps = spec["apps"]
+        task = spec["goal"].format(
+            **json.loads(a.places.read_text()) if a.places else {}
+        )
+        if a.case == "soy":
+            raise RuntimeError("Cart requires an independently supervised write gate")
+        p = Phone(a.serial, apps[0])
+        log = self.log
+
+        class Driver(StudioDriver):
+            async def observe(self, base):
+                frame = await super().observe(base)
+                log("observation", app=apps.index(self.p.package), seq=frame.seq)
+                return frame
+
+        class Runner(Console):
+            def event(self, kind, **fields):
+                log(kind, **fields)
+                super().event(kind, **fields)
+
+        with p.lease():
+            p.check()
+            p.display = p.png().size
+            if not (CACHE / "vision-v1").is_file():
+                raise ValueError("Launch Studio once before testing")
+            with Video(p.serial, server(), size=1280, control=True) as v:
+                r = Runner(p, v, None, str(CACHE / "vision-v1"), apps[1:])
+                r.driver_class = Driver
+                self.device = Driver(p, v, r.tool, self.log)
+                self.device.apps = apps
+                self.device.refresh_idle = True
+                self.device.page_backend = "bounded"
+                self.current = None
+                self.turn_game = False
+                self.blocked = False
+                with Recording(v, self.root / "capture.mp4"):
+                    self.start = time.monotonic()
+                    self.log(
+                        "start",
+                        case=a.case,
+                        mode=a.mode,
+                        model=MODEL,
+                        task_hash=hashlib.sha256(task.encode()).hexdigest(),
+                    )
+                    try:
+                        async with asyncio.timeout(1200):
+                            if a.mode == "codex":
+                                cli = (
+                                    "已取得测试手机使用权。只用终端 python3 phone.py 获取截图，view_image 查看返回PNG。python3 phone.py T x y 点击，N 下一页，P 上一页，W 等待，B 返回，I 搜索词 替换已聚焦搜索框，A 0 进入首个App，A 1 第二个，A 2 第三个。每次操作自动截图，必须查看返回图片再继续。不要自己写代码，禁止访问其他文件或联网，禁止读取用户账号资料、付款、下单、发送、设置、登录、标记、授权或领券。只查公开信息，未验证要明确。不使用历史记录捷径。遇验证、风险或接口阻止立即停止，输出已查到的事实和缺项。现在开始执行，不用再询问。可用App依次为"
+                                    + str(apps)
+                                )
+                                answer = await self.codex(task + "\n" + cli)
+                            elif a.mode == "phonedive":
+                                await r.execute(task, "codex", True)
+                                answer = ""
+                                while not r.messages.empty():
+                                    row = r.messages.get_nowait()
+                                    if "done" in row:
+                                        log("declared", ok=row["status"] == "已完成")
+                                        answer = row["done"]
+                            else:
+                                if a.mode == "freefall":
+                                    from ffwrap import runff as controller
+                                else:
+                                    from lingerwrap import runlinger as controller
+                                prompt = (
+                                    task
+                                    + '\n只通过截图操作手机上的公开信息。不要操作账号、权限、付款、订单、发消息或使用搜索历史捷径。遇验证或风险警告立即停止。Also use type "词" on focused search fields and open "package.name" for switching only among '
+                                    + str([(pkg, LABELS.get(pkg)) for pkg in apps])
+                                )
+                                async with httpx.AsyncClient(
+                                    transport=CodexTransport(log)
+                                ) as client:
+                                    answer = await controller(
+                                        self.device,
+                                        client,
+                                        MODEL,
+                                        prompt,
+                                        log,
+                                        life=True,
+                                    )
+                            (self.root / "result.txt").write_text(answer)
+                    finally:
+                        self.log("end", blocked=self.blocked)
+                        await self.device.stop_precheck()
+                        if self.device.audit:
+                            await asyncio.gather(
+                                self.device.audit, return_exceptions=True
+                            )
+
+
+if __name__ == "__main__":
+    os.umask(0o077)
+    parser = argparse.ArgumentParser()
+    parser.add_argument("mode", choices=["codex", "phonedive", "freefall", "linger"])
+    parser.add_argument("case", choices=TASKS)
+    parser.add_argument("--serial", required=True)
+    parser.add_argument("--apply", required=True, action="store_true")
+    parser.add_argument("--out", type=Path, required=True)
+    parser.add_argument(
+        "--places",
+        type=Path,
+        help="Private JSON with origin_a, origin_b and destination",
+    )
+    args = parser.parse_args()
+    if args.case != "soy" and args.places is None:
+        parser.error("--places is required")
+    asyncio.run(Life(args.out.resolve()).run(args))

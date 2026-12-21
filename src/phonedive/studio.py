@@ -79,7 +79,7 @@ async def cli_turn(im, task, history, deep, prior=()):
         prompt = (
             (
                 RULE.replace("a single Android app", "the listed Android apps")
-                if "Only the two listed apps" in task
+                if "Only the listed apps" in task
                 else RULE
             )
             + "\nDo not call any tools. Respond ONLY with one complete instruction ending in ;. "
@@ -142,12 +142,10 @@ def navigation(apps, current):
     if len(apps) < 2:
         return ""
     return (
-        "\nOnly the two listed apps are allowed. Current app: "
+        "\nOnly the listed apps are allowed. Current app: "
         + current
-        + ". Switch with A 0; for "
-        + apps[0]
-        + " or A 1; for "
-        + apps[1]
+        + ". Switch with "
+        + " or ".join(f"A {i}; for {pkg}" for i, pkg in enumerate(apps))
         + ". Save observed facts with A 1|facts; before switching. "
         "Do not use the launcher. Recheck the new screen. Prefer direct availability/list entries over promotional details. Do not select seats or enter checkout. For routes, use the directions form, verify both endpoints and driving mode. For future travel, prefer a forecast near the relevant time when the UI allows. Record the verified route distance, time and endpoints before opening a forecast. Never start navigation or set reminders. For place search, use short distinctive words without punctuation. Use reversible filters before scrolling. Never try to control dual-ended sliders with taps. If a filter uses drag handles, close it and open the first relevant detail to inspect times by paging instead. Record all requested facts before switching. Never transact or grant permissions."
     )
@@ -159,7 +157,11 @@ class StudioDriver(Android):
     async def act(self, f, cmd):
         if not cmd.startswith("A "):
             return await super().act(f, cmd)
-        if len(self.apps) != 2 or cmd not in ("A 0", "A 1"):
+        if (
+            len(self.apps) < 2
+            or not re.fullmatch(r"A [0-7]", cmd)
+            or int(cmd[-1]) >= len(self.apps)
+        ):
             raise RuntimeError("unauthorized app")
         target = self.apps[int(cmd[-1])]
         if target == self.p.package:
@@ -251,9 +253,27 @@ class StudioDriver(Android):
         return frame
 
 
+def packages(primary, extra=None):
+    apps = (primary,) + ((extra,) if isinstance(extra, str) else tuple(extra or ()))
+    if (
+        len(apps) > 8
+        or len(set(apps)) != len(apps)
+        or any(
+            not re.fullmatch(r"[a-zA-Z][a-zA-Z0-9_]*(?:[.][a-zA-Z0-9_]+)+", p)
+            for p in apps
+            if isinstance(p, str)
+        )
+    ):
+        raise ValueError("Expected 1 to 8 different Android packages")
+    return apps
+
+
 class Console:
     def __init__(self, p, v, page, tool, companion=None):
-        self.apps = (p.package, companion) if companion else (p.package,)
+        self.apps = packages(p.package, companion)
+        self.steps = 100
+        self.timeout = 1200
+        self.driver_class = StudioDriver
         self.p, self.v, self.page, self.tool = p, v, page, tool
         self.task = None
         self.voice = self.finish_voice = None
@@ -449,10 +469,10 @@ class Console:
         )
         self.recent = []
         self.pending = None
-        dev = StudioDriver(self.p, self.v, self.tool, self.event)
+        dev = self.driver_class(self.p, self.v, self.tool, self.event)
         dev.apps = self.apps
         dev.socket_back = True
-        dev.coalesce_fades = mode == "api"
+        dev.coalesce_fades = mode != "cli"
         dev.refresh_idle = True
         dev.page_backend = "adb"
         status = "已停止"
@@ -461,9 +481,9 @@ class Console:
             if (
                 mode == "api"
                 and not self.api
-                or mode == "cli"
+                or mode in ("codex", "cli")
                 and not self.cli
-                or mode not in ("cli", "api")
+                or mode not in ("cli", "codex", "api")
             ):
                 raise RuntimeError("模型未配置")
             self.p.window = None
@@ -476,8 +496,11 @@ class Console:
                 if mode == "api"
                 else {}
             )
+            from .codex_stream import CodexTransport
+
+            transport = CodexTransport(self.event) if mode == "codex" else None
             async with httpx.AsyncClient(
-                http2=True, headers=headers, timeout=32
+                http2=True, headers=headers, timeout=32, transport=transport
             ) as client:
                 engine = os.getenv("PHONEDIVE_ENGINE", "twin")
                 if engine not in ("classic", "twin", "memory", "strategy", "early"):
@@ -494,7 +517,7 @@ class Console:
                         slow=engine not in ("memory", "early"),
                         early=engine not in ("memory", "strategy"),
                     )
-                    if mode == "api" and engine != "classic"
+                    if mode != "cli" and engine != "classic"
                     else None
                 )
 
@@ -537,14 +560,14 @@ class Console:
                         event=self.event,
                     )
 
-                use_api = mode == "api"
+                use_api = mode != "cli"
                 try:
                     answer = await asyncio.wait_for(
                         run(
                             dev,
                             plan,
                             "duplex",
-                            36,
+                            self.steps,
                             self.event,
                             reviewer=review if use_api else None,
                             resume=use_api,
@@ -552,7 +575,7 @@ class Console:
                             collect=use_api,
                             tracks=tracks,
                         ),
-                        480,
+                        self.timeout,
                     )
                 finally:
                     if tracks:
@@ -571,6 +594,27 @@ class Console:
             subprocess.SubprocessError,
         ) as exc:
             msg = str(exc)
+            self.event(
+                "runner_error",
+                error=type(exc).__name__,
+                reason=msg
+                if msg
+                in (
+                    "invalid command",
+                    "unknown command",
+                    "protected action",
+                    "unreadable screen",
+                    "verification required",
+                    "screen did not settle",
+                    "unexpected app or overlay",
+                    "step limit",
+                    "Incomplete Codex answer",
+                    "Unexpected tool request",
+                    "expired generation",
+                    "search input unconfirmed, do not submit",
+                )
+                else "other",
+            )
             result = (
                 "请在手机上处理验证或登录，随后重新开始。"
                 if "verification" in msg
@@ -602,9 +646,17 @@ class Console:
                 except RuntimeError:
                     if len(self.apps) < 2:
                         raise
-                    other = next(pkg for pkg in self.apps if pkg != check.package)
-                    check = Phone(self.p.serial, other)
-                    check.check()
+                    for other in self.apps:
+                        if other == self.p.package:
+                            continue
+                        check = Phone(self.p.serial, other)
+                        try:
+                            check.check()
+                            break
+                        except RuntimeError:
+                            continue
+                    else:
+                        raise RuntimeError("unexpected app or overlay")
                     if not self.task or self.task.done():
                         self.p.package = other
                         self.p.window = None
@@ -723,16 +775,23 @@ def main():
         description="PhoneDive live preview and supervised Android task console"
     )
     parser.add_argument("--serial")
-    parser.add_argument("--package", required=True)
-    parser.add_argument("--companion", help="One additional authorized Android package")
+    parser.add_argument(
+        "--package", help="defaults to the current foreground Android app"
+    )
+    parser.add_argument(
+        "--companion",
+        action="append",
+        help="Authorize another package, repeat up to seven times",
+    )
     args = parser.parse_args()
-    if args.companion and (
-        args.package == args.companion
-        or not re.fullmatch(
-            r"[a-zA-Z][a-zA-Z0-9_]*(?:[.][a-zA-Z0-9_]+)+", args.companion
-        )
-    ):
-        parser.error("invalid or duplicate companion package")
+    from .device import foreground
+
+    try:
+        serial = select(args.serial)
+        args.package = args.package or foreground(serial)
+        packages(args.package, args.companion)
+    except (RuntimeError, ValueError, OSError, subprocess.SubprocessError) as e:
+        parser.error(str(e))
     os.umask(0o077)
     CACHE.mkdir(exist_ok=True, parents=True, mode=0o700)
     tool = CACHE / "vision-v1"
@@ -746,7 +805,8 @@ def main():
             ],
             check=True,
         )
-    p = Phone(select(args.serial), args.package)
+    p = Phone(serial, args.package)
+    server(True)
     with p.lease():
         asyncio.run(launch(p, str(tool), args.companion))
 
