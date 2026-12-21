@@ -139,6 +139,9 @@ class HeaderTest(unittest.IsolatedAsyncioTestCase):
         a, b, c = frame(1, "black"), frame(2, "white"), frame(3, "white")
         cmd = "T 60 240"
         self.assertTrue(header_only(a, b, cmd))
+        # The complete 72px-high inspection box must clear the header.
+        self.assertTrue(header_only(a, b, "T 60 180"))
+        self.assertFalse(header_only(a, b, "T 60 179"))
         self.assertFalse(header_only(a, b, "T 60 50"))
         self.assertFalse(header_only(a, b, "N"))
         self.assertFalse(header_only(a, frame(3, "white", "other"), cmd))

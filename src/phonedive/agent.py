@@ -116,7 +116,7 @@ def header_only(a, b, cmd):
     _, x, y = cmd.split()
     x, y = int(x), int(y)
     w, h = a.image.size
-    if y < h * 0.32 or h < 400:
+    if y - 36 < h * 0.25 or h < 400:
         return False
     old, new = grid(a.image), grid(b.image)
     # Nothing under the top quarter may have moved, including other controls.
