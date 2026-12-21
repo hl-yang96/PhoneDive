@@ -128,6 +128,42 @@ def fixed_tab(a, b, cmd):
     return all(hi < 36 for _, hi in diff.reduce(3).getextrema())
 
 
+def stable_form(a, b, cmd):
+    """An unchanged, populated centre panel with motion only outside it."""
+    if (
+        not cmd.startswith("T ")
+        or not a.window
+        or a.window != b.window
+        or a.image.size != b.image.size
+        or b.seq <= a.seq
+        or b.stamp <= a.stamp
+    ):
+        return False
+    _, x, y = cmd.split()
+    x, y = int(x), int(y)
+    w, h = a.image.size
+    if h < 400 or not (0 < x < w and h * 0.2 + 36 <= y <= h * 0.7 - 36):
+        return False
+    old, new = grid(a.image), grid(b.image)
+    if not 0.075 < delta(old, new) <= 0.235:
+        return False
+    from PIL import ImageChops, ImageStat
+
+    region = (0, 58, 144, 202)
+    if (
+        delta(old.crop(region), new.crop(region)) > 0.00015
+        or ImageStat.Stat(old.crop(region)).stddev[0] < 14
+    ):
+        return False
+    box = (max(0, x - 72), y - 36, min(w, x + 72), y + 36)
+    diff = ImageChops.difference(
+        a.image.crop(box).convert("RGB"), b.image.crop(box).convert("RGB")
+    )
+    return all(hi < 60 for _, hi in diff.getextrema()) and all(
+        hi < 22 for _, hi in diff.reduce(3).getextrema()
+    )
+
+
 def isolated_banner(a, b, cmd, *, dual=False):
     """A changing banner outside an otherwise identical, populated form."""
     if (
@@ -397,18 +433,26 @@ class Android:
         valid = time.monotonic() - f.stamp < ttl and not changed(f, new, cmd)
         tab = not valid and fixed_tab(f, new, cmd)
         dual = not valid and isolated_banner(f, new, cmd, dual=True)
+        header = not valid and isolated_banner(f, new, cmd)
+        panel = (
+            not valid
+            and not tab
+            and not dual
+            and not header
+            and stable_form(f, new, cmd)
+        )
         if (
             not valid
             and self.pending_resume is None
             and not getattr(self, "supervised_cart", False)
             and time.monotonic() - f.stamp < ttl
-            and (tab or dual or isolated_banner(f, new, cmd))
+            and (panel or tab or dual or header)
         ):
             # Re-audit even the changed header. No action is sent before
             # confirming the window and body again after this audit.
             rows = await asyncio.to_thread(inspect_screen, new.image, self.tool)
             protect(rows, cmd)
-            if dual or tab:
+            if panel or dual or tab:
                 # Require a text label under the tap in both safety audits.
                 _, x, y = cmd.split()
 
@@ -417,7 +461,9 @@ class Android:
                         row["text"].strip()
                         for row in items
                         for l, t, r, b in [row["bounds"]]
-                        if l - 5 <= int(x) <= r + 5
+                        if l - 5
+                        <= int(x)
+                        <= r + (48 if panel and len(row["text"].strip()) >= 2 else 5)
                         and t - 6 <= int(y) <= b + 6
                         and row["text"].strip()
                     }
@@ -433,7 +479,9 @@ class Android:
             if (
                 time.monotonic() - f.stamp < ttl
                 and (
-                    fixed_tab(f, last, cmd)
+                    stable_form(f, last, cmd)
+                    if panel
+                    else fixed_tab(f, last, cmd)
                     if tab
                     else isolated_banner(f, last, cmd, dual=dual)
                 )
@@ -441,7 +489,9 @@ class Android:
                 and not changed(new, last, cmd)
             ):
                 self.event(
-                    "tab_revalidated"
+                    "form_revalidated"
+                    if panel
+                    else "tab_revalidated"
                     if tab
                     else "edges_revalidated"
                     if dual

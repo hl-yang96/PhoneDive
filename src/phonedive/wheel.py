@@ -6,6 +6,7 @@ from statistics import median
 
 def reading(rows, x, y):
     yield from calendar(rows, x, y)
+    yield from compact_hours(rows, x, y)
     numeric = []
     for row in rows:
         a, b, c, d = row["bounds"]
@@ -181,3 +182,50 @@ def calendar(rows, x, y):
         if abs(ny - cy) < pitch * 0.22 and nx - cx > pitch * 1.4
     )
     yield cx, cy, pitch, offset, weekday, 1, ("calendar", *(n for _, n in adjacent))
+
+
+def compact_hours(rows, x, y):
+    """A three-row hour wheel with labelled time and paired 00/30 minutes."""
+    nums = []
+    labels = []
+    for item in rows:
+        a, b, c, d = item["bounds"]
+        name = item["text"].strip()
+        if re.fullmatch(r"\d{1,2}", name):
+            nums.append(((a + c) / 2, (b + d) / 2, int(name), d - b))
+        elif re.fullmatch(r".{0,5}时间", name):
+            labels.append(((a + c) / 2, (b + d) / 2))
+    for cx, cy, n, h in nums:
+        if not (abs(cx - x) <= 18 and h >= 10 and 1 <= n <= 22):
+            continue
+        col = sorted(
+            (b, k) for a, b, k, _ in nums if abs(a - cx) < 8 and abs(b - cy) < 3.6 * h
+        )
+        if len(col) != 3 or [v for _, v in col] != [n - 1, n, n + 1]:
+            continue
+        pitch = (col[-1][0] - col[0][0]) / 2
+        if not (
+            1.45 * h < pitch < 3.4 * h and abs(col[0][0] + pitch - cy) < pitch * 0.12
+        ):
+            continue
+        offset = round((y - cy) / pitch)
+        if abs(offset) != 1 or abs(y - cy - offset * pitch) > 0.34 * pitch:
+            continue
+        if not any(
+            abs(a - cx) < pitch and 1.5 * pitch < cy - b < 3 * pitch for a, b in labels
+        ):
+            continue
+        for a, b, m, _ in nums:
+            if not (
+                1.3 * pitch < a - cx < 2.5 * pitch
+                and abs(b - cy) < 0.15 * pitch
+                and m in (0, 30)
+            ):
+                continue
+            if any(
+                abs(i - a) < 8
+                and abs(j - cy - (1 if m == 0 else -1) * pitch) < pitch * 0.15
+                and k == 30 - m
+                for i, j, k, _ in nums
+            ):
+                yield cx, cy, pitch, offset, n, 1, ("hour", m)

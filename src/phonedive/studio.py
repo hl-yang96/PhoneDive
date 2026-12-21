@@ -578,7 +578,11 @@ class Console:
                         self.event,
                         meter_retired=self.meter_retired,
                         planner_model=os.getenv("PHONEDIVE_PLANNER_MODEL", "").strip(),
-                        limit=int(os.getenv("PHONEDIVE_WINDOW", "3")),
+                        limit=int(
+                            os.getenv(
+                                "PHONEDIVE_WINDOW", "1" if mode == "codex" else "3"
+                            )
+                        ),
                         slow=engine not in ("memory", "early"),
                         early=engine not in ("memory", "strategy"),
                     )

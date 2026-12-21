@@ -208,3 +208,28 @@ class HeaderTest(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual(await driver.valid(a, cmd), expected)
         ImageDraw.Draw(c.image).rectangle((40, 530, 100, 544), fill="red")
         self.assertFalse(isolated_banner(a, c, cmd, dual=True))
+
+
+class FormTest(unittest.TestCase):
+    def test_animated_edges_keep_only_static_form_taps(self):
+        from PIL import ImageDraw
+
+        from phonedive.agent import stable_form
+
+        def frame(index, shade, window="rent"):
+            im = Image.new("RGB", (576, 1280), "white")
+            draw = ImageDraw.Draw(im)
+            draw.rectangle((0, 60, 575, 175), fill=shade)
+            draw.rectangle((0, 950, 575, 1050), fill=shade)
+            draw.rectangle((20, 300, 510, 345), fill="black")
+            return Frame(index, index, im, window)
+
+        a, b = frame(1, "black"), frame(2, "white")
+        cmd = "T 500 315"
+        self.assertTrue(stable_form(a, b, cmd))
+        self.assertFalse(stable_form(b, a, cmd))
+        self.assertFalse(stable_form(a, frame(3, "white", "other"), cmd))
+        self.assertFalse(stable_form(a, b, "N"))
+        self.assertFalse(stable_form(a, b, "T 500 100"))
+        ImageDraw.Draw(b.image).point((502, 318), fill="red")
+        self.assertFalse(stable_form(a, b, cmd))

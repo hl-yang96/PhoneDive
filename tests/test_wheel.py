@@ -78,3 +78,27 @@ class DateTest(unittest.TestCase):
         self.assertEqual(drag_path(rows, 145, 494, (500, 900)), (140, 494, 410))
         rows[8]["bounds"] = (380, 438, 400, 466)
         self.assertIsNone(drag_path(rows, 145, 494, (500, 900)))
+
+
+class CompactHourTest(unittest.TestCase):
+    def test_three_hours_require_paired_minutes_and_label(self):
+        def control(n):
+            return [
+                dict(text=name, bounds=(x - 14, y - 12, x + 14, y + 12))
+                for x, y, name in [
+                    (140, 887, "开始时间"),
+                    (120, 950, str(n - 1)),
+                    (120, 1004, str(n)),
+                    (120, 1058, str(n + 1)),
+                    (221, 1004, "00"),
+                    (221, 1058, "30"),
+                ]
+            ]
+
+        a = control(19)
+        self.assertTrue(moved(a, control(18), 120, 950))
+        self.assertFalse(moved(a, control(17), 120, 950))
+        self.assertFalse(moved(a, control(19), 120, 950))
+        self.assertEqual(drag_path(a, 120, 950, (576, 1280)), (120, 950, 1004))
+        for rows in (a[1:], a[:-1], a[:2] + a[3:]):
+            self.assertIsNone(drag_path(rows, 120, 950, (576, 1280)))
