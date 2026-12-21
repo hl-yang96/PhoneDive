@@ -16,7 +16,7 @@ from pathlib import Path
 import httpx
 
 from .device import CACHE, NoFocus, Phone, select, server
-from .duplex import Frame, changed, local_motion, run, stream
+from .duplex import Frame, changed, local_motion, run, stable_chrome, stream
 from .paging import drag, page
 from .readiness import dim_overlay, placeholders
 from .record import Recording
@@ -286,6 +286,33 @@ class Android:
             and time.monotonic() - f.stamp < ttl
             and changed(f, new, cmd)
         ):
+            # Back only: a carousel may replace the entire content area.
+            # Confirm the old and current screens both have the same visible
+            # discussion bar. Never extend this to taps, typing or swipes.
+            if stable_chrome(f, new):
+                original = await self.audit
+                rows = await asyncio.to_thread(inspect_screen, new.image, self.tool)
+                protect(rows, "B")
+
+                def footer(items):
+                    return {
+                        r["text"]
+                        for r in items
+                        if r["bounds"][1] > self.size[1] * 0.88
+                        and re.search(
+                            "说点什么|写评论|发条评论|添加评论|说两句", r["text"]
+                        )
+                    }
+
+                if footer(original) & footer(rows):
+                    last = await asyncio.to_thread(self.fresh)
+                    if (
+                        time.monotonic() - f.stamp < ttl
+                        and stable_chrome(f, last)
+                        and not changed(new, last)
+                    ):
+                        self.event("media_back")
+                        return True
             # Back only. Require repeated motion in the same narrow region,
             # no moving edges, a second safety audit and the same window.
             old, current = grid(f.image), grid(new.image)

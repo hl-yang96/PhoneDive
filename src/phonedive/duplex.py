@@ -35,6 +35,27 @@ class Frame:
     window: str
 
 
+def stable_chrome(old, new):
+    """A large animated centre with persistent, non-empty top and bottom bars."""
+    if (
+        not old.window
+        or old.window != new.window
+        or old.image.size != new.image.size
+        or old.seq >= new.seq
+        or old.stamp >= new.stamp
+    ):
+        return False
+    a, b = grid(old.image), grid(new.image)
+    if delta(a, b) < 0.15:
+        return False
+    for box in ((0, 14, 144, 30), (0, 259, 144, 271)):
+        x, y = a.crop(box), b.crop(box)
+        lo, hi = x.getextrema()
+        if hi - lo < 60 or delta(x, y) > 0.003:
+            return False
+    return True
+
+
 def local_motion(a, b):
     """Return a narrow internal moving band, excluding edge controls."""
     rows = [
@@ -532,6 +553,8 @@ async def run(
     stalled = False
     retries = 0
     reviews = 0
+    motion_anchor = None
+    motion_count = 0
 
     async def finish_partial(reason):
         # No new observation, no fresh screen and no path back to act().
@@ -562,11 +585,18 @@ async def run(
         if tracks:
             await tracks.coalesce()
         origin = await driver.observe(mode == "base")
+        if motion_anchor and not stable_chrome(motion_anchor, origin):
+            motion_anchor, motion_count = None, 0
+        moving = motion_count >= 2
         # OCR is asynchronous. Recheck the live video *before* starting the
         # expensive inference if the audited page already navigated away.
         if tracks:
             latest = driver.latest()
-            if latest.seq > origin.seq and interrupt(origin, latest):
+            if (
+                latest.seq > origin.seq
+                and interrupt(origin, latest)
+                and not (moving and stable_chrome(origin, latest))
+            ):
                 tracks.discard_preview()
                 event("drift_before_request", epoch=epoch)
                 await driver.settle()
@@ -617,6 +647,14 @@ async def run(
             event(name, epoch=epoch, **fields)
 
         context = list(history)
+        if moving:
+            log("moving_detail")
+            context.append(
+                (
+                    "Display",
+                    "Auto-playing content. If this read-only detail is inspected, use B|facts; for system Back. Never tap or select on moving content.",
+                )
+            )
         if live and visits:
             # Only reuse disambiguating notes for a close visual match. Never act
             # on a remembered image or skip the current frame.
@@ -743,6 +781,13 @@ async def run(
                         continue
                     current = driver.latest()
                     if current.seq != origin.seq and interrupt(origin, current):
+                        if stable_chrome(origin, current):
+                            if moving:
+                                continue
+                            motion_count += 1
+                            motion_anchor = origin
+                        else:
+                            motion_anchor, motion_count = None, 0
                         log("cancel", reason="visual_drift", seq=current.seq)
                         producer.cancel()
                         if tracks and tracks.turn:
@@ -771,6 +816,14 @@ async def run(
                         break
                     raise item
                 cmd, note = item
+                if moving and cmd not in ("B", "W") and not cmd.startswith("X "):
+                    log("discard", reason="moving_detail")
+                    if motion_count >= 4:
+                        if closeout:
+                            return await finish_partial("动态页面无法安全操作。")
+                        return "X Unstable target"
+                    motion_count += 1
+                    break
                 if tracks and tracks.turn and tracks.turn.review_only:
                     if cmd not in ("!", "F ready") and not cmd.startswith("X "):
                         log("discard", reason="preview_requires_review")
@@ -950,6 +1003,7 @@ async def run(
                         )
                     )
                     break
+                motion_anchor, motion_count = None, 0
                 applied += 1
                 # Bound consecutive pre-dispatch failures. A long journey
                 # should not lose its retry budget to an earlier screen.

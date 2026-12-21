@@ -72,3 +72,48 @@ class BridgeTest(unittest.IsolatedAsyncioTestCase):
                 await self.decode(kind, logs)
             self.assertNotIn("private", str(logs))
             self.assertNotIn("123", str(logs))
+
+
+class MediaTest(unittest.IsolatedAsyncioTestCase):
+    async def test_animated_post_can_back_but_not_tap(self):
+        from unittest.mock import patch
+
+        from PIL import ImageDraw
+
+        from phonedive.duplex import stable_chrome
+
+        def frame(i, colour):
+            img = Image.new("RGB", (288, 576), "white")
+            draw = ImageDraw.Draw(img)
+            draw.rectangle((20, 35, 80, 50), fill="black")
+            draw.rectangle((20, 524, 80, 532), fill="black")
+            draw.rectangle((0, 80, 287, 510), fill=colour)
+            return Frame(i, time.monotonic(), img, "detail")
+
+        old, new, last = frame(1, "red"), frame(2, "white"), frame(3, "white")
+        self.assertTrue(stable_chrome(old, new))
+        self.assertFalse(stable_chrome(new, last))
+        self.assertFalse(stable_chrome(new, old))
+        driver = Android(
+            None,
+            SimpleNamespace(latest=lambda: (1, old.stamp, old.image)),
+            None,
+            lambda *a, **kw: None,
+        )
+        driver.fresh = lambda: new
+        self.assertFalse(await driver.valid(old, "T 45 41"))
+        self.assertFalse(await driver.valid(old, "I test"))
+        rows = [dict(text="说点什么…", bounds=[36, 523, 86, 534])]
+        driver.audit = asyncio.create_task(asyncio.sleep(0, result=rows))
+        seq = iter([new, last])
+        driver.fresh = lambda: next(seq)
+        with patch("phonedive.agent.inspect_screen", return_value=rows):
+            self.assertTrue(await driver.valid(old, "B"))
+        driver.fresh = lambda: new
+        with patch(
+            "phonedive.agent.inspect_screen", return_value=[dict(text="安全验证")]
+        ):
+            with self.assertRaisesRegex(RuntimeError, "verification"):
+                await driver.valid(old, "B")
+        ImageDraw.Draw(new.image).rectangle((20, 35, 80, 50), fill="white")
+        self.assertFalse(stable_chrome(old, new))
