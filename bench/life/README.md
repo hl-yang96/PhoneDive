@@ -32,3 +32,5 @@ python bench/life/run.py phonedive date --serial "$SERIAL" --apply --out "$OUT" 
 ### 核对用量
 
 `python bench/life/summary.py "$OUT"` 只汇总完成计时的轨迹，默认未验收。必须回看录像和最终答案再逐项判断。actions 含等待和切换，median_gap_s 是相邻动作的时间间隔。传统 Codex 的 requests 是 CLI 任务次数，其他控制器为模型请求数，二者不能直接比较。输入量包含命中缓存的 token。回执缺失时合计仅覆盖已收到的记录，无法确定的值留空。订阅不折算成 API 账单。
+
+Freefall 在首轮本地关键词安全检查中拒绝了首个点击。后续 life 试跑用其上游 StructuredDecider 结合被审查帧和 Terra 评分，保持默认风险阈值、有疑问停止。该模块的模型用量与等待计入总量。Linger 的上游循环通过桥接层接收手机帧，使用自身的策略与本地安全检查。桌面版、原生手机和移植版分别标注，不能用移植成绩代表上游桌面产品。

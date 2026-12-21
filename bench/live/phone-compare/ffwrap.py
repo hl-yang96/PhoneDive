@@ -7,6 +7,7 @@ from freefall.act.executor import ExecResult
 from freefall.brain import Brain, BrainConfig
 from freefall.capture.ring import FrameRing
 from freefall.clock import SessionClock
+from freefall.decide.structured import StructuredDecider
 from freefall.providers.base import StreamTiming
 from freefall.providers.openai_responses import inputs
 from freefall.safety.gate import SafetyGate
@@ -45,12 +46,13 @@ async def runff(dev, client, model, task, log, *, life=False):
 
     class Provider:
         name = "openai:" + model
+        lane = "actor"
         supports_images = True
         supports_audio_in = False
 
         async def stream(self, messages, *, images=(), tools=(), max_tokens=800):
             self.timing = StreamTiming()
-            log("request")
+            log("request", lane=self.lane)
             data = {
                 "model": model,
                 "reasoning": {"effort": "none"},
@@ -74,7 +76,7 @@ async def runff(dev, client, model, task, log, *, life=False):
                         self.timing.mark_token()
                         yield e["delta"]
                     elif e["type"] == "response.completed":
-                        usage(log, "actor", e.get("response", {}))
+                        usage(log, self.lane, e.get("response", {}))
                         self.timing.mark_done()
                         return
                 raise RuntimeError("incomplete provider response")
@@ -122,13 +124,23 @@ async def runff(dev, client, model, task, log, *, life=False):
             )
 
     await observe()
+    # The offline keyword decider cannot see what a pixel tap targets.
+    # Use the upstream visual classifier for live life tasks. Preserve
+    # upstream thresholds and denials, including all confirmation stops.
+    safety = Provider()
+    safety.lane = "safety"
+    gate = (
+        SafetyGate(StructuredDecider(safety), live=True, timeout_s=16)
+        if life
+        else SafetyGate(live=True)
+    )
     brain = Brain(
         provider=Provider(),
         ring=ring,
         executor=Sink(),
         decider=None,
         clock=clock,
-        gate=SafetyGate(live=True),
+        gate=gate,
         killswitch=ks,
         config=BrainConfig(
             dry_run=False,
