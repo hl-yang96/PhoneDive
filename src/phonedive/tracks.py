@@ -603,6 +603,7 @@ class Tracks:
         self.serial = 0
         self.turn = None
         self.work = set()
+        self.preview_failures = {}
         self.meter_retired = meter_retired
         self.retired = set()
         self.candidate = None
@@ -888,6 +889,15 @@ class Tracks:
         ):
             return
 
+        # Pause speculation for this app/gesture after three consecutive
+        # visual misses. Only the next two eligible attempts are skipped.
+        key = self.driver.p.package, cmd[0]
+        misses = self.preview_failures.get(key, 0)
+        if misses < 0:
+            self.preview_failures[key] = misses + 1
+            self.event("preview_backoff", op=cmd[0])
+            return
+
         async def scout():
             # No controller access. Recheck ownership and audit the candidate
             # before sending. Main loop still has to accept a fresh observation.
@@ -1001,6 +1011,13 @@ class Tracks:
                 self.turn = req
                 self.active = job
                 return source
+            if old and old[-1][0][:1] in ("T", "B", "P", "N"):
+                key = req.app, old[-1][0][0]
+                if not reason:
+                    self.preview_failures.pop(key, None)
+                elif reason == "screen":
+                    misses = self.preview_failures.get(key, 0) + 1
+                    self.preview_failures[key] = -2 if misses >= 3 else misses
             # A preview has only advisory phase context. Never reuse a
             # preview across a planner stop or review decision.
             if not reason:
@@ -1060,5 +1077,6 @@ class Tracks:
                 await close_actor()
         finally:
             self.journal.clear()
+            self.preview_failures.clear()
             self.last_prediction = self.feedback = None
             self.candidate = self.turn = self.wait = None

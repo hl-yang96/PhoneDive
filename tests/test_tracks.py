@@ -245,6 +245,32 @@ class TrackTests(unittest.IsolatedAsyncioTestCase):
         await self.tr.consume(reply, self.frame, [], False)
         self.assertIn("preview_unavailable", [k for k, _ in self.events])
 
+    async def test_three_misses_pause_only_the_same_app_gesture(self):
+        from unittest.mock import AsyncMock
+
+        self.driver.preview = AsyncMock(return_value=self.next)
+        history = [("N", "")]
+        for _ in range(3):
+            self.tr.prepare_next(reply, self.frame, "N", list(history))
+            await self.tr.scout
+            await self.tr.consume(reply, self.frame, history, False)
+        for _ in range(2):
+            self.tr.prepare_next(reply, self.frame, "N", list(history))
+            self.assertIsNone(self.tr.scout)
+        self.assertEqual(self.driver.preview.await_count, 3)
+        self.tr.prepare_next(reply, self.frame, "N", list(history))
+        await self.tr.scout
+        self.assertEqual(self.driver.preview.await_count, 4)
+        self.tr.preview_failures[("allowed", "N")] = -2
+        self.tr.discard_preview()
+        self.tr.prepare_next(reply, self.frame, "B", [("B", "")])
+        await self.tr.scout
+        self.tr.discard_preview()
+        self.driver.p.package = "other"
+        self.tr.prepare_next(reply, self.frame, "N", list(history))
+        await self.tr.scout
+        self.assertEqual(self.driver.preview.await_count, 6)
+
     async def test_preview_hit_and_one_pixel_change(self):
         async def preview(f):
             return self.next
