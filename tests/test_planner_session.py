@@ -216,3 +216,23 @@ class PlannerSessionTests(unittest.IsolatedAsyncioTestCase):
         await self.s.plan(1, self.now, [], "app", [("app", frame(4))])
         self.assertIsNone(self.s.cursor)
         self.assertEqual(self.events[-1][0], "strategy_invalid")
+
+    async def test_multilingual_labels_do_not_suppress_veto(self):
+        def record(outcome):
+            packet = answer("id")
+            packet["output"][0]["content"][0]["text"] = (
+                "DONE：完成\r\nNOW: map\r\nOPEN：路线\r\nNEXT：" + outcome
+            )
+            return json.dumps({"type": "response.completed", "response": packet})
+
+        self.socket.recv.side_effect = [
+            record("核对路线"),
+            record("T 102 136;"),
+            record("STOP"),
+        ]
+        await self.tick([], frame(1))
+        self.assertIn("核对路线", self.s.phase("app")[0])
+        await self.tick([("W", "")], frame(2))
+        self.assertEqual(self.events[-1], ("strategy_invalid", {"reason": "delimiter"}))
+        await self.tick([("B", "")], frame(3))
+        self.assertTrue(self.s.halted)

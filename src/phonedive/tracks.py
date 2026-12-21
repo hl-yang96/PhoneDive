@@ -499,6 +499,14 @@ Use the budget to prioritize unvisited sources before refining one detail. Track
                 for b in row.get("content", [])
                 if b.get("type") == "output_text"
             ).strip()
+            # A plan is never executable. Normalize harmless label punctuation
+            # on multiline records only. Keep command and separator checks.
+            if "\n" in text:
+                text = re.sub(
+                    r"(?m)^(DONE|NOW|OPEN|RISK|WHY|MAP|NEXT)[：:][ \t]*",
+                    r"\1 ",
+                    text.replace("\r\n", "\n"),
+                )
             if text == "STOP" or re.search(
                 r"(?:^|\n)NEXT STOP(?:$|\s*[:：])", text, re.IGNORECASE
             ):
@@ -590,7 +598,7 @@ Use the budget to prioritize unvisited sources before refining one detail. Track
                 elif "\n" not in text and len(text) <= 220 and text != "REVIEW":
                     hint = text
                 else:
-                    self.event("strategy_invalid")
+                    self.event("strategy_invalid", reason="shape")
                     return
                 self.plan_id += 1
                 self.objective = (rev, born, app, hint, self.plan_id) if phase else None
@@ -606,7 +614,18 @@ Use the budget to prioritize unvisited sources before refining one detail. Track
                     lag=self.revision - rev,
                 )
             else:
-                self.event("strategy_invalid")
+                self.event(
+                    "strategy_invalid",
+                    reason=(
+                        "incomplete"
+                        if data.get("status") != "completed"
+                        else "length"
+                        if not 0 < len(text) <= 1750
+                        else "delimiter"
+                        if re.search(r"[;|]", text)
+                        else "control"
+                    ),
+                )
         except (
             asyncio.TimeoutError,
             httpx.HTTPError,
