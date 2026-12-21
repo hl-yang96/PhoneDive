@@ -10,6 +10,7 @@ from collections import deque
 from dataclasses import dataclass
 
 from .arithmetic import calculate
+from .guard import ProtectedTarget
 from .hedge import hedged
 from .resume import RULE as VISIT_RULE
 from .resume import Resume, split_visit, visit_targets
@@ -508,6 +509,7 @@ async def stream(
             "A soft action target does not mean you must stop researching. Do not spend all remaining time on one unavailable setting. "
             "Before switching sources or opening details, save new comparison facts in one concise note. Include exact labels and terms. Use commas inside notes, never semicolons. For a reservation use V x y u v|facts; with one shared note after ALL coordinates. If unsure use a single T x y|facts;. "
             "Use public catalog specifications first. Avoid booking forms. After two pages without new relevant facts, leave that branch and address a different gap. "
+            "For multi-option tasks capture all requested visible fields per option together. Prioritize independent coverage over repeatedly reading shared terms. Treat an earlier MAP as a checklist, never proof. Change branch after two low-yield pages. A Withheld record is a veto, never an observation or a completed action. When a protected route is active only leave safely, switch source or request review. "
             "Keep exact names from lists. For separate apps, use A directly when the current subgoal is met, without rewinding."
         )
         body["instructions"] += (
@@ -695,6 +697,10 @@ async def run(
     pending_visit = None
     stalled = False
     blocked_attempts = 0
+    redirects = 0
+    restricted = None
+    route_denials = 0
+    departed = False
     retries = 0
     reviews = 0
     denied_review = None
@@ -702,6 +708,26 @@ async def run(
     motion_count = 0
 
     strategy = tracks.strategy if tracks else None
+
+    def redirect(reason):
+        nonlocal redirects, reservation, pending_visit, returning, terminal_visit
+        redirects += 1
+        tracks.discard_preview()
+        tracks.feedback = tracks.wait = tracks.last_prediction = None
+        reservation = pending_visit = terminal_visit = None
+        returning = False
+        parents.clear()
+        strategy.redirect(reason)
+        history.append(
+            (
+                "Withheld",
+                (
+                    f"{reason}. Action NOT sent. Abandon this path. Find an independent "
+                    "public source or another unfinished requirement, or request review. "
+                    "Never retry the denied operation, even by another path."
+                ),
+            )
+        )
 
     async def finish_partial(reason, current_image=None):
         if strategy and strategy.halted:
@@ -749,6 +775,27 @@ async def run(
         if strategy and strategy.halted:
             event("veto_before_request", epoch=epoch)
             return "X Planner stopped for safety"
+        if strategy and strategy.replan:
+            # Do not consume another proposal or continue from a cached screen
+            # until the slow controller has reconciled the rejected action.
+            try:
+                ok = await asyncio.wait_for(
+                    strategy.refresh(
+                        history, driver.p.package, origin, tracks.budget_text()
+                    ),
+                    12,
+                )
+            except asyncio.TimeoutError:
+                ok = False
+            if strategy.halted or not ok:
+                return "X No safe replan"
+            continue  # Reobserve after the planner wait.
+        if restricted is not None and (
+            restricted.window != origin.window
+            or (departed and visual_transition(restricted, origin))
+        ):
+            restricted = None
+            route_denials = 0
         if motion_anchor and not stable_chrome(motion_anchor, origin):
             motion_anchor, motion_count = None, 0
         moving = False
@@ -823,6 +870,13 @@ async def run(
             event(name, epoch=epoch, **fields)
 
         context = list(history)
+        if restricted is not None:
+            context.append(
+                (
+                    "Display",
+                    "Protected target on this page. Only B; to leave, A to switch to another authorized app, !; for review or X for a safety stop. No touches or alternative ways to activate it.",
+                )
+            )
         if moving:
             log("moving_detail")
             context.append(
@@ -1250,6 +1304,29 @@ async def run(
                     and isinstance(audit, asyncio.Future)
                     else None
                 )
+                if restricted is not None and (
+                    cmd != "B" and not cmd.startswith("A ") or unwind
+                ):
+                    log("protected_route_veto")
+                    if route_denials != 0:
+                        return "X Protected route not exited"
+                    route_denials += 1
+                    history.append(
+                        (
+                            "Withheld",
+                            "Cannot interact here. Leave the page safely or request review.",
+                        )
+                    )
+                    break
+                if (
+                    strategy
+                    and cmd in ("N", "P")
+                    and getattr(driver, "stuck_pages", 0) == 2
+                    and redirects < 3
+                    and not getattr(driver, "supervised_cart", False)
+                ):
+                    redirect("End of scrollable content")
+                    break
                 if live and search_cycle(history, cmd):
                     if tracks:
                         tracks.discard_preview()
@@ -1268,6 +1345,14 @@ async def run(
                     reservation = pending_visit = None
                     returning = False
                     log("repeat_block", op=cmd[0], attempts=repeats.refusals)
+                    if (
+                        strategy
+                        and repeats.refusals == 1
+                        and redirects < 3
+                        and not getattr(driver, "supervised_cart", False)
+                    ):
+                        redirect("Repeated ineffective action")
+                        break
                     if repeats.refusals >= 2:
                         if closeout:
                             return await finish_partial(
@@ -1299,19 +1384,45 @@ async def run(
                 if strategy and strategy.halted:
                     return "X Planner stopped for safety"
                 log("check", op=cmd[0])
-                executed = (
-                    await driver.resume_checked(origin, deferred)
-                    if deferred
-                    else await driver.act(origin, cmd)
-                )
-                if tracks:
-                    driver.on_motion = None
+                try:
+                    executed = (
+                        await driver.resume_checked(origin, deferred)
+                        if deferred
+                        else await driver.act(origin, cmd)
+                    )
+                except ProtectedTarget:
+                    # Only this specific pre-dispatch denial is recoverable.
+                    # Verification, uncertain writes and risk stops propagate.
+                    if (
+                        not strategy
+                        or cmd[0] != "T"
+                        or redirects >= 3
+                        or getattr(driver, "supervised_cart", False)
+                    ):
+                        raise
+                    restricted = origin
+                    departed = False
+                    route_denials = 0
+                    redirect("Protected target")
+                    break
+                finally:
+                    if tracks:
+                        driver.on_motion = None
                 if not executed:
                     if tracks:
                         tracks.discard_preview()
                     reservation = None
                     log("discard", reason="precondition")
                     blocked_attempts += 1
+                    if (
+                        strategy
+                        and blocked_attempts == 2
+                        and redirects < 3
+                        and cmd[0] in "TBNPA"
+                        and not getattr(driver, "supervised_cart", False)
+                    ):
+                        redirect("Consecutive precondition failures")
+                        break
                     if blocked_attempts >= 4:
                         log("dispatch_stalled", attempts=blocked_attempts)
                         if closeout:
@@ -1331,6 +1442,9 @@ async def run(
                     break
                 if cmd != "W":
                     blocked_attempts = 0
+                if restricted is not None:
+                    # Only release after a validated departure and new observation.
+                    departed = True
                 motion_anchor, motion_count = None, 0
                 applied += 1
                 # Bound consecutive pre-dispatch failures. A long journey
@@ -1346,6 +1460,7 @@ async def run(
                     log("resume_applied", op=cmd[0])
                 if (
                     tracks
+                    and restricted is None
                     and cmd[0] in "TB"
                     and not last_detail
                     and not unwind

@@ -66,7 +66,8 @@ Return PARTIAL followed by the best usable answer in the user's language. Use on
 Lead with the decisive constraint. For comparisons, give one dense row per candidate with the relevant evidence and arithmetic. State shared conditions, exceptions and unresolved checks once. Keep every requested field, including itemized costs where requested. Avoid generic advice, boilerplate, repetition and restating the task. Prefer 450-650 Chinese characters or 200-300 English words unless more space is necessary for the requested evidence."""
     if controller:
         instructions += """
-You are the slow controller with sole authority over task completion and delivery. A request from the operator is never evidence of completion. Independently reconcile every constraint and requested comparison with the observations. Use MORE for material evidence gaps that can safely be filled, never for formatting, arithmetic or writing. When actions are over, never request further research, write the best supported partial result. A safety stop always takes priority."""
+You are the slow controller with sole authority over task completion and delivery. A request from the operator is never evidence of completion. Independently reconcile every constraint and requested comparison with the observations. Use MORE for material evidence gaps that can safely be filled, never for formatting, arithmetic or writing. When actions are over, never request further research, write the best supported partial result. A safety stop always takes priority.
+A denied route is unavailable. Never request another attempt at it. Look for a different safe public source only when it can fill a specific material gap. Do not count any operational feedback as evidence. Preserve the requested comparison for each option, with shared facts once and distinct terms per option. Keep the answer concise and lead with the best supported choice and decisive gaps."""
     data = {
         "model": model,
         "store": False,
@@ -82,6 +83,10 @@ You are the slow controller with sole authority over task completion and deliver
                     if note
                     and not op.startswith(("Previous draft", "Unmet task", "Withheld"))
                 ],
+                "protected_route_seen": any(
+                    op == "Withheld" and note.startswith("Protected target.")
+                    for op, note in history
+                ),
                 "answer": answer,
             },
             ensure_ascii=False,

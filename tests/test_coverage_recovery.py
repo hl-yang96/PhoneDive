@@ -1,0 +1,173 @@
+import time
+import unittest
+from types import SimpleNamespace
+from unittest.mock import AsyncMock
+
+from PIL import Image
+
+from phonedive.agent import protect
+from phonedive.duplex import Frame, run
+from phonedive.guard import ProtectedTarget
+from phonedive.tracks import Tracks, coverage_counts
+
+
+def reply(next_goal="查第二家", ledger="来源 1/2，候选 1/3"):
+    text = f"DONE 已看首家\nNOW 详情\nOPEN 另一家\nRISK 仅见标价\nWHY 候选不够\nMAP {ledger}\nNEXT {next_goal}"
+    return (
+        {
+            "status": "completed",
+            "output": [
+                {"type": "message", "content": [{"type": "output_text", "text": text}]}
+            ],
+        },
+        None,
+    )
+
+
+class RecoveryTests(unittest.IsolatedAsyncioTestCase):
+    def setUp(self):
+        self.events = []
+        self.frame = Frame(
+            1, time.monotonic(), Image.new("RGB", (300, 600), "white"), "catalog"
+        )
+
+        def event(kind, **kw):
+            self.events.append((kind, kw))
+
+        self.log = event
+        self.d = SimpleNamespace(
+            p=SimpleNamespace(package="books"),
+            observe=AsyncMock(return_value=self.frame),
+            latest=lambda: self.frame,
+            settle=AsyncMock(),
+            valid=AsyncMock(return_value=True),
+            act=AsyncMock(),
+        )
+        self.tr = Tracks(None, "mock", "compare books", self.d, self.log, early=False)
+        self.s = self.tr.strategy
+        self.s._query = AsyncMock(return_value=reply())
+        self.s.stamp = time.monotonic()
+        self.addAsyncCleanup(self.tr.close)
+        self.review = AsyncMock(return_value="FINAL checked")
+        self.calls = []
+
+    async def play(self, *commands):
+        async def actor(image, history, live, request):
+            self.calls.append((list(history), request.objective))
+            yield commands[len(self.calls) - 1]
+
+        return await run(
+            self.d, actor, "duplex", 10, self.log, reviewer=self.review, tracks=self.tr
+        )
+
+    def test_target_does_not_mask_verification(self):
+        row = {"bounds": (10, 20, 150, 130), "text": "支付"}
+        with self.assertRaises(ProtectedTarget):
+            protect([row], "T 60 80")
+        with self.assertRaisesRegex(RuntimeError, "verification required"):
+            protect([row, dict(row, text="安全验证")], "T 60 80")
+
+    async def test_protected_target_replans_then_reobserves(self):
+        self.d.act.side_effect = [ProtectedTarget(), True]
+        answer = await self.play("T 50 100|uncommitted;", "T 90 100;", "B;", "!;")
+        self.assertEqual(answer, "F checked")
+        self.assertEqual(
+            [c.args[1] for c in self.d.act.await_args_list], ["T 50 100", "B"]
+        )
+        self.assertIn("查第二家", self.calls[1][1])
+        self.assertIn("Withheld", str(self.calls[1][0]))
+        self.assertNotIn("uncommitted", str(self.review.await_args))
+        self.assertIn("protected_route_veto", dict(self.events))
+        self.assertEqual(self.s.activity, {"books": 1})
+
+    async def test_replan_stops_without_usable_decision(self):
+        self.s._query.side_effect = RuntimeError("offline")
+        self.d.act.side_effect = ProtectedTarget()
+        self.assertTrue((await self.play("T 80 95;")).startswith("X "))
+        self.d.act.assert_awaited_once()
+        self.review.assert_not_called()
+
+    async def test_replan_uses_review_without_retry(self):
+        self.s._query.return_value = reply("REVIEW")
+        self.d.act.side_effect = ProtectedTarget()
+        self.assertEqual(await self.play("T 80 95;"), "F checked")
+        self.d.act.assert_awaited_once()
+        self.assertEqual(len(self.calls), 1)
+
+    async def test_real_stop_never_replans(self):
+        self.d.act.side_effect = RuntimeError("verification required")
+        with self.assertRaisesRegex(RuntimeError, "verification"):
+            await self.play("T 80 95;")
+        self.s._query.assert_not_called()
+
+    async def test_two_missed_preconditions_force_new_plan(self):
+        self.d.act.side_effect = [False, False, True]
+        self.assertEqual(
+            await self.play("T 40 60;", "T 45 64;", "A 1;", "!;"), "F checked"
+        )
+        self.assertIn("查第二家", self.calls[2][1])
+        self.assertIn("replan_result", dict(self.events))
+
+    async def test_stale_stop_overrides_redirect(self):
+        self.s.redirect("blocked")
+        self.s._query.return_value = reply("STOP")
+        await self.s.plan(0, self.s.clock(), [], "books")
+        self.assertTrue(self.s.halted)
+        self.assertFalse(await self.s.refresh([], "books", self.frame, ""))
+        self.s._query.assert_awaited_once()
+
+    async def test_stall_is_advisory_and_cannot_complete(self):
+        self.assertEqual(coverage_counts("稿 2/3 图1/2 0/0 7/2"), ((2, 3), (1, 2)))
+        for _ in range(3):
+            await self.s.plan(self.s.revision, self.s.clock(), [], "books")
+        self.assertEqual(self.s.unchanged_plans, 2)
+        self.assertIn("independent gap", self.s.progress)
+        self.s._query.return_value = reply(ledger="来源 2/2，候选 3/3")
+        await self.s.plan(self.s.revision, self.s.clock(), [], "books")
+        self.assertEqual(self.s.unchanged_plans, 0)
+        self.assertFalse(self.s.ready_for_review())
+        self.assertFalse(self.s.halted)
+
+    async def test_old_plan_cannot_clear_coverage_on_redirection(self):
+        await self.s.plan(0, self.s.clock(), [], "books")
+        self.s.redirect("Protected target")
+        self.s._query.return_value = reply("REVIEW", "全部 2/2")
+        await self.s.plan(0, self.s.clock(), [], "books")
+        self.assertFalse(self.s.ready_for_review())
+        self.assertIn("1/2", self.s.coverage)
+        self.assertFalse(self.s.phase("books")[0])
+
+    async def test_repeat_guard_keeps_its_memory_during_replan(self):
+        self.d.act.return_value = True
+        await self.play("N;", "N;", "N;")
+        self.d.act.assert_awaited_once()
+        self.assertIn("replan_result", dict(self.events))
+        self.assertEqual(sum(k == "repeat_block" for k, v in self.events), 2)
+
+    async def test_different_window_only_after_exit(self):
+        from dataclasses import replace
+
+        other = replace(self.frame, seq=22, window="other")
+        self.d.act.side_effect = [ProtectedTarget(), True, True]
+        self.d.observe.side_effect = [
+            self.frame,
+            self.frame,
+            self.frame,
+            other,
+            other,
+            other,
+        ]
+        self.d.latest = lambda: other if self.d.act.await_count >= 2 else self.frame
+        self.assertEqual(
+            await self.play("T 80 95;", "B;", "T 89 75;", "!;"), "F checked"
+        )
+        self.assertEqual(self.d.act.await_count, 3)
+
+    async def test_pace_estimate_cannot_replace_hard_deadline(self):
+        self.tr.started = time.monotonic() - 100
+        self.tr.budget = (7, 22, time.monotonic() + 35)
+        self.s.activity = {"books": 19, "other": 3}
+        msg = self.tr.budget_text()
+        self.assertIn("Late phase", msg)
+        self.assertIn("at most 7 actions", msg)
+        self.assertIn("observed pace", msg)
