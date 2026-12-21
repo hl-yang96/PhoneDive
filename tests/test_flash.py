@@ -1,0 +1,86 @@
+import unittest
+from types import SimpleNamespace
+
+import httpx
+
+from bench.life.flash import Flash, command
+
+
+class FlashTests(unittest.IsolatedAsyncioTestCase):
+    def test_pixel_conversion_and_truncated_commands(self):
+        for text, expected in [
+            ("T 500 250;", "T 288 320;"),
+            ("Z 500 250|public;", "Z 288 320|public;"),
+            ("V 500 250 500 750;", "V 288 320 288 960;"),
+            ("V 500 250 N;", "V 288 320 N;"),
+            ("!;", "!;"),
+        ]:
+            self.assertEqual(command(text, (576, 1280)), expected)
+        for text in [
+            "T 500 900",
+            "T 1 2;B;",
+            "T 500 200;X blocked;",
+            "T 1000 1;",
+            "I word;",
+            "F invented;",
+            "V 100 200 161 200;",
+            "N|a;b;",
+        ]:
+            with self.assertRaises(ValueError):
+                command(text, (576, 1280))
+
+    def test_private_key_is_not_sent_to_arbitrary_hosts(self):
+        for url in [
+            "http://dashscope.aliyuncs.com",
+            "https://dashscope.aliyuncs.com.evil.example",
+            "https://wrong.example/path",
+        ]:
+            with self.assertRaises(ValueError):
+                Flash(url, "test", "qwen3.8-flash", None)
+
+    async def test_never_apply_before_terminal_confirmation(self):
+        actor = Flash(
+            "https://dashscope.aliyuncs.com",
+            "test",
+            "qwen3.8-flash",
+            lambda *a, **k: None,
+        )
+        await actor.close()
+        req = SimpleNamespace(
+            serial=1, frame=SimpleNamespace(image=SimpleNamespace(size=(576, 1280)))
+        )
+        body = {
+            "instructions": "test",
+            "input": [
+                {
+                    "content": [
+                        {"type": "input_text", "text": "query"},
+                        {
+                            "type": "input_image",
+                            "image_url": "data:image/jpeg;base64,AA==",
+                        },
+                    ]
+                }
+            ],
+        }
+        for reason in ["length", "stop"]:
+
+            def respond(request, reason=reason):
+                return httpx.Response(
+                    200,
+                    text='data: {"choices":[{"delta":{"content":"T 500 500;"},"finish_reason":"'
+                    + reason
+                    + '"}]}\n\ndata: [DONE]\n',
+                )
+
+            async with httpx.AsyncClient(
+                transport=httpx.MockTransport(respond)
+            ) as actor.client:
+                if reason == "stop":
+                    self.assertEqual(
+                        [cmd async for cmd in actor.tokens(body, req, [])],
+                        ["T 288 640;"],
+                    )
+                else:
+                    with self.assertRaises(ValueError):
+                        await anext(actor.tokens(body, req, []))
