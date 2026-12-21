@@ -138,5 +138,25 @@
     "revision": "e321ed4",
     "en": "Two venues inspected. Stopped at time selection without a complete itinerary. No expired hints.",
     "zh": "已查两家影院，仍在时间选择器停下，未交付行程。规划过期丢弃降至零。"
+  },
+  {
+    "mode": "linger",
+    "case": "date",
+    "elapsed_s": 254.46,
+    "actions": 50,
+    "median_gap_s": 4.412,
+    "observations": 54,
+    "requests": 54,
+    "receipts": 54,
+    "input_tokens": 1112014,
+    "cached_tokens": 922011,
+    "output_tokens": 984,
+    "expired_hints": null,
+    "supervised_wait_s": 0,
+    "verdict": "incomplete",
+    "run": "l1c",
+    "revision": "c40aadc",
+    "en": "Input succeeded. Repeated empty cinema searches. No verified route, dinner or complete plan.",
+    "zh": "中文输入成功，多次搜索影院无结果，未核实路线、晚餐并交付完整方案。"
   }
 ]

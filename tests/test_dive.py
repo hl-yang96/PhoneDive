@@ -7,7 +7,7 @@ from unittest.mock import AsyncMock, Mock, patch
 
 from PIL import Image, ImageDraw
 
-from phonedive.duplex import Frame, RepeatGuard, run
+from phonedive.duplex import Frame, RepeatGuard, run, search_cycle
 from phonedive.studio import Console, loading_app
 from phonedive.tracks import Tracks
 from phonedive.voice import target
@@ -18,6 +18,21 @@ def screen(window="demo.app/Main"):
 
 
 class GuardTest(unittest.IsolatedAsyncioTestCase):
+    def test_empty_search_cycle(self):
+        one = [
+            ("I 重复 词", ""),
+            ("T 112 215", ""),
+            ("B", ""),
+            ("W", ""),
+            ("T 81 56", ""),
+        ]
+        self.assertFalse(search_cycle(one, "I 重复词"))
+        self.assertTrue(search_cycle(one + one, "I 重复词"))
+        self.assertFalse(search_cycle(one + one, "I 重复"))
+        self.assertFalse(search_cycle(one + [("A 1", "")] + one, "I 重复词"))
+        self.assertFalse(search_cycle(one + one + [("B", "new info")], "I 重复词"))
+        self.assertFalse(search_cycle(one + one, "T 112 215"))
+
     def test_stale_tap_and_real_page_change(self):
         g = RepeatGuard()
         g.commit(screen(), "T 90 120")

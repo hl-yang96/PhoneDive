@@ -70,6 +70,31 @@ def changed(a, b, cmd=""):
     return drift > 0.075
 
 
+def search_cycle(history, cmd):
+    """A third identical query across two repeated, evidence-free UI paths."""
+    if not cmd.startswith("I "):
+        return False
+
+    def key(op):
+        if op.startswith("I "):
+            return "I " + "".join(op[2:].casefold().split())
+        return "T" if op.startswith("T ") else op
+
+    tail = []
+    for op, note in reversed(history[-18:]):
+        if note or op.startswith("A ") or op[0] not in "TIBWNP":
+            break
+        if op != "W":
+            tail.append(key(op))
+    ordered = list(reversed(tail))
+    return any(
+        len(ordered) >= 2 * size
+        and ordered[-size] == key(cmd)
+        and ordered[-2 * size : -size] == ordered[-size:]
+        for size in range(2, 9)
+    )
+
+
 class RepeatGuard:
     """Remember only a successful dispatch. Waits and discarded turns do not reset it."""
 
@@ -822,6 +847,18 @@ async def run(
                     and isinstance(audit, asyncio.Future)
                     else None
                 )
+                if live and search_cycle(history, cmd):
+                    if tracks:
+                        tracks.discard_preview()
+                    log("search_cycle")
+                    history.append(
+                        (
+                            "Withheld",
+                            "This search and navigation already repeated twice without recording evidence. Try a shorter or different query, change source, or report the missing evidence.",
+                        )
+                    )
+                    await driver.settle()
+                    break
                 if live and repeats.blocks(origin, cmd, rows):
                     if tracks:
                         tracks.discard_preview()
