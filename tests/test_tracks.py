@@ -532,6 +532,19 @@ class TrackTests(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(jobs[2].cancelled())
         self.assertFalse(self.tr.retired)
 
+    def test_preview_inherits_progress_but_never_initiates_a_plan(self):
+        s = self.tr.strategy = Strategy(None, "model", "goal", self.log)
+        s.progress = "checked first source"
+        s.objective = (0, time.monotonic(), "allowed", "compare remaining options", 7)
+        s.advice = (0, time.monotonic(), "NEXT check")
+        req = self.tr.request(self.next, [("B", "seen")], speculative=True)
+        self.assertEqual(req.progress, s.progress)
+        self.assertEqual(req.objective_id, 7)
+        self.assertEqual(req.hint, "")
+        self.assertIsNone(s.job)
+        s.advance(boundary=True)
+        self.assertIsNone(self.tr.request(self.next, [], speculative=True).objective_id)
+
     def test_budget_tracks_speculation_without_modifying_history(self):
         self.tr.budget = (24, 35, time.monotonic() + 480)
         msg = self.prepare(self.frame, [])

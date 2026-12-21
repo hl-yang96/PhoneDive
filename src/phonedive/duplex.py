@@ -487,6 +487,8 @@ async def stream(
             "If an earlier stage is infeasible, inspect the remaining independent requirements. "
             "Budget refers to hard limits, not a target. When ample budget remains, gather evidence for each independent missing stage before asking for review. "
             "A soft action target does not mean you must stop researching. Do not spend all remaining time on one unavailable setting. "
+            "Before switching sources or opening details, save concise list evidence for all relevant comparisons in the action note, including visible terms and exact values. "
+            "Use public catalog specifications first. Avoid booking forms. After two pages without new relevant facts, leave that branch and address a different gap. "
             "Keep exact names from lists. For separate apps, use A directly when the current subgoal is met, without rewinding."
         )
         body["instructions"] += (
