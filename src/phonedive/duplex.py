@@ -36,7 +36,7 @@ class Frame:
 
 
 def stable_chrome(old, new):
-    """A large animated centre with persistent, non-empty top and bottom bars."""
+    """Compare only fixed, non-empty bars. Callers detect motion separately."""
     if (
         not old.window
         or old.window != new.window
@@ -46,8 +46,6 @@ def stable_chrome(old, new):
     ):
         return False
     a, b = grid(old.image), grid(new.image)
-    if delta(a, b) < 0.15:
-        return False
     for box in ((0, 14, 144, 30), (0, 259, 144, 271)):
         x, y = a.crop(box), b.crop(box)
         lo, hi = x.getextrema()
@@ -597,6 +595,9 @@ async def run(
                 and interrupt(origin, latest)
                 and not (moving and stable_chrome(origin, latest))
             ):
+                if stable_chrome(origin, latest):
+                    motion_count += 1
+                    motion_anchor = origin
                 tracks.discard_preview()
                 event("drift_before_request", epoch=epoch)
                 await driver.settle()

@@ -92,7 +92,7 @@ class MediaTest(unittest.IsolatedAsyncioTestCase):
 
         old, new, last = frame(1, "red"), frame(2, "white"), frame(3, "white")
         self.assertTrue(stable_chrome(old, new))
-        self.assertFalse(stable_chrome(new, last))
+        self.assertTrue(stable_chrome(new, last))
         self.assertFalse(stable_chrome(new, old))
         driver = Android(
             None,

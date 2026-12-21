@@ -14,7 +14,7 @@
 |---|---|---|---|
 |Movie date and last train|86.4 / 100 · 629.2s|86.4 / 100 · 528.2s|1.191×|
 |New Year at Sayram Lake|Awaiting run|Awaiting run|—|
-|Soy milk makers and cart|Awaiting run|0 / 100 · 62.6s|—|
+|Soy milk makers and cart|Awaiting run|0 / 100 · 49.4s|—|
 
 ### 02 · Desktop and mobile controllers
 
@@ -54,6 +54,7 @@ Tables show the latest reviewed attempt per controller on the second brief. A da
 |l1d · Linger-Skydive|Date|274.8s|—|≥ 232,403 / 889,982 / 1,417|Two commute routes inspected. Codex bridge rejected a non-text item. Excluded.|
 |f1d · Freefall|Date|57.3s|4.5 / 0|63,111 / 193,536 / 262|Recovered a changed-window tap. A type command from a prior frame then stopped the port.|
 |p3 · PhoneDive|Shop|62.6s|4.5 / 0|≥ 92,921 / 21,632 / 248|Stopped by tester after 17 visual cancellations including 15 inside an autoplay gallery. No cart writes.|
+|p3b · PhoneDive|Shop|49.4s|4.5 / 0|≥ 38,390 / 50,432 / 206|Stopped by tester. Live Photo motion repeatedly fell below the gallery detector threshold. No cart writes.|
 
 Times include waits before stops. ≥ marks partial receipts. Retrospective scores are diagnostic. Adapter and device interruptions are unscored.
 

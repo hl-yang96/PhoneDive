@@ -1631,5 +1631,92 @@
         []
       ]
     ]
+  },
+  {
+    "mode": "phonedive",
+    "case": "soy",
+    "protocol": "life-v2",
+    "model": "gpt-6.1-terra",
+    "elapsed_s": 49.378,
+    "actions": 3,
+    "median_gap_s": 5.393,
+    "observations": 34,
+    "requests": 38,
+    "receipts": 7,
+    "input_tokens": 88822,
+    "cached_tokens": 50432,
+    "output_tokens": 206,
+    "expired_hints": 0,
+    "supervised_wait_s": 0,
+    "verdict": "no_delivery",
+    "run": "p3b",
+    "revision": "1c632ec",
+    "en": "Stopped by tester. Live Photo motion repeatedly fell below the gallery detector threshold. No cart writes.",
+    "zh": "实况图在动静之间切换，首次修复未覆盖，人工停止，未加购。",
+    "completion": 0.0,
+    "coverage": 4.5,
+    "reason": "dynamic_content",
+    "delivered": false,
+    "items": [
+      [
+        0,
+        0,
+        []
+      ],
+      [
+        0,
+        0,
+        []
+      ],
+      [
+        0,
+        0,
+        []
+      ],
+      [
+        0,
+        1,
+        [
+          24,
+          26,
+          40
+        ]
+      ],
+      [
+        0,
+        0,
+        []
+      ],
+      [
+        0,
+        0,
+        []
+      ],
+      [
+        0,
+        0,
+        []
+      ],
+      [
+        0,
+        0,
+        []
+      ],
+      [
+        0,
+        0,
+        []
+      ],
+      [
+        0,
+        0,
+        []
+      ],
+      [
+        0,
+        0,
+        []
+      ]
+    ]
   }
 ]
