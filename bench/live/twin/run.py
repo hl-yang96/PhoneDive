@@ -14,13 +14,9 @@ from phonedive.record import Recording
 
 async def trial(args):
     phone = studio.Phone(studio.select(args.serial), args.package)
-    tool = studio.CACHE / "vision-v1"
-    if not tool.is_file():
-        raise SystemExit(
-            "Run phonedive-studio once to compile the screen safety check."
-        )
-    if not os.getenv("OPENAI_API_KEY"):
-        raise SystemExit("Missing OPENAI_API_KEY")
+    if not studio.api_key():
+        raise SystemExit("Missing OpenAI key")
+    tool = studio.vision_tool()
     task = args.task.read_text().strip()
     if not 0 < len(task) <= 1200:
         raise SystemExit("Expected 1 to 1200 task characters")
@@ -40,11 +36,15 @@ async def trial(args):
             sink.flush()
 
         class Runner(studio.Console):
+            meter_retired = True
+
             def event(self, kind, **fields):
                 log(kind, **fields)
                 super().event(kind, **fields)
 
-        with studio.Video(phone.serial, studio.server(), size=1280, control=True) as v:
+        with studio.Video(
+            phone.serial, studio.server(), size=1280, control=True, stay_awake=True
+        ) as v:
             console = Runner(phone, v, None, str(tool), args.companion)
             phone.check()
             with Recording(v, args.out / "phone.mp4"):
