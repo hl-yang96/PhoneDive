@@ -688,10 +688,6 @@ class TrackTests(unittest.IsolatedAsyncioTestCase):
         closeout.assert_awaited_once_with([("B", "public fact")], [self.frame.image])
         self.assertIn("strategy_review", [k for k, _ in self.events])
 
-
-async def reply(*args):
-    yield "!;"
-
     async def test_silent_actor_reobserves_without_dispatching_late_output(self):
         from unittest.mock import AsyncMock
 
@@ -727,3 +723,41 @@ async def reply(*args):
         self.assertEqual(self.driver.observe.await_count, 2)
         self.assertEqual([k for k, _ in self.events].count("actor_silent"), 1)
         self.driver.act.assert_not_awaited()
+
+    async def test_exhausted_silence_preserves_evidence_without_extra_actions(self):
+        from unittest.mock import AsyncMock
+
+        self.tr.first_delta_timeout = 0.03
+        self.tr.early = False
+        d = self.driver
+        d.observe = AsyncMock(side_effect=[self.frame, self.next, self.next, self.next])
+        d.act = AsyncMock(return_value=True)
+        d.settle = AsyncMock()
+        d.latest = lambda: self.frame if not d.act.await_count else self.next
+        closeout = AsyncMock(return_value="PARTIAL one fact")
+
+        async def planner(im, h, b, req):
+            if not h:
+                yield "B|public fact;"
+            else:
+                await asyncio.sleep(1)
+                yield "T 11 22;"
+
+        result = await run(
+            d,
+            planner,
+            "duplex",
+            5,
+            self.log,
+            reviewer=True,
+            tracks=self.tr,
+            closeout=closeout,
+        )
+        self.assertTrue(result.startswith("PARTIAL "))
+        d.act.assert_awaited_once_with(self.frame, "B")
+        closeout.assert_awaited_once_with([("B", "public fact")], [self.frame.image])
+        self.assertEqual([k for k, _ in self.events].count("actor_silent"), 3)
+
+
+async def reply(*args):
+    yield "!;"

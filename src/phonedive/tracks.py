@@ -14,6 +14,10 @@ from .runtime import grid
 from .scan import delta
 
 
+class ActorSilence(ConnectionError):
+    """No output at all before the deadline, including partial commands."""
+
+
 def usage(log, lane, data, **fields):
     u = data.get("usage") or {}
     info = u.get("input_tokens_details") or {}
@@ -1021,7 +1025,7 @@ class Tracks:
                             self.event("actor_silent", request=req.serial)
                             self.last_prediction = None
                             self.revoke(job)
-                            raise ConnectionError(
+                            raise ActorSilence(
                                 "actor silent before output"
                             ) from None
                         item = q.get_nowait()
