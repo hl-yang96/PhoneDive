@@ -10,7 +10,7 @@
 
 |端到端任务|传统 Codex|PhoneDive|同题提速|
 |---|---|---|---|
-|周二约会，双起点、复联 5、晚餐、末班车|1200.0s 未通过|180.3s 未通过|—|
+|周二约会，双起点、复联 5、晚餐、末班车|1200.0s 未通过|180.3s 未通过 / 219.9s 未通过|—|
 |赛里木湖跨年，两种请假方案、航班、住宿与雪天预案|待验收|待验收|—|
 |豆浆机，社区口碑、噪音、三款型号与购物车|待验收|待验收|—|
 
@@ -21,7 +21,7 @@
 |[Skydive](https://openai.com/index/meet-skydive/)|Mac 投屏|—|—|订阅用量待核|
 |[Freefall](https://github.com/walidboulanouar/freefall)|Android 移植|0/1 已测题|5.2s / 22.6s|13,693 / 70,061 tokens|
 |[Linger-Skydive](https://github.com/simplexai-labs/linger-skydive)|Android 移植|0/1 已测题|65.3s|259,683 tokens|
-|PhoneDive|原生 Android|0/1 已测题|180.3s|≥765,467 tokens|
+|PhoneDive|原生 Android|0/1 已测题|180.3s / 219.9s|≥765,467 / ≥908,025 tokens|
 
 [逐轮证据与缺项](bench/life/runs.json) · 2026-12-21 北京时间，开发试跑。耗时含失败停止，斜线按运行顺序分隔。仅双方通过才计算加速比，3–5 倍为目标。成本列为有回执的输入与输出 token 合计，包含缓存，≥ 表示部分回执缺失。订阅费用未知。移植试验共用真机帧，Skydive 单独使用 Mac 投屏。
 

@@ -24,6 +24,7 @@ from .review import check_answer
 from .runtime import grid, mask
 from .scan import delta
 from .video import Video
+from .wheel import drag_path
 
 
 def inspect_screen(im, tool):
@@ -353,6 +354,37 @@ class Android:
             x, y = int(x), int(y)
             if not (0 < x < w and 0.047 * h < y < 0.945 * h):
                 raise RuntimeError("bounds")
+        if cmd.startswith("D "):
+            _, x, y = cmd.split()
+            path = drag_path(rows, int(x), int(y), self.size)
+            if not path:
+                self.event("wheel_unconfirmed")
+                return False
+            cx, sy, ey = path
+            for py in range(min(sy, ey), max(sy, ey) + 1, 4):
+                protect(rows, f"T {cx} {py}")
+            if not await self.valid(f, f"T {cx} {sy}"):
+                return False
+            now = await asyncio.to_thread(self.fresh)
+            from .tracks import compatible
+
+            if not compatible(f, now):
+                return False
+            self.event("dispatch", op="D")
+            sw, sh = self.p.display
+            dx = round(cx * sw / w)
+            await asyncio.to_thread(
+                self.p.adb,
+                "shell",
+                "input",
+                "swipe",
+                str(dx),
+                str(round(sy * sh / h)),
+                str(dx),
+                str(round(ey * sh / h)),
+                "450",
+            )
+            return True
         if cmd.startswith("I "):
             state = await asyncio.to_thread(
                 self.p.adb, "shell", "dumpsys", "input_method"

@@ -41,6 +41,8 @@ class Life(Real):
             supervised_cart = bool(gate)
 
             async def check_action(self, frame, rows, cmd):
+                if gate and cmd.startswith("D "):
+                    raise RuntimeError("wheel disabled in shopping trials")
                 if gate and self.p.package == TAOBAO and cmd.startswith("T "):
                     await gate.check(frame, rows, cmd)
                     return

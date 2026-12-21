@@ -10,7 +10,7 @@
 
 |End-to-end task|Codex CLI|PhoneDive|Paired speedup|
 |---|---|---|---|
-|A movie date from two offices, dinner and the last train|1200.0s failed|180.3s failed|—|
+|A movie date from two offices, dinner and the last train|1200.0s failed|180.3s failed / 219.9s failed|—|
 |Two New Year leave options, flights, hotels and a snow fallback|Pending|Pending|—|
 |Community reviews, noise and three verified soy milk makers in the cart|Pending|Pending|—|
 
@@ -21,7 +21,7 @@
 |[Skydive](https://openai.com/index/meet-skydive/)|Mac mirror|—|—|Plan usage pending|
 |[Freefall](https://github.com/walidboulanouar/freefall)|Android port|0/1 tested|5.2s / 22.6s|13,693 / 70,061 tokens|
 |[Linger-Skydive](https://github.com/simplexai-labs/linger-skydive)|Android port|0/1 tested|65.3s|259,683 tokens|
-|PhoneDive|Native Android|0/1 tested|180.3s|≥765,467 tokens|
+|PhoneDive|Native Android|0/1 tested|180.3s / 219.9s|≥765,467 / ≥908,025 tokens|
 
 [Per-attempt data and failure analysis](bench/life/runs.json) · Development runs, 2026-12-21 Beijing time. Times include failed stops, separated by trial order. Speedup requires paired passes. The 3–5× figure is a target. Cost shows reported input plus output tokens, including cache hits. ≥ means partial receipts. Subscription cost is unknown. Ports share direct phone frames. Skydive uses a separate Mac mirror.
 

@@ -64,3 +64,20 @@ def moved(old, new, x, y):
             ):
                 return True
     return False
+
+
+def drag_path(rows, x, y, size):
+    """Drag one visible number to the centre, never drag arbitrary controls."""
+    width, height = size
+    picks = list(reading(rows, x, y))
+    if len(picks) != 1:
+        return None
+    cx, cy, pitch, offset, _, _, _ = picks[0]
+    start = round(cy + pitch * offset)
+    if not (
+        0.05 * width < cx < 0.95 * width
+        and 0.08 * height < min(start, cy)
+        and max(start, cy) < 0.92 * height
+    ):
+        return None
+    return round(cx), start, round(cy)
