@@ -60,6 +60,7 @@ Tables show the latest reviewed attempt per controller on the second brief. A da
 |c3b · Codex CLI|Shop|241.7s|—|33,207 / 1,960,567 / 3,868|The device slept after repeated rejected page commands. Partial notes only. No writes.|
 |p2c · PhoneDive|Trip|602.8s|73.1 / 73.1|≥ 459,570 / 1,895,552 / 6,520|Both flight windows, ground routes, one hotel night and snow fallback. No daily forecast, rental quote or full budget. Flights retained two filters.|
 |c2 · Codex CLI|Trip|44.0s|—|18,660 / 129,054 / 833|Two undispatched taps on a loading form and a rotating header. Ambiguous bridge message caused CLI to stop. Excluded.|
+|c2b · Codex CLI|Trip|58.7s|—|11,583 / 279,719 / 1,135|Recovered two stale taps and revalidated a rotating header. CLI requested W 2, unsupported by the adapter. Excluded.|
 
 Times include waits before stops. ≥ marks partial receipts. Retrospective scores are diagnostic. Adapter and device interruptions are unscored.
 

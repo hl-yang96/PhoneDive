@@ -2033,5 +2033,30 @@
     "completion": null,
     "coverage": null,
     "reason": "adapter_error"
+  },
+  {
+    "mode": "codex",
+    "case": "lake",
+    "protocol": "life-v2",
+    "model": "gpt-6.1-terra",
+    "elapsed_s": 58.738,
+    "actions": 4,
+    "median_gap_s": 10.723,
+    "observations": 7,
+    "requests": 1,
+    "receipts": 1,
+    "input_tokens": 291302,
+    "cached_tokens": 279719,
+    "output_tokens": 1135,
+    "expired_hints": null,
+    "supervised_wait_s": 0,
+    "verdict": "adapter_error",
+    "run": "c2b",
+    "revision": "b39b622",
+    "en": "Recovered two stale taps and revalidated a rotating header. CLI requested W 2, unsupported by the adapter. Excluded.",
+    "zh": "两次过期后恢复并成功复查轮播页。命令行请求等待两秒，接入层只支持无参数等待。单列中断。",
+    "completion": null,
+    "coverage": null,
+    "reason": "adapter_error"
   }
 ]

@@ -5,6 +5,7 @@ import asyncio
 import hashlib
 import json
 import os
+import re
 import signal
 import time
 from pathlib import Path
@@ -22,6 +23,14 @@ from phonedive.review import check_answer
 from phonedive.video import Video
 
 
+def cli_command(text):
+    """Parse without touching the device. Only W accepts a bounded delay."""
+    if re.fullmatch(r"W [1-5]", text):
+        return "W", "", int(text[-1])
+    cmd, result = parse(text)
+    return cmd, result, 0
+
+
 class Real(Game):
     async def handle(self, r, w):
         stage = "input"
@@ -33,7 +42,16 @@ class Real(Game):
                 refused = False
                 stale = False
                 if text:
-                    cmd, result = parse(text)
+                    try:
+                        cmd, result, delay = cli_command(text)
+                    except ValueError:
+                        self.log("syntax_error")
+                        w.write(json.dumps({"syntax": True}).encode() + b"\n")
+                        await w.drain()
+                        w.close()
+                        return
+                    if delay:
+                        await asyncio.sleep(delay)
                     if self.turn_game:
                         validate_game_action(cmd)
                     if cmd.startswith("C "):
