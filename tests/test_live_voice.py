@@ -37,6 +37,15 @@ class SpeechTests(unittest.TestCase):
         self.assertEqual(events[-1][0], "end")
         self.assertEqual(len(events[14][1]), BLOCK * 8)
 
+    def test_immediate_speech_uses_identical_onset_without_delay(self):
+        cold, warm = Segmenter(), Segmenter()
+        for _ in range(15):
+            warm.push(zero)
+        for _ in range(3):
+            a, b = cold.push(loud), warm.push(loud)
+        self.assertEqual(a[0], "start")
+        self.assertEqual(a[1].tobytes(), b[1].tobytes())
+
     def test_constant_noise_does_not_reopen(self):
         vad = Segmenter()
         self.assertEqual([vad.push(loud)[0] for _ in range(150)].count("start"), 1)

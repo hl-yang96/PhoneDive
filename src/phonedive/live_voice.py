@@ -73,7 +73,12 @@ class Segmenter:
                 return "idle", None
             self.active = True
             self.length = self.on
+            # Starting speech immediately after opening the mic should use
+            # the same feature alignment as speaking after a short silence.
             onset = np.concatenate(self.pre)
+            if len(self.pre) < self.pre.maxlen:
+                missing = (self.pre.maxlen - len(self.pre)) * len(chunk)
+                onset = np.pad(onset, (missing, 0))
             self.pre.clear()
             return "start", onset
         self.length += len(chunk)
