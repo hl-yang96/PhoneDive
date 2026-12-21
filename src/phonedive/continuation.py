@@ -40,8 +40,28 @@ class _Socket:
         self.parent = None
         self.disabled = False
         self.busy = False
+        self.opening = None
+
+    def preconnect(self):
+        """Handshake only. No observations or model requests."""
+        if self.opening is None and self.socket is None and self.key:
+            self.opening = asyncio.create_task(self._open())
+
+    async def _open(self):
+        self.socket = await connect(
+            "wss://api.openai.com/v1/responses",
+            additional_headers={"Authorization": "Bearer " + self.key},
+            compression=None,
+            open_timeout=8,
+            close_timeout=1,
+            max_size=8 << 20,
+        )
 
     async def reset(self):
+        pending, self.opening = self.opening, None
+        if pending:
+            pending.cancel()
+            await asyncio.gather(pending, return_exceptions=True)
         self.parent = None
         sock, self.socket = self.socket, None
         if sock:
@@ -53,15 +73,13 @@ class _Socket:
         await self.reset()
 
     async def send(self, packet, lane, serial):
-        if not self.socket:
-            self.socket = await connect(
-                "wss://api.openai.com/v1/responses",
-                additional_headers={"Authorization": "Bearer " + self.key},
-                compression=None,
-                open_timeout=8,
-                close_timeout=1,
-                max_size=8 << 20,
-            )
+        if self.opening is not None:
+            try:
+                await self.opening
+            finally:
+                self.opening = None
+        elif not self.socket:
+            await self._open()
         raw = json.dumps(packet, ensure_ascii=False)
         self.log(
             "api_socket_request",

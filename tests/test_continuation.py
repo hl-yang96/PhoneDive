@@ -176,3 +176,26 @@ class TestContinuation(unittest.IsolatedAsyncioTestCase):
         self.tr.commit(frame, self.history)
         await self.turn(2)
         self.assertNotIn("previous_response_id", self.packet())
+
+    async def test_handshake_only_and_cleanup(self):
+        import asyncio
+
+        actor = Continuation("test", self.log)
+        actor.preconnect()
+        actor.preconnect()
+        await asyncio.sleep(0)
+        self.socket.send.assert_not_called()
+        self.assertEqual(self.events, [])
+        await actor.send({"input": []}, "actor", 1)
+        self.socket.send.assert_awaited_once()
+        await actor.close()
+        await actor.close()
+        self.socket.close.assert_awaited_once()
+        self.assertIsNone(actor.socket)
+
+    async def test_cancel_before_observation(self):
+        actor = Continuation("test", self.log)
+        actor.preconnect()
+        await actor.close()
+        self.socket.send.assert_not_called()
+        self.assertIsNone(actor.opening)

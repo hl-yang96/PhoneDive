@@ -643,6 +643,7 @@ class Console:
         status = "已停止"
         result = "任务已取消"
         findings = Findings()
+        warm = []
         try:
             if (
                 mode == "api"
@@ -654,12 +655,29 @@ class Console:
                 raise RuntimeError("模型未配置")
             # A transient Android focus gap is common when capture starts.
             # Reuse the bounded NoFocus-only retry, never retry an overlay.
-            await asyncio.to_thread(dev.focus)
-            self.p.display = (await asyncio.to_thread(self.p.png)).size
-            await asyncio.to_thread(dev.focus)
             key = api_key() if mode == "api" else ""
             if mode == "api" and not key:
                 raise RuntimeError("API key required")
+            pipelined = (
+                mode == "api"
+                and os.getenv("PHONEDIVE_PIPELINE") == "1"
+                and not dev.supervised_cart
+            )
+            dev.precheck_idle = pipelined
+            if pipelined and os.getenv("PHONEDIVE_API_SESSION", "1") == "1":
+                engine = os.getenv("PHONEDIVE_ENGINE", "twin")
+                if engine != "classic":
+                    warm.append(self.make_actor(key))
+                if (
+                    engine in ("twin", "strategy")
+                    and os.getenv("PHONEDIVE_PLANNER_SESSION", "1") == "1"
+                ):
+                    warm.append(PlannerContinuation(key, self.event))
+                for lane in warm:
+                    lane.preconnect()
+            await asyncio.to_thread(dev.focus)
+            self.p.display = (await asyncio.to_thread(self.p.png)).size
+            await asyncio.to_thread(dev.focus)
             headers = {"Authorization": "Bearer " + key} if mode == "api" else {}
             from .codex_stream import CodexTransport
 
@@ -699,8 +717,14 @@ class Console:
                         and engine != "classic"
                         and not dev.supervised_cart
                         else None,
-                        continuation=self.make_actor(key) if persistent else None,
-                        planner_continuation=PlannerContinuation(key, self.event)
+                        continuation=(warm[0] if warm else self.make_actor(key))
+                        if persistent
+                        else None,
+                        planner_continuation=(
+                            warm[1]
+                            if len(warm) > 1
+                            else PlannerContinuation(key, self.event)
+                        )
                         if persistent
                         and engine in ("twin", "strategy")
                         and os.getenv("PHONEDIVE_PLANNER_SESSION", "1") == "1"
@@ -899,6 +923,10 @@ class Console:
             self.recent = []
             self.pending = None
             await dev.stop_precheck()
+            if warm:
+                await asyncio.gather(
+                    *(lane.close() for lane in warm), return_exceptions=True
+                )
             if dev.audit:
                 await asyncio.gather(dev.audit, return_exceptions=True)
             if not self.live or self.live.done():

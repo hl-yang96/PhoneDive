@@ -389,6 +389,7 @@ class Android:
         self.scroll_only = False
         self.pending_resume = None
         self.dispatch_frame = None
+        self.precheck_idle = False
         self.prefetch = None
         self.stale_before_dispatch = False
         self.refresh_idle = False
@@ -476,6 +477,13 @@ class Android:
             self.audit = asyncio.get_running_loop().create_future()
             self.audit.set_result(audited)
             self.event("exit_only")
+        if (
+            not base
+            and self.refresh_idle
+            and self.precheck_idle is True
+            and audited is rows
+        ):
+            self.prefetch = asyncio.create_task(self.early_check(f))
         return f
 
     def exit_only_allowed(self, frame):
@@ -523,13 +531,17 @@ class Android:
 
     async def early_check(self, frame):
         # Read-only. Do not touch shared focus state from the worker.
-        await asyncio.sleep(0.94)
+        await asyncio.sleep(0.82 if self.precheck_idle else 0.94)
         latest = self.latest()
         if latest.seq != frame.seq and time.monotonic() - latest.stamp < 0.60:
             return None
         seq = latest.seq
         t = time.monotonic()
-        im = await asyncio.to_thread(self.p.png)
+        try:
+            im = await asyncio.to_thread(self.p.png)
+        except (OSError, RuntimeError):
+            self.event("precheck_miss")
+            return None
         if im.size != self.p.display or self.latest().seq != seq:
             return None
         self.event("precheck", cost_ms=round((time.monotonic() - t) * 1000))
@@ -563,7 +575,10 @@ class Android:
                     "precheck_hit",
                     age_ms=round(1000 * (time.monotonic() - cached.stamp)),
                 )
-                return time.monotonic() - f.stamp < ttl and not changed(f, cached, cmd)
+                valid = time.monotonic() - f.stamp < ttl and not changed(f, cached, cmd)
+                if valid and cmd.startswith("T "):
+                    self.dispatch_frame = cached
+                return valid
         try:
             new = await asyncio.to_thread(self.fresh)
         except CaptureTransition:
