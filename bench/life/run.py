@@ -119,7 +119,9 @@ class Life(Real):
             p.check()
             p.display = p.png().size
             tool = vision_tool()
-            with Video(p.serial, server(), size=1280, control=True) as v:
+            with Video(
+                p.serial, server(), size=1280, control=True, stay_awake=True
+            ) as v:
                 r = Runner(p, v, None, tool, apps[1:])
                 r.driver_class = Driver
                 self.device = Driver(p, v, r.tool, self.log)

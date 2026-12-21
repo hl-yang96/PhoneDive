@@ -154,7 +154,7 @@ def loading_app(frame, rows):
     return (
         not rows
         or placeholders(frame.image)
-        or re.search("splash|launchad|lauchad|startupad", frame.window, re.IGNORECASE)
+        or re.search("launchad|lauchad|startupad", frame.window, re.IGNORECASE)
         or any("跳过" in row["text"] for row in rows)
     )
 
@@ -259,6 +259,7 @@ class StudioDriver(Android):
             component,
         )
         self.window = await asyncio.to_thread(self.focus)
+        self.launch_until = time.monotonic() + 10
         return True
 
     def focus(self):
@@ -322,13 +323,30 @@ class StudioDriver(Android):
             return audited
         return None
 
+    async def _launch_observation(self, base):
+        # Some apps keep their splash activity for the entire session. Check
+        # the visible skip control, not just the Android component name.
+        while True:
+            frame = await super().observe(base)
+            rows = await self.audit
+            protect(rows, "F")
+            deadline = getattr(self, "launch_until", None)
+            if not deadline:
+                return frame
+            if not loading_app(frame, rows):
+                self.launch_until = None
+                return frame
+            if time.monotonic() >= deadline:
+                raise RuntimeError("app launch unconfirmed")
+            self.event("launch_wait")
+            await asyncio.sleep(0.32)
+
     async def observe(self, base):
         # Audit while the video settles. An intermediate slide or fade must
         # not be promoted to the current screen just because OCR completed.
         previous = None
         for attempt in range(3):
-            frame = await super().observe(base)
-            protect(await self.audit, "F")
+            frame = await self._launch_observation(base)
             if base or not self.coalesce_fades:
                 return frame
             if (left := 0.095 - (time.monotonic() - frame.stamp)) > 0:

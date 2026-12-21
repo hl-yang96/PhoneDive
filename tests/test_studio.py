@@ -86,6 +86,36 @@ class StudioTest(unittest.IsolatedAsyncioTestCase):
 
 
 class GalleryTest(unittest.IsolatedAsyncioTestCase):
+    async def test_launch_waits_through_ad_and_keeps_verification_veto(self):
+        import time
+        from unittest.mock import patch
+
+        from PIL import Image
+
+        d = studio.StudioDriver.__new__(studio.StudioDriver)
+        d.event = Mock()
+        d.launch_until = time.monotonic() + 5
+        f = studio.Frame(
+            1,
+            time.monotonic(),
+            Image.new("RGB", (300, 600), "white"),
+            "app/SplashActivity",
+        )
+        labels = iter(["2 跳过广告", "首页", "安全验证"])
+
+        async def observe(base):
+            d.audit = asyncio.Future()
+            d.audit.set_result([{"text": next(labels)}])
+            return f
+
+        with patch.object(studio.Android, "observe", side_effect=observe):
+            self.assertIs(await d._launch_observation(False), f)
+            d.event.assert_called_once_with("launch_wait")
+            self.assertIsNone(d.launch_until)
+            d.launch_until = time.monotonic() + 5
+            with self.assertRaisesRegex(RuntimeError, "verification required"):
+                await d._launch_observation(False)
+
     async def test_switch_checks_fresh_window_and_risk_without_pixel_lock(self):
         import time
         from unittest.mock import patch
