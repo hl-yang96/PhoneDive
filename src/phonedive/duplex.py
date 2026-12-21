@@ -680,6 +680,7 @@ async def run(
     blocked_attempts = 0
     retries = 0
     reviews = 0
+    denied_review = None
     motion_anchor = None
     motion_count = 0
 
@@ -1097,6 +1098,27 @@ async def run(
                     if stopping.is_set() or (strategy and strategy.halted):
                         return "X Stop signal received"
                     if reviewer:
+                        if denied_review and cmd == "F ready" and strategy:
+                            from .tracks import compatible
+
+                            # Allow one correction before spending another review
+                            # on identical evidence. Never suppress a slow decision,
+                            # a changed screen or a request after a new action.
+                            old, step = denied_review
+                            denied_review = None
+                            if (
+                                not strategy.ready_for_review()
+                                and step == applied
+                                and compatible(old, origin)
+                            ):
+                                log("duplicate_review_deferred")
+                                history.append(
+                                    (
+                                        "Review unchanged",
+                                        "No new observation since MORE. Recheck the outstanding gap and obtain new public evidence if safe. If impossible request partial review. Stop at risk.",
+                                    )
+                                )
+                                break
                         if strategy:
                             tracks.discard_preview()
                             strategy.advance(boundary=True)
@@ -1122,6 +1144,7 @@ async def run(
                             )
                         if verdict.startswith("MORE "):
                             log("review_missing")
+                            denied_review = origin, applied
                             if strategy:
                                 strategy.stamp = -1e9
                             if reviews >= 3:

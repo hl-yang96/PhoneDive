@@ -101,7 +101,31 @@ class ControlTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(result, "F checked")
         self.assertEqual(review.await_count, 2)
         self.assertIn("gap", str(review.await_args))
-        self.assertEqual(self.events.count("actor_review_request"), 2)
+        self.assertEqual(self.events.count("actor_review_request"), 3)
+        self.assertEqual(self.events.count("duplicate_review_deferred"), 1)
+        self.assertIn("Review unchanged", str(review.await_args))
+
+    async def test_review_after_new_evidence_is_never_suppressed(self):
+        from dataclasses import replace
+
+        self.s.tick = Mock()
+        changed = self.frame.image.copy()
+        changed.putpixel((50, 80), (255, 255, 255))
+        self.dev.observe.side_effect = [
+            self.frame,
+            replace(self.frame, seq=2, image=changed),
+        ]
+
+        async def plan(*args):
+            yield "!;"
+
+        review = AsyncMock(side_effect=["MORE gap", "FINAL checked"])
+        result = await run(
+            self.dev, plan, "duplex", 3, self.dev.event, reviewer=review, tracks=self.t
+        )
+        self.assertEqual(result, "F checked")
+        self.assertNotIn("duplicate_review_deferred", self.events)
+        self.assertEqual(review.await_count, 2)
 
     async def test_stop_only_summarizes_prior_notes_never_claims_success(self):
         notes = Findings()
