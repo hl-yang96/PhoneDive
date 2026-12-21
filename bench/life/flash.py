@@ -75,6 +75,8 @@ class Flash:
             "at image pixels", "at coordinates scaled to 0 through 1000 on each axis"
         )
         rule += "\nAll x and y coordinates are normalized to 0..1000. Do not type, calculate or answer. Use !; to request review. One action, one ASCII semicolon at the end. Use commas inside notes."
+        rule += """
+For this experiment the ONLY permitted forms are T x y|label; B|label; N|label; P|label; W; !; X blocked; . Ignore other gesture syntax. For label copy a single short visible name, 1–12 characters. The reviewer receives the whole image, so do not transcribe or summarize it. Never use a separator in a label. No explanation. Request review ONLY after opening the requested details and verifying all fields. Before review inspect relevant clickable specification labels, not just a summary. Never retry a denied review without new observations unless blocked. Stop at risk."""
         # The fallback body carries the full confirmed text history and one
         # current observation. Never send API state, headers or response IDs.
         if len(body["input"]) != 1:
@@ -138,4 +140,9 @@ class Flash:
                     )
         if not finished:
             raise ConnectionError("stream lost without completion")
-        yield command("".join(parts), request.frame.image.size)
+        text = "".join(parts).strip()
+        if text.count(";") != 1 or not text.endswith(";"):
+            self.event(
+                "flash_delimiter", count=text.count(";"), trailing=text.endswith(";")
+            )
+        yield command(text, request.frame.image.size)
