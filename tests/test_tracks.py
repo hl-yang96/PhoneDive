@@ -385,15 +385,21 @@ class TrackTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_revoke_is_bounded_and_shutdown_cancels_readers(self):
         sleeper = asyncio.Event()
-        jobs = [self.tr.launch(sleeper.wait()) for _ in range(3)]
+        jobs = [self.tr.launch(sleeper.wait()) for _ in range(4)]
         self.tr.revoke(jobs[0])
         self.tr.meter_retired = True
         self.tr.revoke(jobs[1])
         self.tr.revoke(jobs[2])
+        self.tr.revoke(jobs[3])
+        self.assertEqual(len(self.tr.retired), 2)
+        self.tr.prepare_next(reply, self.frame, "B", [("B", "")])
+        self.assertIsNone(self.tr.scout)
         await asyncio.sleep(0)
-        self.assertEqual([j.cancelled() for j in jobs], [True, False, True])
+        self.assertEqual([j.cancelled() for j in jobs], [True, False, False, True])
         await self.tr.close()
         self.assertTrue(jobs[1].cancelled())
+        self.assertTrue(jobs[2].cancelled())
+        self.assertFalse(self.tr.retired)
 
     def test_budget_tracks_speculation_without_modifying_history(self):
         self.tr.budget = (24, 35, time.monotonic() + 480)

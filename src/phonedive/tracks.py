@@ -247,7 +247,7 @@ class Tracks:
         self.turn = None
         self.work = set()
         self.meter_retired = meter_retired
-        self.retired = None
+        self.retired = set()
         self.candidate = None
         self.wait = None
         self.idle_count = 0
@@ -394,6 +394,7 @@ class Tracks:
             not self.early
             or self.done
             or cmd[0] not in "TBINP"
+            or (self.meter_retired and self.retired)
             or self.scout
             or self.candidate
         ):
@@ -425,19 +426,24 @@ class Tracks:
         """The caller has dropped the consumer. Only wait for usage in metered trials."""
         if job.done():
             return
-        if (
-            not self.meter_retired
-            or self.done
-            or (self.retired and not self.retired.done())
-        ):
+        if job in self.retired:
+            return
+        # Keep the existing three-worker cap. Never allow a burst of stale
+        # observations to build an unbounded queue or start extra workers.
+        if not self.meter_retired or self.done or len(self.retired) >= 2:
+            if self.meter_retired:
+                self.event("meter_abandoned")
             job.cancel()
             return
-        # One reader can finish in the third worker while actor and strategy
-        # continue. Do not retry it or hand its output back to the controller.
-        self.retired = job
-        self.event("meter_retired")
+        self.retired.add(job)
+        self.event("meter_retired", pending=len(self.retired))
         timer = asyncio.get_running_loop().call_later(8, job.cancel)
-        job.add_done_callback(lambda _: timer.cancel())
+
+        def release(finished):
+            timer.cancel()
+            self.retired.discard(finished)
+
+        job.add_done_callback(release)
 
     def discard_preview(self):
         self.driver.on_motion = None
