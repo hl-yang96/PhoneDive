@@ -55,6 +55,44 @@ class ControlTests(unittest.IsolatedAsyncioTestCase):
         self.assertFalse(await self.dev.act(self.frame, "T 40 50"))
         self.assertIn("dispatch_veto", self.events)
 
+    async def test_terminal_sheet_in_same_window_goes_only_to_review(self):
+        from dataclasses import replace
+
+        self.s.tick = Mock()
+        new = replace(
+            self.frame,
+            seq=2,
+            stamp=self.frame.stamp + 0.01,
+            image=Image.new("RGB", self.frame.image.size, "white"),
+        )
+        self.dev.observe.side_effect = [self.frame, new]
+        self.dev.act = AsyncMock(return_value=True)
+        self.dev.confirm_sheet = AsyncMock(return_value=True)
+        self.dev.settle = AsyncMock()
+        calls = []
+
+        async def plan(*args):
+            calls.append(1)
+            yield "Z 40 50|earlier;"
+
+        review = AsyncMock(return_value="FINAL checked")
+        result = await run(
+            self.dev,
+            plan,
+            "duplex",
+            3,
+            self.dev.event,
+            reviewer=review,
+            tracks=self.t,
+            handoff=True,
+        )
+        self.assertEqual(result, "F checked")
+        self.assertEqual(calls, [1])
+        self.dev.act.assert_awaited_once()
+        self.dev.confirm_sheet.assert_awaited_once_with(new)
+        self.assertEqual(review.await_args.args[2], [self.frame.image, new.image])
+        self.assertIn("visual_handoff", self.events)
+
     async def test_proactive_review_without_an_actor_request(self):
         self.s.review = True
         self.s.advice = (0, time.monotonic(), "NEXT REVIEW")

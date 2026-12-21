@@ -181,6 +181,22 @@ def same_evidence(a, b):
     )
 
 
+def visual_transition(previous, current):
+    """Broad visual change may request read-only review, never an action."""
+    if (
+        not previous.window
+        or previous.window != current.window
+        or previous.image.size != current.image.size
+    ):
+        return False
+    old, new = grid(previous.image), grid(current.image)
+    if delta(old, new) < 0.15:
+        return False
+    # Reject a large header video on an otherwise unchanged detail page.
+    bands = [(0, y, old.width, y + 48) for y in range(96, 288, 48)]
+    return sum(delta(old.crop(b), new.crop(b)) >= 0.055 for b in bands) >= 3
+
+
 def returned_to_parent(previous, parent):
     """Only authorize an explicitly requested back, never a tap or input."""
     if previous.window != parent.window or previous.image.size != parent.image.size:
@@ -851,7 +867,14 @@ async def run(
                 and origin.stamp > prior.stamp
                 and 0 <= time.monotonic() - prior.stamp < 22
                 and origin.image.size == prior.image.size
-                and origin.window != prior.window
+                and (
+                    origin.window != prior.window
+                    or (
+                        strategy is not None
+                        and not collect_sheet
+                        and visual_transition(prior, origin)
+                    )
+                )
                 and delta(grid(prior.image), grid(origin.image)) > 0.075
                 and (
                     not collect_sheet
@@ -868,6 +891,8 @@ async def run(
                 "collect_check" if collect_sheet else "handoff_check", advanced=advanced
             )
             if advanced:
+                if origin.window == prior.window:
+                    log("visual_handoff")
                 deferred = None
                 if collect_sheet:
                     automatic = "B2|Detail screenshot saved for analyst;"

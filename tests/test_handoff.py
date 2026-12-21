@@ -5,7 +5,7 @@ from unittest.mock import Mock
 
 from PIL import Image
 
-from phonedive.duplex import Frame, run
+from phonedive.duplex import Frame, run, visual_transition
 from phonedive.readiness import dim_overlay
 from phonedive.video import Video
 
@@ -76,6 +76,18 @@ class TestHandoff(unittest.IsolatedAsyncioTestCase):
 
     def setUp(self):
         self.dev = Stack()
+
+    def test_sheet_requires_broad_change_below_the_video(self):
+        from dataclasses import replace
+
+        frame = self.dev.latest()
+        self.assertFalse(visual_transition(frame, frame))
+        banner = frame.image.copy()
+        banner.paste("white", (0, 0, 240, 175))
+        self.assertFalse(visual_transition(frame, replace(frame, image=banner)))
+        self.assertTrue(
+            visual_transition(frame, replace(frame, image=self.dev.images[1]))
+        )
 
     async def test_sheet_then_verified_return(self):
         self.assertEqual(
