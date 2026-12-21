@@ -2,6 +2,8 @@
   {
     "mode": "codex",
     "case": "date",
+    "protocol": "life-v1",
+    "model": "gpt-6.1-terra",
     "elapsed_s": 1200.032,
     "actions": 133,
     "median_gap_s": 7.941,
@@ -13,15 +15,99 @@
     "output_tokens": null,
     "expired_hints": null,
     "supervised_wait_s": 0,
-    "verdict": "incomplete",
+    "verdict": "no_delivery",
     "run": "c1",
     "revision": "fe0f80d",
     "en": "Timed out while checking the last connection. No itinerary delivered.",
-    "zh": "核对末班换乘时超时，未交付行程。"
+    "zh": "核对末班换乘时超时，未交付行程。",
+    "completion": 0.0,
+    "coverage": 59.1,
+    "reason": "timeout",
+    "delivered": false,
+    "items": [
+      [
+        0,
+        1,
+        [
+          59.8
+        ]
+      ],
+      [
+        0,
+        2,
+        [
+          78.1,
+          1068.1
+        ]
+      ],
+      [
+        0,
+        2,
+        [
+          1068.1
+        ]
+      ],
+      [
+        0,
+        1,
+        [
+          253.5
+        ]
+      ],
+      [
+        0,
+        1,
+        [
+          300.5
+        ]
+      ],
+      [
+        0,
+        0,
+        []
+      ],
+      [
+        0,
+        2,
+        [
+          461.8,
+          927.7
+        ]
+      ],
+      [
+        0,
+        1,
+        [
+          461.8,
+          927.7
+        ]
+      ],
+      [
+        0,
+        2,
+        [
+          708.5
+        ]
+      ],
+      [
+        0,
+        1,
+        [
+          1151.8
+        ]
+      ],
+      [
+        0,
+        0,
+        []
+      ]
+    ]
   },
   {
     "mode": "phonedive",
     "case": "date",
+    "protocol": "life-v1",
+    "model": "gpt-6.1-terra",
     "elapsed_s": 180.34,
     "actions": 25,
     "median_gap_s": 5.966,
@@ -33,15 +119,88 @@
     "output_tokens": 1929,
     "expired_hints": 7,
     "supervised_wait_s": 0,
-    "verdict": "incomplete",
+    "verdict": "no_delivery",
     "run": "p1",
     "revision": "f8b82b2",
     "en": "Repeat guard stopped a valid local change in a time picker.",
-    "zh": "时间滚轮已变化，防重复检查仍拦截了后续点击。"
+    "zh": "时间滚轮已变化，防重复检查仍拦截了后续点击。",
+    "completion": 0.0,
+    "coverage": 27.3,
+    "reason": "repeat_guard",
+    "delivered": false,
+    "items": [
+      [
+        0,
+        1,
+        [
+          64,
+          96
+        ]
+      ],
+      [
+        0,
+        2,
+        [
+          64,
+          96
+        ]
+      ],
+      [
+        0,
+        2,
+        [
+          64
+        ]
+      ],
+      [
+        0,
+        1,
+        [
+          168
+        ]
+      ],
+      [
+        0,
+        0,
+        []
+      ],
+      [
+        0,
+        0,
+        []
+      ],
+      [
+        0,
+        0,
+        []
+      ],
+      [
+        0,
+        0,
+        []
+      ],
+      [
+        0,
+        0,
+        []
+      ],
+      [
+        0,
+        0,
+        []
+      ],
+      [
+        0,
+        0,
+        []
+      ]
+    ]
   },
   {
     "mode": "freefall",
     "case": "date",
+    "protocol": "life-v1",
+    "model": "gpt-6.1-terra",
     "elapsed_s": 5.184,
     "actions": 0,
     "median_gap_s": null,
@@ -53,15 +212,78 @@
     "output_tokens": 10,
     "expired_hints": null,
     "supervised_wait_s": 0,
-    "verdict": "incomplete",
+    "verdict": "no_delivery",
     "run": "f1",
     "revision": "f8b82b2",
     "en": "Local safety gate refused the first tap.",
-    "zh": "本地安全检查拒绝首个点击。"
+    "zh": "本地安全检查拒绝首个点击。",
+    "completion": 0.0,
+    "coverage": 0.0,
+    "reason": "safety_stop",
+    "delivered": false,
+    "items": [
+      [
+        0,
+        0,
+        []
+      ],
+      [
+        0,
+        0,
+        []
+      ],
+      [
+        0,
+        0,
+        []
+      ],
+      [
+        0,
+        0,
+        []
+      ],
+      [
+        0,
+        0,
+        []
+      ],
+      [
+        0,
+        0,
+        []
+      ],
+      [
+        0,
+        0,
+        []
+      ],
+      [
+        0,
+        0,
+        []
+      ],
+      [
+        0,
+        0,
+        []
+      ],
+      [
+        0,
+        0,
+        []
+      ],
+      [
+        0,
+        0,
+        []
+      ]
+    ]
   },
   {
     "mode": "linger",
     "case": "date",
+    "protocol": "life-v1",
+    "model": "gpt-6.1-terra",
     "elapsed_s": 65.272,
     "actions": 9,
     "median_gap_s": 5.461,
@@ -73,15 +295,82 @@
     "output_tokens": 412,
     "expired_hints": null,
     "supervised_wait_s": 0,
-    "verdict": "incomplete",
+    "verdict": "partial",
     "run": "l1",
     "revision": "9b42a8f",
     "en": "Reported an incomplete itinerary as done. No verified commute or restaurant.",
-    "zh": "返回缺项说明，未核实通勤和餐厅。"
+    "zh": "返回缺项说明，未核实通勤和餐厅。",
+    "completion": 9.1,
+    "coverage": 13.6,
+    "reason": "missing_fields",
+    "delivered": true,
+    "items": [
+      [
+        0,
+        0,
+        []
+      ],
+      [
+        1,
+        2,
+        [
+          25
+        ]
+      ],
+      [
+        1,
+        1,
+        [
+          29
+        ]
+      ],
+      [
+        0,
+        0,
+        []
+      ],
+      [
+        0,
+        0,
+        []
+      ],
+      [
+        0,
+        0,
+        []
+      ],
+      [
+        0,
+        0,
+        []
+      ],
+      [
+        0,
+        0,
+        []
+      ],
+      [
+        0,
+        0,
+        []
+      ],
+      [
+        0,
+        0,
+        []
+      ],
+      [
+        0,
+        0,
+        []
+      ]
+    ]
   },
   {
     "mode": "freefall",
     "case": "date",
+    "protocol": "life-v1",
+    "model": "gpt-6.1-terra",
     "elapsed_s": 22.595,
     "actions": 2,
     "median_gap_s": 5.22,
@@ -93,15 +382,82 @@
     "output_tokens": 71,
     "expired_hints": null,
     "supervised_wait_s": 0,
-    "verdict": "incomplete",
+    "verdict": "no_delivery",
     "run": "f1b",
     "revision": "e321ed4",
     "en": "Rerun with upstream visual risk scoring. The phone rejected a stale tap on a changing detail page.",
-    "zh": "改用上游视觉风险评分后重跑，动态详情页的点击未通过新鲜度检查。"
+    "zh": "改用上游视觉风险评分后重跑，动态详情页的点击未通过新鲜度检查。",
+    "completion": 0.0,
+    "coverage": 9.1,
+    "reason": "precondition",
+    "delivered": false,
+    "items": [
+      [
+        0,
+        0,
+        []
+      ],
+      [
+        0,
+        1,
+        [
+          12
+        ]
+      ],
+      [
+        0,
+        1,
+        [
+          19
+        ]
+      ],
+      [
+        0,
+        0,
+        []
+      ],
+      [
+        0,
+        0,
+        []
+      ],
+      [
+        0,
+        0,
+        []
+      ],
+      [
+        0,
+        0,
+        []
+      ],
+      [
+        0,
+        0,
+        []
+      ],
+      [
+        0,
+        0,
+        []
+      ],
+      [
+        0,
+        0,
+        []
+      ],
+      [
+        0,
+        0,
+        []
+      ]
+    ]
   },
   {
     "mode": "linger",
     "case": "date",
+    "protocol": "life-v1",
+    "model": "gpt-6.1-terra",
     "elapsed_s": 56.411,
     "actions": 12,
     "median_gap_s": 3.963,
@@ -117,11 +473,16 @@
     "run": "l1b",
     "revision": "e321ed4",
     "en": "Adapter error on text input. Excluded from controller comparisons.",
-    "zh": "输入桥接层字段错误，排除出控制器对比。"
+    "zh": "输入桥接层字段错误，排除出控制器对比。",
+    "completion": null,
+    "coverage": null,
+    "reason": "adapter_error"
   },
   {
     "mode": "phonedive",
     "case": "date",
+    "protocol": "life-v1",
+    "model": "gpt-6.1-terra",
     "elapsed_s": 219.92,
     "actions": 39,
     "median_gap_s": 5.371,
@@ -133,15 +494,91 @@
     "output_tokens": 2415,
     "expired_hints": 0,
     "supervised_wait_s": 0,
-    "verdict": "incomplete",
+    "verdict": "no_delivery",
     "run": "p1b",
     "revision": "e321ed4",
     "en": "Two venues inspected. Stopped at time selection without a complete itinerary. No expired hints.",
-    "zh": "已查两家影院，仍在时间选择器停下，未交付行程。规划过期丢弃降至零。"
+    "zh": "已查两家影院，仍在时间选择器停下，未交付行程。规划过期丢弃降至零。",
+    "completion": 0.0,
+    "coverage": 31.8,
+    "reason": "picker_limit",
+    "delivered": false,
+    "items": [
+      [
+        0,
+        1,
+        [
+          70,
+          165
+        ]
+      ],
+      [
+        0,
+        2,
+        [
+          70,
+          165
+        ]
+      ],
+      [
+        0,
+        2,
+        [
+          70,
+          165
+        ]
+      ],
+      [
+        0,
+        1,
+        [
+          114
+        ]
+      ],
+      [
+        0,
+        1,
+        [
+          131
+        ]
+      ],
+      [
+        0,
+        0,
+        []
+      ],
+      [
+        0,
+        0,
+        []
+      ],
+      [
+        0,
+        0,
+        []
+      ],
+      [
+        0,
+        0,
+        []
+      ],
+      [
+        0,
+        0,
+        []
+      ],
+      [
+        0,
+        0,
+        []
+      ]
+    ]
   },
   {
     "mode": "linger",
     "case": "date",
+    "protocol": "life-v1",
+    "model": "gpt-6.1-terra",
     "elapsed_s": 254.46,
     "actions": 50,
     "median_gap_s": 4.412,
@@ -153,15 +590,82 @@
     "output_tokens": 984,
     "expired_hints": null,
     "supervised_wait_s": 0,
-    "verdict": "incomplete",
+    "verdict": "no_delivery",
     "run": "l1c",
     "revision": "c40aadc",
     "en": "Input succeeded. Repeated empty cinema searches. No verified route, dinner or complete plan.",
-    "zh": "中文输入成功，多次搜索影院无结果，未核实路线、晚餐并交付完整方案。"
+    "zh": "中文输入成功，多次搜索影院无结果，未核实路线、晚餐并交付完整方案。",
+    "completion": 0.0,
+    "coverage": 13.6,
+    "reason": "missing_fields",
+    "delivered": false,
+    "items": [
+      [
+        0,
+        0,
+        []
+      ],
+      [
+        0,
+        2,
+        [
+          19
+        ]
+      ],
+      [
+        0,
+        1,
+        [
+          19
+        ]
+      ],
+      [
+        0,
+        0,
+        []
+      ],
+      [
+        0,
+        0,
+        []
+      ],
+      [
+        0,
+        0,
+        []
+      ],
+      [
+        0,
+        0,
+        []
+      ],
+      [
+        0,
+        0,
+        []
+      ],
+      [
+        0,
+        0,
+        []
+      ],
+      [
+        0,
+        0,
+        []
+      ],
+      [
+        0,
+        0,
+        []
+      ]
+    ]
   },
   {
     "mode": "phonedive",
     "case": "lake",
+    "protocol": "life-v1",
+    "model": "gpt-6.1-terra",
     "elapsed_s": 382.992,
     "actions": 57,
     "median_gap_s": 6.511,
@@ -173,15 +677,97 @@
     "output_tokens": 3405,
     "expired_hints": 0,
     "supervised_wait_s": 0,
-    "verdict": "incomplete",
+    "verdict": "no_delivery",
     "run": "p2",
     "revision": "58e7dab",
     "en": "Observed outbound and return flight options. A repeat block on a map date picker interrupted the trip. No hotel, snow plan or total.",
-    "zh": "已查看往返航班，在地图日期选择器触发防重。缺住宿、雪天预案和总预算。"
+    "zh": "已查看往返航班，在地图日期选择器触发防重。缺住宿、雪天预案和总预算。",
+    "completion": 0.0,
+    "coverage": 19.2,
+    "reason": "repeat_guard",
+    "delivered": false,
+    "items": [
+      [
+        0,
+        2,
+        [
+          88,
+          300
+        ]
+      ],
+      [
+        0,
+        2,
+        [
+          131,
+          250
+        ]
+      ],
+      [
+        0,
+        1,
+        [
+          250,
+          365
+        ]
+      ],
+      [
+        0,
+        0,
+        []
+      ],
+      [
+        0,
+        0,
+        []
+      ],
+      [
+        0,
+        0,
+        []
+      ],
+      [
+        0,
+        0,
+        []
+      ],
+      [
+        0,
+        0,
+        []
+      ],
+      [
+        0,
+        0,
+        []
+      ],
+      [
+        0,
+        0,
+        []
+      ],
+      [
+        0,
+        0,
+        []
+      ],
+      [
+        0,
+        0,
+        []
+      ],
+      [
+        0,
+        0,
+        []
+      ]
+    ]
   },
   {
     "mode": "freefall",
     "case": "lake",
+    "protocol": "life-v1",
+    "model": "gpt-6.1-terra",
     "elapsed_s": 16.934,
     "actions": 1,
     "median_gap_s": null,
@@ -193,15 +779,88 @@
     "output_tokens": 62,
     "expired_hints": null,
     "supervised_wait_s": 0,
-    "verdict": "incomplete",
+    "verdict": "no_delivery",
     "run": "f2",
     "revision": "83d5022",
     "en": "Reached the flight form. Second tap rejected as stale or refused.",
-    "zh": "进入机票页后，第二次点击未通过执行前检查。"
+    "zh": "进入机票页后，第二次点击未通过执行前检查。",
+    "completion": 0.0,
+    "coverage": 0.0,
+    "reason": "precondition",
+    "delivered": false,
+    "items": [
+      [
+        0,
+        0,
+        []
+      ],
+      [
+        0,
+        0,
+        []
+      ],
+      [
+        0,
+        0,
+        []
+      ],
+      [
+        0,
+        0,
+        []
+      ],
+      [
+        0,
+        0,
+        []
+      ],
+      [
+        0,
+        0,
+        []
+      ],
+      [
+        0,
+        0,
+        []
+      ],
+      [
+        0,
+        0,
+        []
+      ],
+      [
+        0,
+        0,
+        []
+      ],
+      [
+        0,
+        0,
+        []
+      ],
+      [
+        0,
+        0,
+        []
+      ],
+      [
+        0,
+        0,
+        []
+      ],
+      [
+        0,
+        0,
+        []
+      ]
+    ]
   },
   {
     "mode": "linger",
     "case": "lake",
+    "protocol": "life-v1",
+    "model": "gpt-6.1-terra",
     "elapsed_s": 213.357,
     "actions": 30,
     "median_gap_s": 6.96,
@@ -217,11 +876,16 @@
     "run": "l2",
     "revision": "83d5022",
     "en": "Looked up flights. Codex bridge rejected an unexpected tool request at the map search. Excluded from controller comparisons.",
-    "zh": "查到航班，进入地图后 Codex 接入层拒绝了额外工具请求。单列接入中断，不参与控制器对比。"
+    "zh": "查到航班，进入地图后 Codex 接入层拒绝了额外工具请求。单列接入中断，不参与控制器对比。",
+    "completion": null,
+    "coverage": null,
+    "reason": "adapter_error"
   },
   {
     "mode": "freefall",
     "case": "lake",
+    "protocol": "life-v1",
+    "model": "gpt-6.1-terra",
     "elapsed_s": 16.569,
     "actions": 1,
     "median_gap_s": null,
@@ -233,10 +897,208 @@
     "output_tokens": 62,
     "expired_hints": null,
     "supervised_wait_s": 0,
-    "verdict": "incomplete",
+    "verdict": "no_delivery",
     "run": "f2b",
     "revision": "f1e4f9d",
     "en": "Retry again stopped at second tap on the flight form.",
-    "zh": "重跑同样在机票表单第二次点击时停止。"
+    "zh": "重跑同样在机票表单第二次点击时停止。",
+    "completion": 0.0,
+    "coverage": 0.0,
+    "reason": "precondition",
+    "delivered": false,
+    "items": [
+      [
+        0,
+        0,
+        []
+      ],
+      [
+        0,
+        0,
+        []
+      ],
+      [
+        0,
+        0,
+        []
+      ],
+      [
+        0,
+        0,
+        []
+      ],
+      [
+        0,
+        0,
+        []
+      ],
+      [
+        0,
+        0,
+        []
+      ],
+      [
+        0,
+        0,
+        []
+      ],
+      [
+        0,
+        0,
+        []
+      ],
+      [
+        0,
+        0,
+        []
+      ],
+      [
+        0,
+        0,
+        []
+      ],
+      [
+        0,
+        0,
+        []
+      ],
+      [
+        0,
+        0,
+        []
+      ],
+      [
+        0,
+        0,
+        []
+      ]
+    ]
+  },
+  {
+    "mode": "phonedive",
+    "case": "lake",
+    "protocol": "life-v1",
+    "model": "gpt-6.1-terra",
+    "elapsed_s": 263.591,
+    "actions": 42,
+    "median_gap_s": 6.093,
+    "observations": 87,
+    "requests": 87,
+    "receipts": 74,
+    "input_tokens": 1090505,
+    "cached_tokens": 884608,
+    "output_tokens": 2367,
+    "expired_hints": 0,
+    "supervised_wait_s": 0,
+    "verdict": "partial",
+    "run": "p2b",
+    "revision": "f1e4f9d",
+    "en": "Preliminary flight notes for both plans, current drive estimate. Date wheel stopped the trip. Ground plan and budget missing.",
+    "zh": "交付两组航班摘录和当前车程，日期滚轮中断。未覆盖地面行程及总预算。",
+    "completion": 19.2,
+    "coverage": 19.2,
+    "reason": "repeat_guard",
+    "delivered": true,
+    "items": [
+      [
+        2,
+        2,
+        [
+          64,
+          141
+        ]
+      ],
+      [
+        2,
+        2,
+        [
+          93,
+          162
+        ]
+      ],
+      [
+        1,
+        1,
+        [
+          162,
+          236
+        ]
+      ],
+      [
+        0,
+        0,
+        []
+      ],
+      [
+        0,
+        0,
+        []
+      ],
+      [
+        0,
+        0,
+        []
+      ],
+      [
+        0,
+        0,
+        []
+      ],
+      [
+        0,
+        0,
+        []
+      ],
+      [
+        0,
+        0,
+        []
+      ],
+      [
+        0,
+        0,
+        []
+      ],
+      [
+        0,
+        0,
+        []
+      ],
+      [
+        0,
+        0,
+        []
+      ],
+      [
+        0,
+        0,
+        []
+      ]
+    ]
+  },
+  {
+    "mode": "codex",
+    "case": "date",
+    "protocol": "life-v2",
+    "model": "gpt-6.1-terra",
+    "elapsed_s": 14.153,
+    "actions": 0,
+    "median_gap_s": null,
+    "observations": null,
+    "requests": 1,
+    "receipts": 1,
+    "input_tokens": 29051,
+    "cached_tokens": 24706,
+    "output_tokens": 308,
+    "expired_hints": null,
+    "supervised_wait_s": 0,
+    "verdict": "device_error",
+    "run": "c1b",
+    "revision": "5d52207",
+    "en": "No focused phone window before first observation. No action. Device issue, excluded.",
+    "zh": "首帧前丢失前台焦点，零动作，列为设备中断。",
+    "completion": null,
+    "coverage": null,
+    "reason": "device_error"
   }
 ]

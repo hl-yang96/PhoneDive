@@ -56,10 +56,12 @@ def summarize(folder):
     return dict(
         mode=mode,
         case=case,
+        protocol=events[0].get("protocol", "life-v1"),
+        model=events[0].get("model"),
         elapsed_s=round(events[-1]["t"] - events[0]["t"], 3),
         actions=len(actions) if mode != "skydive" else None,
         median_gap_s=round(statistics.median(gaps), 3) if gaps else None,
-        observations=(counts["frame"] + counts["observation"]) or None,
+        observations=(counts["frame"] or counts["observation"]) or None,
         requests=requests,
         receipts=len(bills) or None,
         input_tokens=total("tokens"),

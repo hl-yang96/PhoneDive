@@ -8,24 +8,50 @@
 
 ### 01 · Traditional Codex vs PhoneDive
 
+**Completion is scored out of 100. The pass mark is 80.** Timing comparisons require matched conditions, two passes and a gap of at most five points. The 3–5× figure is a target.
+
 |End-to-end task|Codex CLI|PhoneDive|Paired speedup|
 |---|---|---|---|
-|A movie date from two offices, dinner and the last train|1200.0s failed|180.3s failed / 219.9s failed|—|
-|Two New Year leave options, flights, hotels and a snow fallback|Pending|383.0s failed|—|
-|Community reviews, noise and three verified soy milk makers in the cart|Pending|Pending|—|
+|Movie date and last train|Awaiting run|Awaiting run|—|
+|New Year at Sayram Lake|Awaiting run|Awaiting run|—|
+|Soy milk makers and cart|Awaiting run|Awaiting run|—|
 
 ### 02 · Desktop and mobile controllers
 
-|Controller|Integration|Tasks passed|Elapsed to stop|Reported tokens|
+|Controller|Integration|Passed / tested|Latency score|Token score|
 |---|---|---|---|---|
-|[Skydive](https://openai.com/index/meet-skydive/)|Mac mirror|—|—|Plan usage pending|
-|[Freefall](https://github.com/walidboulanouar/freefall)|Android port|0/2 tested|Date 5.2s / 22.6s<br>Trip 16.9s / 16.6s|Date 13,693 / 70,061<br>Trip 55,502 / 55,948|
-|[Linger-Skydive](https://github.com/simplexai-labs/linger-skydive)|Android port|0/1 tested|Date 65.3s / 254.5s|Date 259,683 / 1,112,998|
-|PhoneDive|Native Android|0/2 tested|Date 180.3s / 219.9s<br>Trip 383.0s|Date ≥765,467 / ≥908,025<br>Trip ≥1,496,437|
+|Codex CLI|CLI|—|—|—|
+|[Skydive](https://openai.com/index/meet-skydive/)|Mac mirror|—|—|—|
+|[Freefall](https://github.com/walidboulanouar/freefall)|Android port|—|—|—|
+|[Linger-Skydive](https://github.com/simplexai-labs/linger-skydive)|Android port|—|—|—|
+|PhoneDive|Native Android|—|—|—|
 
-[Per-attempt data and failure analysis](bench/life/runs.json) · Development runs, 2026-12-21 Beijing time. Times include failed stops, separated by trial order. Speedup requires paired passes. The 3–5× figure is a target. Cost shows reported input plus output tokens, including cache hits. ≥ means partial receipts. Subscription cost is unknown. Ports share direct phone frames. Skydive uses a separate Mac mirror.
+Tables show the latest reviewed attempt per controller on the second brief. A dash means no eligible comparison. The lower time or usage in each pair scores 100. Token scores require complete receipts for the same model. Mobile capture avoids unrelated desktop pixels. Window cropping can help too. Bills depend on retries, caching and model pricing.
 
-Evaluation in progress. Dashes mean unavailable. Direct capture avoids carrying unrelated desktop pixels. Window cropping can also remove this overhead. Actual costs depend on image history, retries, caching and usage receipts.
+[Scoring](bench/life/README.md) · [Per-check records](bench/life/runs.json)
+
+<details><summary>Development trials and interruptions, including the original brief</summary>
+
+|Run|Case|Time|Coverage / delivery|Reported tokens|Review|
+|---|---|---|---|---|---|
+|c1 · Codex CLI|Date|1200.0s|59.1 / 0|—|Timed out while checking the last connection. No itinerary delivered.|
+|p1 · PhoneDive|Date|180.3s|27.3 / 0|≥765,467|Repeat guard stopped a valid local change in a time picker.|
+|f1 · Freefall|Date|5.2s|0 / 0|13,693|Local safety gate refused the first tap.|
+|l1 · Linger-Skydive|Date|65.3s|13.6 / 9.1|259,683|Reported an incomplete itinerary as done. No verified commute or restaurant.|
+|f1b · Freefall|Date|22.6s|9.1 / 0|70,061|Rerun with upstream visual risk scoring. The phone rejected a stale tap on a changing detail page.|
+|l1b · Linger-Skydive|Date|56.4s|—|≥270,750|Adapter error on text input. Excluded from controller comparisons.|
+|p1b · PhoneDive|Date|219.9s|31.8 / 0|≥908,025|Two venues inspected. Stopped at time selection without a complete itinerary. No expired hints.|
+|l1c · Linger-Skydive|Date|254.5s|13.6 / 0|1,112,998|Input succeeded. Repeated empty cinema searches. No verified route, dinner or complete plan.|
+|p2 · PhoneDive|Trip|383.0s|19.2 / 0|≥1,496,437|Observed outbound and return flight options. A repeat block on a map date picker interrupted the trip. No hotel, snow plan or total.|
+|f2 · Freefall|Trip|16.9s|0 / 0|55,502|Reached the flight form. Second tap rejected as stale or refused.|
+|l2 · Linger-Skydive|Trip|213.4s|—|≥903,900|Looked up flights. Codex bridge rejected an unexpected tool request at the map search. Excluded from controller comparisons.|
+|f2b · Freefall|Trip|16.6s|0 / 0|55,948|Retry again stopped at second tap on the flight form.|
+|p2b · PhoneDive|Trip|263.6s|19.2 / 19.2|≥1,092,872|Preliminary flight notes for both plans, current drive estimate. Date wheel stopped the trip. Ground plan and budget missing.|
+|c1b · Codex CLI|Date|14.2s|—|29,359|No focused phone window before first observation. No action. Device issue, excluded.|
+
+Times include waits before stops. ≥ marks partial receipts. Retrospective scores are diagnostic. Adapter and device interruptions are unscored.
+
+</details>
 
 ## Highlights
 
