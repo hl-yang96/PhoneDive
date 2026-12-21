@@ -15,7 +15,7 @@ else {const ctrl=pending.get(r.id);if(r.type==='delta')ctrl.enqueue(new TextEnco
 const model=new OpenAIModelAdapter({model:init.model,apiKey:'no-secret-in-bridge',reasoningEffort:'none',maxTokens:init.life?3200:1200,fetchFn:async(_,o)=>{
  const id=++nextid;send({type:'request',id,messages:JSON.parse(o.body).messages});return new Response(new ReadableStream({start(c){pending.set(id,c)}}),{status:200,headers:{'content-type':'text/event-stream'}})}});
 const sink={sendLabelUpdated(){},sendSafetyStarted(){},sendSafetyFinished(){},sendConfirmRequest(){send({type:'stop'})},sendSay(){},sendInkClear(){},sendInkDraw(){},sendCommands(d){send({type:'action',id:d.cmd_id,seq:d.frame_seq,cmds:d.cmds});return true;}};
-const planner=new PlannerLoop({model,composition,frameRing:ring,fence:new DisplayFrameFence(composition),sink,safetyGate:new SafetyGate(),awaitCommandResults:true,commandResultTimeoutMs:6000,settleTimeoutMs:1000,turnTimeoutMs:155000});
+const planner=new PlannerLoop({model,composition,frameRing:ring,fence:new DisplayFrameFence(composition),sink,safetyGate:new SafetyGate(),awaitCommandResults:true,commandResultTimeoutMs:init.life?30000:6000,settleTimeoutMs:1000,turnTimeoutMs:init.life?1200000:155000});
 read().catch(()=>process.exit(2));
-const result=await planner.runTurn({userText:init.task,mode:'drive',coordinateSpace:'pixels',requiresVision:true,maxTurns:32});
+const result=await planner.runTurn({userText:init.task,mode:'drive',coordinateSpace:'pixels',requiresVision:true,maxTurns:init.life?100:32});
 send({type:'result',ok:result.ok,code:result.errorCode,summary:result.doneSummary,turns:result.telemetry?.turnsUsed});rl.close();process.exitCode=0;process.stdin.unref();

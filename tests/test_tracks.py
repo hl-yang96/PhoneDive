@@ -129,6 +129,23 @@ class TrackTests(unittest.IsolatedAsyncioTestCase):
             self.assertTrue(s.job.done())
             self.assertFalse(s.peek())
 
+    async def test_skip_old_hint_without_replacing_active_advice(self):
+        now = [4]
+        strategy = Strategy(None, "model", "task", self.log, lambda: now[0])
+        self.tr.strategy = strategy
+        strategy.advice = (0, 0, "Compare the alternatives")
+        strategy.stamp = 0
+        self.prepare(self.frame, [])
+        self.assertTrue(self.tr.turn.hint)
+        now[0] = 9
+        strategy.tick([], "allowed")
+        self.assertIsNone(strategy.job)
+        self.assertFalse(self.tr.expired())
+        self.prepare(self.frame, [])
+        self.assertFalse(self.tr.turn.hint)
+        strategy.advance()
+        self.assertFalse(strategy.peek())
+
     async def test_preview_fallback(self):
         async def preview(f):
             raise RuntimeError("window replaced")

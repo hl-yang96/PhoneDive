@@ -135,6 +135,7 @@ class Strategy:
     def tick(self, history, app):
         if (
             self.closed
+            or self.peek()
             or self.clock() - self.stamp < 8
             or (self.job and not self.job.done())
         ):
@@ -185,11 +186,11 @@ class Strategy:
         except (httpx.HTTPError, ValueError, TypeError, KeyError, AttributeError):
             self.event("strategy_failed")
 
-    def peek(self):
+    def peek(self, *, runway=0):
         if (
             self.advice
             and self.advice[0] == self.revision
-            and self.clock() - self.advice[1] <= 10
+            and self.clock() - self.advice[1] <= 10 - runway
             and not self.closed
         ):
             return self.advice[2]
@@ -271,7 +272,9 @@ class Tracks:
             frame,
             journal,
             app,
-            self.strategy.peek() if self.strategy and not speculative else "",
+            # Do not start a turn with a nearly expired hint. A placeholder
+            # strategy refresh must not revoke an in-flight decision.
+            self.strategy.peek(runway=5) if self.strategy and not speculative else "",
             self.serial,
             self.event,
             version=self.strategy.revision if self.strategy else 0,
