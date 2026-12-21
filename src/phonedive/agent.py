@@ -256,6 +256,7 @@ class Android:
         self.unresolved_fade = False
         self.page_backend = "scrcpy"
         self.on_motion = None
+        self.slow_readbacks = {}
         self.stuck_pages = 0
         self.size = v.latest()[2].size
 
@@ -620,6 +621,57 @@ class Android:
     async def check_action(self, frame, rows, cmd):
         protect(rows, cmd)
 
+    def _visual_readback(self, text):
+        actual = self.p.png()
+        audit = inspect_screen(
+            actual.crop((0, 0, actual.width, int(0.28 * actual.height))), self.tool
+        )
+        return any(
+            "".join(row["text"].split()).casefold() == "".join(text.split()).casefold()
+            for row in audit
+            if row["bounds"][1] > 0.033 * actual.height
+            and row["bounds"][3] < 0.15 * actual.height
+        )
+
+    def _focused_readback(self, package, text):
+        raw = self.p.adb("exec-out", "uiautomator", "dump", "/dev/tty")
+        return focused_text_matches(raw, package, text)
+
+    async def verify_input(self, window, text):
+        # Keep the fast visual path on apps where it works. When repeated
+        # icon/text merges forced a dump, overlap the next two read-only
+        # checks. No detached worker or input is allowed after return.
+        package = self.p.package
+        misses = self.slow_readbacks.get(package, 0)
+        if await asyncio.to_thread(self.focus) != window:
+            raise RuntimeError("input focus changed")
+        if misses >= 2:
+            self.event("readback_parallel")
+            visual, focused = await asyncio.gather(
+                asyncio.to_thread(self._visual_readback, text),
+                asyncio.to_thread(self._focused_readback, package, text),
+                return_exceptions=True,
+            )
+            for result in (visual, focused):
+                if isinstance(result, BaseException):
+                    raise result
+        else:
+            visual = await asyncio.to_thread(self._visual_readback, text)
+            focused = False
+            if not visual:
+                if await asyncio.to_thread(self.focus) != window:
+                    raise RuntimeError("input focus changed")
+                focused = await asyncio.to_thread(self._focused_readback, package, text)
+        if await asyncio.to_thread(self.focus) != window or self.p.package != package:
+            raise RuntimeError("input focus changed")
+        self.slow_readbacks[package] = 0 if visual else min(2, misses + 1)
+        if not visual or misses >= 2:
+            self.event("focused_readback", matched=focused)
+            # A negative focused readback must never be overridden by text
+            # elsewhere on the screen when both checks ran.
+            return focused
+        return visual
+
     async def act(self, f, cmd):
         self.stale_before_dispatch = False
         self.dispatch_frame = None
@@ -740,30 +792,7 @@ class Android:
             if self.on_motion:
                 self.on_motion()
             await asyncio.sleep(0.25)
-            actual = await asyncio.to_thread(self.p.png)
-            if await asyncio.to_thread(self.focus) != f.window:
-                raise RuntimeError("input focus changed")
-            audit = await asyncio.to_thread(
-                inspect_screen,
-                actual.crop((0, 0, actual.width, int(0.28 * actual.height))),
-                self.tool,
-            )
-            verified = any(
-                "".join(row["text"].split()).casefold()
-                == "".join(text.split()).casefold()
-                for row in audit
-                if row["bounds"][1] > 0.033 * actual.height
-                and row["bounds"][3] < 0.15 * actual.height
-            )
-            if not verified and await asyncio.to_thread(self.focus) == f.window:
-                raw = await asyncio.to_thread(
-                    self.p.adb, "exec-out", "uiautomator", "dump", "/dev/tty"
-                )
-                verified = (
-                    focused_text_matches(raw, self.p.package, text)
-                    and await asyncio.to_thread(self.focus) == f.window
-                )
-                self.event("focused_readback", matched=verified)
+            verified = await self.verify_input(f.window, text)
             self.event("readback", matched=verified)
             if not verified:
                 raise RuntimeError("search input unconfirmed, do not submit")
