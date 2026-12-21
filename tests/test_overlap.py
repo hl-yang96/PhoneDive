@@ -54,7 +54,7 @@ class ReviewOverlapTests(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual(await task, expected)
 
     async def test_stop_cancel_and_audit_failure_drain_writer(self):
-        for mode in ("STOP", "LOGIN", "cancel", "error"):
+        for mode in ("STOP", "LOGIN", "MORE evidence", "cancel", "error"):
             started, closed = asyncio.Event(), asyncio.Event()
 
             async def check(*args, started=started, closed=closed, mode=mode, **kw):
@@ -82,7 +82,7 @@ class ReviewOverlapTests(unittest.IsolatedAsyncioTestCase):
                     with self.assertRaises(RuntimeError):
                         await task
                 else:
-                    self.assertEqual(await task, mode)
+                    self.assertEqual(await asyncio.wait_for(task, 1), mode)
                 self.assertTrue(closed.is_set())
 
     async def test_no_speculation_on_large_sets_or_actor_prose(self):

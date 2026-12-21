@@ -274,10 +274,11 @@ async def checked_synthesis(
             controller=controller,
         )
         if verdict != "OK":
-            # A second safety verdict must not be converted to another
-            # browsing attempt. Drop unapproved prose without logging it.
-            if draft and verdict.startswith("MORE "):
-                other = await draft
+            # An unfinished speculative answer has no authority. Preserve
+            # already completed safety verdicts, but never delay a correction
+            # for an outstanding write or its transport retry.
+            if draft and draft.done() and verdict.startswith("MORE "):
+                other = draft.result()
                 if other in ("LOGIN", "STOP"):
                     verdict = other
             if verdict == "LOGIN":
