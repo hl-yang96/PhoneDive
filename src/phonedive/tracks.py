@@ -878,8 +878,11 @@ class Tracks:
                 self.turn.objective_id,
                 self.turn.progress,
             )
-        if self.strategy and self.turn:
-            self.strategy.remember(self.turn.app, frame, len(history))
+        if self.strategy:
+            # Verified local continuations have no actor request, but the
+            # planner still needs the pre-action frame and its journal index.
+            app = self.turn.app if self.turn else self.driver.p.package
+            self.strategy.remember(app, frame, len(history))
         self.turn = None
         if self.strategy and (
             note or cmd.startswith("A ") or len(history) - self.checkpoint >= 4

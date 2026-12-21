@@ -108,6 +108,17 @@ class RecoveryTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("查第二家", self.calls[2][1])
         self.assertIn("replan_result", dict(self.events))
 
+    async def test_local_sheet_commit_advances_planner_only(self):
+        self.assertIsNone(self.tr.turn)
+        self.tr.commit(
+            self.frame,
+            [("T 10 40", "item"), ("B", "Detail screenshot saved for analyst")],
+        )
+        self.assertEqual(self.s.frames[-1], ("books", self.frame))
+        self.assertEqual(self.s.steps[-1], (self.frame.seq, 2))
+        self.assertEqual(self.tr.journal, [])
+        self.assertFalse(self.s.ready_for_review())
+
     async def test_stale_stop_overrides_redirect(self):
         self.s.redirect("blocked")
         self.s._query.return_value = reply("STOP")

@@ -1,11 +1,12 @@
 import struct
 import time
 import unittest
+from collections import deque
 from unittest.mock import Mock
 
 from PIL import Image
 
-from phonedive.duplex import Frame, run, visual_transition
+from phonedive.duplex import Frame, retain_source, run, visual_transition
 from phonedive.readiness import dim_overlay
 from phonedive.video import Video
 
@@ -168,3 +169,16 @@ class TestHandoff(unittest.IsolatedAsyncioTestCase):
             data = client.post.await_args.kwargs["json"]
             self.assertEqual(data["reasoning"]["effort"], "low" if flag else "none")
             self.assertEqual(len(data["input"][0]["content"]), 4)
+
+
+class SourceRetention(unittest.TestCase):
+    def test_image_only_records_survive_eviction(self):
+        sources, types = deque(maxlen=3), deque(maxlen=3)
+        for i, kind in enumerate(
+            ["sheet", "detail", "page", "detail", "sheet", "sheet"]
+        ):
+            self.assertTrue(retain_source(sources, types, i, kind))
+        self.assertEqual(list(sources), [0, 4, 5])
+        self.assertFalse(retain_source(sources, types, 6, "page"))
+        self.assertEqual(list(types), ["sheet"] * 3)
+        self.assertEqual(list(sources), [0, 4, 5])

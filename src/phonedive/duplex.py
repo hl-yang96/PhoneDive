@@ -175,6 +175,22 @@ class RepeatGuard:
         return True
 
 
+def retain_source(sources, types, image, kind):
+    """Preserve analyst-only sheets. Dropping one would erase its only copy."""
+    if len(sources) == sources.maxlen:
+        for victim in ("page", "detail"):
+            if victim in types:
+                index = types.index(victim)
+                del sources[index]
+                del types[index]
+                break
+        else:
+            return False
+    sources.append(image)
+    types.append(kind)
+    return True
+
+
 def same_evidence(a, b):
     """Require narrow bands as well as overall similarity for advisory hints."""
     return delta(a, b) < 0.004 and all(
@@ -521,7 +537,9 @@ async def stream(
                 "Tap the row title or central thumbnail, avoiding buttons, badges and edges. "
                 "On a detail that needs a single static nested fact sheet, use Q (Z on the final item), "
                 "not T. Include a minimal note with the item identity and fields unique to the parent. "
-                "The analyst reads the sheet. If you already opened that nested view yourself, "
+                "The analyst reads the sheet. A confirmed saved sheet is available for review even if its fields are absent from your text notes. "
+                "Do not reopen saved sheets to transcribe them unless review identified a specific gap. "
+                "If you already opened that nested view yourself, "
                 "prefer B2 with the remaining facts when finished. Do not use these shortcuts on "
                 "interactive, ambiguous or conditional pages. Never select, mark or purchase."
             )
@@ -1584,6 +1602,10 @@ async def run(
                                 current = driver.latest()
                                 log("feedback", seq=current.seq)
                                 history.append(("B", "verified parent, second back"))
+                                if strategy:
+                                    strategy.remember(
+                                        driver.p.package, parent, len(history)
+                                    )
                         else:
                             log("parent_mismatch")
                     if (
@@ -1610,16 +1632,20 @@ async def run(
                         or (visual_evidence and cmd.split()[0] in ("T", "B", "N", "P"))
                     )
                     and (
-                        not sources
+                        automatic
+                        or not sources
                         or not same_evidence(grid(sources[-1]), grid(origin.image))
                     )
                 ):
-                    if len(sources) == sources.maxlen and "page" in source_types:
-                        idx = source_types.index("page")
-                        del sources[idx]
-                        del source_types[idx]
-                    sources.append(origin.image)
-                    source_types.append("page" if cmd in ("N", "P") else "detail")
+                    kind = (
+                        "sheet"
+                        if automatic
+                        else "page"
+                        if cmd in ("N", "P")
+                        else "detail"
+                    )
+                    if not retain_source(sources, source_types, origin.image, kind):
+                        log("evidence_full")
                 if live and note and cmd[0] in "BNP":
                     visits.append(
                         (applied, origin.window.split()[-1], grid(origin.image), note)
