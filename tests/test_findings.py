@@ -69,7 +69,13 @@ class FindingsTest(unittest.IsolatedAsyncioTestCase):
 
         client = AsyncMock()
         reply = client.post.return_value = Mock()
-        for text in ("PARTIAL 已查到", "STOP", "FINAL 不能自动成功"):
+        for text in (
+            "PARTIAL 已查到",
+            "**PARTIAL**：已查到",
+            "PARTIAL\n已查到",
+            "STOP",
+            "FINAL 不能自动成功",
+        ):
             reply.json.return_value = {
                 "status": "completed",
                 "output": [
@@ -86,4 +92,6 @@ class FindingsTest(unittest.IsolatedAsyncioTestCase):
                 with self.assertRaises(InvalidFormat):
                     await coro
             else:
-                self.assertEqual(await coro, text)
+                self.assertEqual(
+                    await coro, "STOP" if text == "STOP" else "PARTIAL 已查到"
+                )

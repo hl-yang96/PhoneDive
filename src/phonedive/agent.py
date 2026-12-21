@@ -16,7 +16,16 @@ from pathlib import Path
 import httpx
 
 from .device import CACHE, NoFocus, Phone, select, server
-from .duplex import Frame, changed, local_motion, run, stable_chrome, stream
+from .duplex import (
+    Frame,
+    changed,
+    discussion_footer,
+    fixed_navigation,
+    local_motion,
+    run,
+    stable_chrome,
+    stream,
+)
 from .paging import drag, page
 from .readiness import dim_overlay, placeholders
 from .record import Recording
@@ -100,6 +109,23 @@ def protect(rows, cmd):
                 raise RuntimeError("protected action")
     if metric:
         raise MetricOverlap("protected action near metric")
+
+
+def fixed_tab(a, b, cmd):
+    if not cmd.startswith("T ") or not fixed_navigation(a, b):
+        return False
+    _, x, y = cmd.split()
+    x, y = int(x), int(y)
+    w, h = a.image.size
+    if x < 48 or x + 48 >= w or y - 36 < h * 0.05 or y + 36 > h * 0.30:
+        return False
+    from PIL import ImageChops
+
+    box = (x - 48, y - 36, x + 48, y + 36)
+    diff = ImageChops.difference(
+        a.image.crop(box).convert("RGB"), b.image.crop(box).convert("RGB")
+    )
+    return all(hi < 36 for _, hi in diff.reduce(3).getextrema())
 
 
 def isolated_banner(a, b, cmd, *, dual=False):
@@ -339,17 +365,9 @@ class Android:
                 rows = await asyncio.to_thread(inspect_screen, new.image, self.tool)
                 protect(rows, "B")
 
-                def footer(items):
-                    return {
-                        r["text"]
-                        for r in items
-                        if r["bounds"][1] > self.size[1] * 0.88
-                        and re.search(
-                            "说点什么|写评论|发条评论|添加评论|说两句", r["text"]
-                        )
-                    }
-
-                if footer(original) & footer(rows):
+                if discussion_footer(original, self.size[1]) & discussion_footer(
+                    rows, self.size[1]
+                ):
                     last = await asyncio.to_thread(self.fresh)
                     if (
                         time.monotonic() - f.stamp < ttl
@@ -377,19 +395,20 @@ class Android:
                     self.event("animated_back")
                     return True
         valid = time.monotonic() - f.stamp < ttl and not changed(f, new, cmd)
+        tab = not valid and fixed_tab(f, new, cmd)
         dual = not valid and isolated_banner(f, new, cmd, dual=True)
         if (
             not valid
             and self.pending_resume is None
             and not getattr(self, "supervised_cart", False)
             and time.monotonic() - f.stamp < ttl
-            and (dual or isolated_banner(f, new, cmd))
+            and (tab or dual or isolated_banner(f, new, cmd))
         ):
             # Re-audit even the changed header. No action is sent before
             # confirming the window and body again after this audit.
             rows = await asyncio.to_thread(inspect_screen, new.image, self.tool)
             protect(rows, cmd)
-            if dual:
+            if dual or tab:
                 # Require a text label under the tap in both safety audits.
                 _, x, y = cmd.split()
 
@@ -413,11 +432,21 @@ class Android:
                 return False
             if (
                 time.monotonic() - f.stamp < ttl
-                and isolated_banner(f, last, cmd, dual=dual)
+                and (
+                    fixed_tab(f, last, cmd)
+                    if tab
+                    else isolated_banner(f, last, cmd, dual=dual)
+                )
                 and last.seq >= new.seq
                 and not changed(new, last, cmd)
             ):
-                self.event("edges_revalidated" if dual else "header_revalidated")
+                self.event(
+                    "tab_revalidated"
+                    if tab
+                    else "edges_revalidated"
+                    if dual
+                    else "header_revalidated"
+                )
                 new, valid = last, True
         if not valid and cmd.startswith("T ") and self.pending_resume is None:
             self.stale_before_dispatch = True

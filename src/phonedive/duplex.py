@@ -54,6 +54,24 @@ def stable_chrome(old, new):
     return True
 
 
+def discussion_footer(rows, height):
+    return {
+        m.group()
+        for r in rows
+        if r["bounds"][1] > height * 0.88
+        and (m := re.search("说点什么|写评论|发条评论|添加评论|说两句", r["text"]))
+    }
+
+
+def fixed_navigation(old, new):
+    # A scheduling hint only. A fresh frame and target audit are mandatory.
+    if not stable_chrome(old, new):
+        return False
+    a, b = grid(old.image), grid(new.image)
+    box = (0, 14, a.width, 88)
+    return delta(a, b) <= 0.22 and delta(a.crop(box), b.crop(box)) <= 0.0008
+
+
 def local_motion(a, b):
     """Return a narrow internal moving band, excluding edge controls."""
     rows = [
@@ -193,6 +211,8 @@ def interrupt(old, new):
     a, b = grid(old.image), grid(new.image)
     drift = delta(a, b)
     if drift <= 0.075:
+        return False
+    if drift <= 0.22 and fixed_navigation(old, new):
         return False
     if drift > 0.15:
         return drift > 0.245 or local_motion(a, b) is None
@@ -572,10 +592,12 @@ async def run(
             result = await asyncio.wait_for(
                 closeout(list(history), evidence_frames), 54
             )
-        except (TimeoutError, RuntimeError, ValueError, httpx.HTTPError):
+        except (TimeoutError, RuntimeError, ValueError, httpx.HTTPError) as exc:
+            event("closeout_failed", kind_name=type(exc).__name__)
             return "X " + reason
         if result.startswith("PARTIAL ") and result[8:].strip():
             return "PARTIAL " + reason + "\n" + result[8:].strip()
+        event("closeout_failed", kind_name="stop" if result == "STOP" else "format")
         return "X " + reason
 
     # An invalidated turn costs a request, not a user action. Bound both.
@@ -594,7 +616,12 @@ async def run(
         origin = await driver.observe(mode == "base")
         if motion_anchor and not stable_chrome(motion_anchor, origin):
             motion_anchor, motion_count = None, 0
-        moving = motion_count >= 2
+        moving = False
+        if motion_count >= 2:
+            # Stable bars alone also occur on home pages with rotating ads.
+            audit = getattr(driver, "audit", None)
+            if isinstance(audit, asyncio.Future):
+                moving = bool(discussion_footer(await audit, origin.image.height))
         # OCR is asynchronous. Recheck the live video *before* starting the
         # expensive inference if the audited page already navigated away.
         if tracks:

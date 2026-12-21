@@ -8,25 +8,27 @@
 
 ### 01 · Traditional Codex vs PhoneDive
 
-**Completion is scored out of 100. The pass mark is 80.** Timing comparisons require matched conditions, two passes and a gap of at most five points. The 3–5× figure is a target.
+**Time and quality side by side.** The pass mark is 80/100. Both drafts and passing answers are shown. Matched comparisons are labeled. The 3–5× figure remains a goal.
 
-|End-to-end task|Codex CLI|PhoneDive|Paired speedup|
+|End-to-end task|Codex CLI|PhoneDive|Elapsed time comparison|
 |---|---|---|---|
-|Movie date and last train|86.4 / 100 · 629.2s|86.4 / 100 · 528.2s|1.191×|
-|New Year at Sayram Lake|65.4 / 100|73.1 / 100|—|
-|Soy milk makers and cart|Awaiting run|No answer · evidence 13.6%|—|
+|Movie date and last train|**629.2s** · 86.4/100 (c1c)|**528.2s** · 86.4/100 (p1c)|1.191× matched|
+|New Year at Sayram Lake|**1134.3s** · 65.4/100 (c2c)|**602.8s** · 73.1/100 (p2c)<br>369.3s no answer (p2d)|1.88× observed ratio, unmatched|
+|Soy milk makers and cart|241.7s setup interrupted (c3b)|96.9s no answer (p3c)|—|
+
+Latest scored answer per task, plus the latest attempt if interrupted. Trip p2c retained two time filters. Both drafts lacked daily weather and a total budget. A later run p2d stopped at a carousel. Cart additions remain unverified.
 
 ### 02 · Desktop and mobile controllers
 
-|Controller|Integration|Passed / tested|Delivery (date / trip / shop)|Latency score|Token score|
+|Controller|Integration|Passed / tested|Delivery (date / trip / shop)|Matched latency score|Reported tokens (M)|
 |---|---|---|---|---|---|
-|Codex CLI|CLI|1/2|86.4 / 65.4 / —|Date vs PhoneDive 83.9|Date vs PhoneDive incomplete or incompatible|
+|Codex CLI|CLI|1/2|86.4 / 65.4 / —|Date vs PhoneDive 83.9|c1c 8.684<br>c2c 18.141<br>c3b 1.998|
 |[Skydive](https://openai.com/index/meet-skydive/)|Mac mirror|—|— / — / —|—|—|
-|[Freefall](https://github.com/walidboulanouar/freefall)|Android port|0/1|0 / — / —|—|—|
-|[Linger-Skydive](https://github.com/simplexai-labs/linger-skydive)|Android port|—|— / — / —|—|—|
-|PhoneDive|Native Android|1/3|86.4 / 73.1 / 0|Date vs Codex CLI 100|Date vs Codex CLI incomplete or incompatible|
+|[Freefall](https://github.com/walidboulanouar/freefall)|Android port|0/1|0 / — / —|—|f1d 0.257|
+|[Linger-Skydive](https://github.com/simplexai-labs/linger-skydive)|Android port|—|— / — / —|—|l1d ≥1.124|
+|PhoneDive|Native Android|1/3|86.4 / 73.1 / 0|Date vs Codex CLI 100|p1c ≥2.305<br>p2c ≥2.362<br>p3c ≥0.260|
 
-Tables show the latest reviewed attempt per controller on the second brief. Unpaired times appear only in the diagnostic log below. A dash means no eligible result or comparison. The lower time or usage in each pair scores 100. Token scores require complete receipts for the same model. Mobile capture avoids unrelated desktop pixels. Window cropping can help too. Bills depend on retries, caching and model pricing.
+Usage includes cached input, output and work before interruptions. ≥ indicates a lower bound. Incomplete receipts prevent a cost ranking. Latency scores require matched conditions and two passes within five points, with 100 for the faster run. A dash means no eligible result or pair. Mobile capture avoids unrelated desktop pixels. Window cropping can help too. Bills depend on retries, caching and model pricing.
 
 [Scoring](bench/life/README.md) · [Per-check records](bench/life/runs.json)
 
@@ -62,6 +64,7 @@ Tables show the latest reviewed attempt per controller on the second brief. Unpa
 |c2 · Codex CLI|Trip|44.0s|—|18,660 / 129,054 / 833|Two undispatched taps on a loading form and a rotating header. Ambiguous bridge message caused CLI to stop. Excluded.|
 |c2b · Codex CLI|Trip|58.7s|—|11,583 / 279,719 / 1,135|Recovered two stale taps and revalidated a rotating header. CLI requested W 2, unsupported by the adapter. Excluded.|
 |c2c · Codex CLI|Trip|1134.3s|69.2 / 65.4|117,863 / 18,007,512 / 15,592|Four fare details, two driving routes, three nights for two. Contradictory A arrival in opening statement. No airport commute evidence, weather, car quote or full budget.|
+|p2d · PhoneDive|Trip|369.3s|26.9 / 0|≥ 323,146 / 1,235,662 / 5,012|Mistook home carousel for a social post. Unverified excerpts only. B quote conflicts with frame. 103 of 107 receipts.|
 
 Times include waits before stops. ≥ marks partial receipts. Retrospective scores are diagnostic. Adapter and device interruptions are unscored.
 

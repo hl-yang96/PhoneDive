@@ -136,6 +136,7 @@ async def _request(client, data, synthesize, event, *, closeout=False, audit=Fal
     ):
         return "STOP"
     if closeout:
+        verdict = re.sub(r"^(?:\*\*)?PARTIAL(?:\*\*)?[：:\s]+", "PARTIAL ", verdict)
         if verdict.startswith("PARTIAL ") and verdict[8:].strip():
             return verdict
         raise InvalidFormat("invalid closeout")

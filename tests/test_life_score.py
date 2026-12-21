@@ -61,7 +61,7 @@ class GradingTest(unittest.TestCase):
             )
         )
 
-    def test_unmatched_times_only_in_diagnostics(self):
+    def test_unmatched_times_are_visible_without_ranking(self):
         from bench.life.report import tables
 
         def row(points, mode):
@@ -79,7 +79,8 @@ class GradingTest(unittest.TestCase):
             a, b = row(8, "codex"), row(9, "phonedive")
             result = tables([a, b], zh)
             main, logs = result.split("<details>")
-            self.assertNotIn("100.0s", main)
+            self.assertIn("100.0s", main)
+            self.assertIn("1.00×", main)
             self.assertIn("100.0s", logs)
             self.assertNotIn("1×", main)
             main = tables([row(9, "codex"), b, row(9, "freefall")], zh).split(
@@ -89,3 +90,16 @@ class GradingTest(unittest.TestCase):
             self.assertIn("1×", main)
             self.assertIn("vs Freefall 100", main)
             self.assertIn("vs PhoneDive 100", main)
+
+    def test_a_later_stop_does_not_hide_either_result(self):
+        from bench.life.report import tables
+
+        r = dict(
+            self.score(8), protocol="life-v2", zh="说明", en="note", cached_tokens=0
+        )
+        stop = dict(r, run="b", delivered=False, completion=0, elapsed_s=20)
+        for zh in (True, False):
+            main = tables([r, stop], zh).split("<details>")[0]
+            self.assertIn("100.0s", main)
+            self.assertIn("20.0s", main)
+            self.assertNotIn("5.00×", main)

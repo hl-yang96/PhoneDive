@@ -2195,5 +2195,112 @@
         ]
       ]
     ]
+  },
+  {
+    "mode": "phonedive",
+    "case": "lake",
+    "protocol": "life-v2",
+    "model": "gpt-6.1-terra",
+    "elapsed_s": 369.329,
+    "actions": 53,
+    "median_gap_s": 4.998,
+    "observations": 87,
+    "requests": 107,
+    "receipts": 103,
+    "input_tokens": 1558808,
+    "cached_tokens": 1235662,
+    "output_tokens": 5012,
+    "expired_hints": 1,
+    "supervised_wait_s": 0,
+    "verdict": "no_delivery",
+    "run": "p2d",
+    "revision": "d29dd4c",
+    "en": "Mistook home carousel for a social post. Unverified excerpts only. B quote conflicts with frame. 103 of 107 receipts.",
+    "zh": "把携程首页轮播误判为内容详情。仅返回摘录，B 报价与 121 秒原图冲突。回执 103/107。",
+    "completion": 0.0,
+    "coverage": 26.9,
+    "reason": "dynamic_content",
+    "delivered": false,
+    "items": [
+      [
+        0,
+        2,
+        [
+          271,
+          287
+        ]
+      ],
+      [
+        0,
+        2,
+        [
+          114,
+          121,
+          123
+        ]
+      ],
+      [
+        0,
+        1,
+        [
+          165,
+          287
+        ]
+      ],
+      [
+        0,
+        0,
+        []
+      ],
+      [
+        0,
+        1,
+        [
+          232
+        ]
+      ],
+      [
+        0,
+        1,
+        [
+          201
+        ]
+      ],
+      [
+        0,
+        0,
+        []
+      ],
+      [
+        0,
+        0,
+        []
+      ],
+      [
+        0,
+        0,
+        []
+      ],
+      [
+        0,
+        0,
+        []
+      ],
+      [
+        0,
+        0,
+        []
+      ],
+      [
+        0,
+        0,
+        []
+      ],
+      [
+        0,
+        0,
+        []
+      ]
+    ]
   }
 ]

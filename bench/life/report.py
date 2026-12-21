@@ -49,57 +49,85 @@ def tables(rows, zh):
         ),
         "",
         tr(
-            "**完成度满分 100，80 分达标。** 只对同题、同条件、双方达标且分差不超过 5 分的结果计时排名。3–5 倍是目标。",
-            "**Completion is scored out of 100. The pass mark is 80.** Timing comparisons require matched conditions, two passes and a gap of at most five points. The 3–5× figure is a target.",
+            "**先看耗时，再看交付。** 80/100 达标。双方交付即展示用时和分数，配对结果单独标明。3–5 倍仍是目标。",
+            "**Time and quality side by side.** The pass mark is 80/100. Both drafts and passing answers are shown. Matched comparisons are labeled. The 3–5× figure remains a goal.",
         ),
         "",
         tr(
-            "|端到端任务|Codex CLI|PhoneDive|同题提速|",
-            "|End-to-end task|Codex CLI|PhoneDive|Paired speedup|",
+            "|端到端任务|Codex CLI|PhoneDive|用时对比|",
+            "|End-to-end task|Codex CLI|PhoneDive|Elapsed time comparison|",
         ),
         "|---|---|---|---|",
     ]
 
-    def eligible(row):
-        return row.get("completion") is not None and row.get("protocol") == "life-v2"
+    def trials(case, mode):
+        return [
+            r
+            for r in reversed(rows)
+            if r["case"] == case
+            and r["mode"] == mode
+            and r.get("protocol") == "life-v2"
+        ]
 
     def choose(case, mode):
+        runs = trials(case, mode)
+        graded = [r for r in runs if r.get("completion") is not None]
         return next(
-            (
-                r
-                for r in reversed(rows)
-                if eligible(r) and r["case"] == case and r["mode"] == mode
-            ),
-            None,
+            (r for r in graded if r.get("delivered")), graded[0] if graded else None
         )
 
-    def value(row, comparable):
-        if row is None:
-            return tr("待复测", "Awaiting run")
-        points = f"{row['completion']:g} / 100"
-        if comparable:
-            return f"{points} · {row['elapsed_s']:.1f}s"
-        if not row.get("delivered"):
-            return (
-                tr("未交付", "No answer")
-                + tr(" · 已查 ", " · evidence ")
-                + f"{row['coverage']:g}%"
+    def value(case, mode):
+        runs = trials(case, mode)
+        row = choose(case, mode)
+        if not runs:
+            return "—"
+        text = ""
+        if row and row.get("delivered"):
+            text = f"**{row['elapsed_s']:.1f}s** · {row['completion']:g}/100 ({row['run']})"
+        if runs[0] is not row or not text:
+            stop = runs[0]
+            label = (
+                tr("未交付", "no answer")
+                if stop.get("completion") is not None
+                else tr("接入或设备中断", "setup interrupted")
             )
-        return points + (" · " + tr("达标", "Pass") if row["verdict"] == "pass" else "")
+            text += (
+                "<br>" if text else ""
+            ) + f"{stop['elapsed_s']:.1f}s {label} ({stop['run']})"
+        return text
 
     for task, title in zip(tasks, cases):
         a, b = choose(task, "codex"), choose(task, "phonedive")
         both = a and b and pair(a, b)
-        speed = f"{both['speedup']:g}×" if both else "—"
-        lines.append(f"|{title}|{value(a, both)}|{value(b, both)}|{speed}|")
+        speed = "—"
+        if both:
+            speed = f"{both['speedup']:g}× " + tr("配对", "matched")
+        elif (
+            a and b and all(r.get("delivered") and r.get("completion") for r in (a, b))
+        ):
+            speed = f"{a['elapsed_s'] / b['elapsed_s']:.2f}× " + tr(
+                "草案用时比，非受控", "observed ratio, unmatched"
+            )
+        lines.append(
+            f"|{title}|{value(task, 'codex')}|{value(task, 'phonedive')}|{speed}|"
+        )
+    lines.extend(
+        [
+            "",
+            tr(
+                "每题列出最近一次有评分的交付。若最新尝试中断，同格列出停止时间。旅行 p2c 残留两项时段筛选，双方都缺逐日天气与总预算。后续 p2d 误判携程首页轮播，未交付。选购未完成加购。",
+                "Latest scored answer per task, plus the latest attempt if interrupted. Trip p2c retained two time filters. Both drafts lacked daily weather and a total budget. A later run p2d stopped at a carousel. Cart additions remain unverified.",
+            ),
+        ]
+    )
     lines.extend(
         [
             "",
             tr("### 02 · 桌面与手机控制器", "### 02 · Desktop and mobile controllers"),
             "",
             tr(
-                "|控制器|接入方式|达标题数 / 已测|交付分（约会 / 旅行 / 选购）|延迟分|用量分|",
-                "|Controller|Integration|Passed / tested|Delivery (date / trip / shop)|Latency score|Token score|",
+                "|控制器|接入方式|达标题数 / 已测|交付分（约会 / 旅行 / 选购）|配对延迟分|实收 token（百万）|",
+                "|Controller|Integration|Passed / tested|Delivery (date / trip / shop)|Matched latency score|Reported tokens (M)|",
             ),
             "|---|---|---|---|---|---|",
         ]
@@ -118,8 +146,19 @@ def tables(rows, zh):
             if present
             else "—"
         )
-        speed, cost = [], []
+        speed, usage = [], []
         for name, task, r in zip(labels, tasks, attempts):
+            recent = trials(task, mode)
+            ref_run = r or (recent[0] if recent else None)
+            if ref_run and all(
+                ref_run.get(k) is not None for k in ("input_tokens", "output_tokens")
+            ):
+                prefix = (
+                    "≥" if ref_run.get("receipts") != ref_run.get("requests") else ""
+                )
+                usage.append(
+                    f"{ref_run['run']} {prefix}{(ref_run['input_tokens'] + ref_run['output_tokens']) / 1e6:.3f}"
+                )
             if not r:
                 continue
             peers = (
@@ -134,22 +173,21 @@ def tables(rows, zh):
                     ref = NAMES[peer].split("]")[0].lstrip("[")
                     speed.append(f"{name} vs {ref} {obj['latency'][0]:g}")
                     if obj["token_cost"] is not None:
-                        cost.append(f"{name} vs {ref} {obj['token_cost'][0]:g}")
-                    else:
-                        cost.append(
+                        usage.append(
                             f"{name} vs {ref} "
-                            + tr("回执不全或口径不同", "incomplete or incompatible")
+                            + tr("用量分 ", "token score ")
+                            + f"{obj['token_cost'][0]:g}"
                         )
         points = " / ".join(f"{r['completion']:g}" if r else "—" for r in attempts)
         lines.append(
-            f"|{NAMES[mode]}|{kind}|{status}|{points}|{'<br>'.join(speed) or '—'}|{'<br>'.join(cost) or '—'}|"
+            f"|{NAMES[mode]}|{kind}|{status}|{points}|{'<br>'.join(speed) or '—'}|{'<br>'.join(usage) or '—'}|"
         )
     lines.extend(
         [
             "",
             tr(
-                "表中列出第二版题面每组最近一次已评分结果。未配对的停止用时仅在下方试跑记录中展示。— 表示无有效结果或不满足比较条件。延迟和用量按配对中较低值计 100 分。仅完整同模型回执可比较 token，用量不等同于账单。直取手机帧能省去完整桌面的外围像素，裁剪窗口也能减少冗余。实际费用仍取决于重试、缓存和模型价格。",
-                "Tables show the latest reviewed attempt per controller on the second brief. Unpaired times appear only in the diagnostic log below. A dash means no eligible result or comparison. The lower time or usage in each pair scores 100. Token scores require complete receipts for the same model. Mobile capture avoids unrelated desktop pixels. Window cropping can help too. Bills depend on retries, caching and model pricing.",
+                "用量对应所列轮次，含缓存、输出和中断前消耗。≥ 为下限。回执不全，费用暂不排名。延迟分仅对同条件、双方达标且分差不超过 5 的配对计算，较快者为 100。— 表示无有效结果或无配对。直取手机帧能省去完整桌面的外围像素，裁剪窗口也能减少冗余。实际费用仍取决于重试、缓存和模型价格。",
+                "Usage includes cached input, output and work before interruptions. ≥ indicates a lower bound. Incomplete receipts prevent a cost ranking. Latency scores require matched conditions and two passes within five points, with 100 for the faster run. A dash means no eligible result or pair. Mobile capture avoids unrelated desktop pixels. Window cropping can help too. Bills depend on retries, caching and model pricing.",
             ),
             "",
             tr(
