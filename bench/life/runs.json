@@ -1222,5 +1222,216 @@
         ]
       ]
     ]
+  },
+  {
+    "mode": "phonedive",
+    "case": "date",
+    "protocol": "life-v2",
+    "model": "gpt-6.1-terra",
+    "elapsed_s": 528.173,
+    "actions": 93,
+    "median_gap_s": 5.093,
+    "observations": 140,
+    "requests": 176,
+    "receipts": 146,
+    "input_tokens": 2299335,
+    "cached_tokens": 1858185,
+    "output_tokens": 5528,
+    "expired_hints": 0,
+    "supervised_wait_s": 0,
+    "verdict": "pass",
+    "run": "p1c",
+    "revision": "48a60c6",
+    "en": "Compared four commutes. Dinner window tight, branch match and last connections uncertain. Usage 146/176.",
+    "zh": "核对两人去两家影院的四条通勤。餐时紧，门店匹配和末班待核。回执 146/176。",
+    "cohort": "date-v2-01",
+    "completion": 86.4,
+    "coverage": 86.4,
+    "reason": "answer",
+    "delivered": true,
+    "items": [
+      [
+        2,
+        2,
+        [
+          47,
+          83,
+          121,
+          140,
+          159,
+          172
+        ]
+      ],
+      [
+        2,
+        2,
+        [
+          47,
+          67,
+          83
+        ]
+      ],
+      [
+        2,
+        2,
+        [
+          47,
+          83
+        ]
+      ],
+      [
+        2,
+        2,
+        [
+          121
+        ]
+      ],
+      [
+        2,
+        2,
+        [
+          140
+        ]
+      ],
+      [
+        2,
+        2,
+        [
+          83,
+          121,
+          140
+        ]
+      ],
+      [
+        2,
+        2,
+        [
+          354
+        ]
+      ],
+      [
+        1,
+        1,
+        [
+          354,
+          393
+        ]
+      ],
+      [
+        2,
+        2,
+        [
+          419,
+          466,
+          505
+        ]
+      ],
+      [
+        1,
+        1,
+        [
+          449,
+          499
+        ]
+      ],
+      [
+        1,
+        1,
+        [
+          83,
+          121,
+          140,
+          354,
+          393,
+          419
+        ]
+      ]
+    ]
+  },
+  {
+    "mode": "freefall",
+    "case": "date",
+    "protocol": "life-v2",
+    "model": "gpt-6.1-terra",
+    "elapsed_s": 31.041,
+    "actions": 3,
+    "median_gap_s": 6.377,
+    "observations": 5,
+    "requests": 7,
+    "receipts": 7,
+    "input_tokens": 119409,
+    "cached_tokens": 88614,
+    "output_tokens": 122,
+    "expired_hints": null,
+    "supervised_wait_s": 0,
+    "verdict": "no_delivery",
+    "run": "f1c",
+    "revision": "7b7a27e",
+    "en": "Reached Tuesday listings. Shared driver declined the following tap and the port stopped.",
+    "zh": "已到周二排片。共用驱动拒绝后续点击，移植版随即停止。",
+    "completion": 0.0,
+    "coverage": 4.5,
+    "reason": "precondition",
+    "delivered": false,
+    "items": [
+      [
+        0,
+        0,
+        []
+      ],
+      [
+        0,
+        1,
+        [
+          24.3,
+          29
+        ]
+      ],
+      [
+        0,
+        0,
+        []
+      ],
+      [
+        0,
+        0,
+        []
+      ],
+      [
+        0,
+        0,
+        []
+      ],
+      [
+        0,
+        0,
+        []
+      ],
+      [
+        0,
+        0,
+        []
+      ],
+      [
+        0,
+        0,
+        []
+      ],
+      [
+        0,
+        0,
+        []
+      ],
+      [
+        0,
+        0,
+        []
+      ],
+      [
+        0,
+        0,
+        []
+      ]
+    ]
   }
 ]

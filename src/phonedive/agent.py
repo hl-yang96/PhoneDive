@@ -112,6 +112,7 @@ class Android:
         self.pending_resume = None
         self.dispatch_frame = None
         self.prefetch = None
+        self.stale_before_dispatch = False
         self.refresh_idle = False
         self.socket_back = False
         self.coalesce_fades = False
@@ -304,6 +305,13 @@ class Android:
                     self.event("animated_back")
                     return True
         valid = time.monotonic() - f.stamp < ttl and not changed(f, new, cmd)
+        if not valid and cmd.startswith("T ") and self.pending_resume is None:
+            self.stale_before_dispatch = True
+            self.event(
+                "stale_target",
+                window_changed=new.window != f.window,
+                expired=time.monotonic() - f.stamp >= ttl,
+            )
         if valid and self.pending_resume is not None:
             valid = self.pending_resume.command == cmd and self.pending_resume.matches(
                 new
@@ -337,6 +345,7 @@ class Android:
         protect(rows, cmd)
 
     async def act(self, f, cmd):
+        self.stale_before_dispatch = False
         self.dispatch_frame = None
         if self.scroll_only and cmd not in ("N", "P", "W"):
             raise RuntimeError("scroll-only mode")

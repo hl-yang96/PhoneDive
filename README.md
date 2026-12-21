@@ -12,7 +12,7 @@
 
 |End-to-end task|Codex CLI|PhoneDive|Paired speedup|
 |---|---|---|---|
-|Movie date and last train|86.4 / 100 · 629.2s|Awaiting run|—|
+|Movie date and last train|86.4 / 100 · 629.2s|86.4 / 100 · 528.2s|1.191×|
 |New Year at Sayram Lake|Awaiting run|Awaiting run|—|
 |Soy milk makers and cart|Awaiting run|Awaiting run|—|
 
@@ -20,11 +20,11 @@
 
 |Controller|Integration|Passed / tested|Latency score|Token score|
 |---|---|---|---|---|
-|Codex CLI|CLI|1/1|—|—|
+|Codex CLI|CLI|1/1|Date vs PhoneDive 83.9|—|
 |[Skydive](https://openai.com/index/meet-skydive/)|Mac mirror|—|—|—|
-|[Freefall](https://github.com/walidboulanouar/freefall)|Android port|—|—|—|
+|[Freefall](https://github.com/walidboulanouar/freefall)|Android port|0/1|—|—|
 |[Linger-Skydive](https://github.com/simplexai-labs/linger-skydive)|Android port|—|—|—|
-|PhoneDive|Native Android|—|—|—|
+|PhoneDive|Native Android|1/1|Date vs CLI 100|—|
 
 Tables show the latest reviewed attempt per controller on the second brief. A dash means no eligible comparison. The lower time or usage in each pair scores 100. Token scores require complete receipts for the same model. Mobile capture avoids unrelated desktop pixels. Window cropping can help too. Bills depend on retries, caching and model pricing.
 
@@ -49,6 +49,8 @@ Tables show the latest reviewed attempt per controller on the second brief. A da
 |p2b · PhoneDive|Trip|263.6s|19.2 / 19.2|≥ 205,897 / 884,608 / 2,367|Preliminary flight notes for both plans, current drive estimate. Date wheel stopped the trip. Ground plan and budget missing.|
 |c1b · Codex CLI|Date|14.2s|—|4,345 / 24,706 / 308|No focused phone window before first observation. No action. Device issue, excluded.|
 |c1c · Codex CLI|Date|629.2s|86.4 / 86.4|78,655 / 8,595,762 / 9,378|Delivered a movie date with two commutes, dinner and taxi home. Partial venue comparison. Walk and last trains unverified.|
+|p1c · PhoneDive|Date|528.2s|86.4 / 86.4|≥ 441,150 / 1,858,185 / 5,528|Compared four commutes. Dinner window tight, branch match and last connections uncertain. Usage 146/176.|
+|f1c · Freefall|Date|31.0s|4.5 / 0|30,795 / 88,614 / 122|Reached Tuesday listings. Shared driver declined the following tap and the port stopped.|
 
 Times include waits before stops. ≥ marks partial receipts. Retrospective scores are diagnostic. Adapter and device interruptions are unscored.
 

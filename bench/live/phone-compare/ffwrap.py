@@ -81,6 +81,20 @@ async def runff(dev, client, model, task, log, *, life=False):
                         return
                 raise RuntimeError("incomplete provider response")
 
+    class PhoneBrain(Brain):
+        def _stop_on_refused(self, cmd, why):
+            # Match server/dispatch.py for an unposted stale_target only.
+            # The sink already pushed a new audited observation. Drop the
+            # remainder of this turn, including any premature done.
+            if life and why == "click failed: stale_target" and cmd.verb == "click":
+                self._done_summary = None
+                self._refused_turn = True
+                self.interrupt("command rejected")
+                self.feedback.append("Tap not posted. Decide again on the new frame.")
+                log("ff_reobserve")
+                return
+            return super()._stop_on_refused(cmd, why)
+
     class Sink:
         held = HeldState()
         killswitch = ks
@@ -115,12 +129,21 @@ async def runff(dev, client, model, task, log, *, life=False):
             if ok:
                 log("applied", op=c[0])
                 await dev.settle()
+            before = frame
             await observe()
+            stale = (
+                not ok
+                and life
+                and v == "click"
+                and dev.stale_before_dispatch
+                and not dev.supervised_cart
+                and frame.stamp > before.stamp
+            )
             return ExecResult(
                 cmd,
                 posted_t=stamp,
                 injected=ok,
-                error=None if ok else "stale or refused; observe again",
+                error=None if ok else "stale_target" if stale else "refused",
             )
 
     await observe()
@@ -134,7 +157,7 @@ async def runff(dev, client, model, task, log, *, life=False):
         if life
         else SafetyGate(live=True)
     )
-    brain = Brain(
+    brain = PhoneBrain(
         provider=Provider(),
         ring=ring,
         executor=Sink(),
