@@ -368,7 +368,13 @@ class Android:
             now = await asyncio.to_thread(self.fresh)
             from .tracks import compatible
 
-            if not compatible(f, now):
+            # Ignore distant activity (e.g. live traffic behind a picker).
+            # Require pixel stability across the entire wheel, not just the start.
+            box = (0, max(0, min(sy, ey) - h // 10), w, min(h, max(sy, ey) + h // 10))
+            if not compatible(
+                Frame(f.seq, f.stamp, f.image.crop(box), f.window),
+                Frame(now.seq, now.stamp, now.image.crop(box), now.window),
+            ) or changed(f, now, cmd):
                 return False
             self.event("dispatch", op="D")
             sw, sh = self.p.display

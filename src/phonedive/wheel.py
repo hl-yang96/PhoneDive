@@ -1,14 +1,15 @@
-"""Recognize a confirmed one- or two-step movement of a numeric time wheel."""
+"""Recognize a confirmed one- or two-step movement of a date or time wheel."""
 
 import re
 from statistics import median
 
 
 def reading(rows, x, y):
+    yield from calendar(rows, x, y)
     numeric = []
     for row in rows:
         a, b, c, d = row["bounds"]
-        label = row["text"].strip()
+        label = row["text"].strip().rstrip("时点分")
         if re.fullmatch("[0-9]{1,2}", label):
             numeric.append(((a + c) / 2, (b + d) / 2, int(label), c - a, d - b))
     # The selected row is flanked by two evenly spaced entries on each side.
@@ -31,7 +32,7 @@ def reading(rows, x, y):
         if abs(offset) not in (1, 2) or abs(y - cy - offset * pitch) > pitch * 0.34:
             continue
         step = five[1][1] - five[0][1]
-        if step not in (1, 5) or any(
+        if step not in (1, 5, 10, 15) or any(
             v != n + (i - 2) * step for i, (_, v) in enumerate(five)
         ):
             continue
@@ -60,7 +61,10 @@ def moved(old, new, x, y):
                 and delta == offset
                 and other == side
                 and step == stride
-                and after == before + step * delta
+                and (
+                    after == before + step * delta
+                    or (other[0] == "calendar" and after == (before + delta) % 7)
+                )
             ):
                 return True
     return False
@@ -81,3 +85,78 @@ def drag_path(rows, x, y, size):
     ):
         return None
     return round(cx), start, round(cy)
+
+
+def calendar(rows, x, y):
+    """Date rows next to an aligned time wheel, with a verifiable day index."""
+    entries = []
+    numbers = []
+    for row in rows:
+        a, b, c, d = row["bounds"]
+        text = row["text"].replace(" ", "")
+        day = re.fullmatch(
+            r"(?:(?:\d{1,2}月)?(\d{1,2})日|今天|明天|后天)(?:星期|周)([一二三四五六日天])",
+            text,
+        )
+        if day and a <= x <= c:
+            entries.append(
+                (
+                    (a + c) / 2,
+                    (b + d) / 2,
+                    "一二三四五六日".index(day[2].replace("天", "日")),
+                    d - b,
+                )
+            )
+        elif re.fullmatch(r"[0-9]{1,2}(?:点|时|分)?", text):
+            numbers.append(((a + c) / 2, (b + d) / 2, int(text.rstrip("点时分"))))
+    entries.sort(key=lambda item: item[1])
+    if len(entries) < 3 or len(entries) > 7:
+        return
+    for a, b in zip(entries, entries[1:]):
+        if (b[2] - a[2]) % 7 != 1 or abs(b[0] - a[0]) > 14:
+            return
+    pitch = median([b[1] - a[1] for a, b in zip(entries, entries[1:])])
+    if (
+        not 1.15 * median([r[3] for r in entries])
+        < pitch
+        < 3.5 * median([r[3] for r in entries])
+    ):
+        return
+    if any(
+        abs(b[1] - a[1] - pitch) > 0.15 * pitch for a, b in zip(entries, entries[1:])
+    ):
+        return
+    anchors = []
+    for cx, cy, weekday, h in entries:
+        aligned = sum(
+            abs(ny - cy) < pitch * 0.22 and nx - cx > pitch * 1.4
+            for nx, ny, _ in numbers
+        )
+        if aligned and h >= max(r[3] for r in entries):
+            anchors.append((cx, cy, weekday))
+    if len(anchors) != 1:
+        return
+    cx, cy, weekday = anchors[0]
+    if (
+        sum(
+            any(
+                abs(ny - b) < pitch * 0.22 and nx - a > pitch * 1.4
+                for nx, ny, _ in numbers
+            )
+            for a, b, _, _ in entries
+        )
+        < 3
+    ):
+        return
+    offset = round((y - cy) / pitch)
+    if abs(offset) not in (1, 2) or not any(
+        abs(y - b) < pitch * 0.35 for _, b, _, _ in entries
+    ):
+        return
+    # A weekday change alone is insufficient when the time changed too.
+    adjacent = sorted(
+        (nx, n)
+        for nx, ny, n in numbers
+        if abs(ny - cy) < pitch * 0.22 and nx - cx > pitch * 1.4
+    )
+    yield cx, cy, pitch, offset, weekday, 1, ("calendar", *(n for _, n in adjacent))
