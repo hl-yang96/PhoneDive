@@ -1,0 +1,1023 @@
+{
+  "live": [
+    {
+      "run": "serial",
+      "elapsed": 25.925,
+      "to_review": 17.9815,
+      "review": 6.9399,
+      "drain": 1.0036,
+      "tokens": 27872,
+      "usd": 0.028347,
+      "applied": 3,
+      "overlap": 0,
+      "cancels": 2,
+      "receipts": 9,
+      "actor_requests": 5,
+      "events": [
+        {
+          "t": 1.3499,
+          "event": "api_socket_failure",
+          "lane": "actor",
+          "error": "ConnectionResetError",
+          "partial": false
+        },
+        {
+          "t": 3.7523,
+          "event": "applied",
+          "epoch": 0,
+          "op": "T"
+        },
+        {
+          "t": 3.7714,
+          "event": "usage",
+          "lane": "actor",
+          "tokens": 2457,
+          "cached": 1385,
+          "writes": 1069,
+          "output": 61,
+          "request": 1
+        },
+        {
+          "t": 4.351,
+          "event": "cancel",
+          "epoch": 1,
+          "reason": "visual_drift",
+          "seq": 131
+        },
+        {
+          "t": 5.4346,
+          "event": "cancel",
+          "epoch": 2,
+          "reason": "visual_drift",
+          "seq": 160
+        },
+        {
+          "t": 6.0448,
+          "event": "usage",
+          "lane": "actor",
+          "tokens": 2515,
+          "cached": 1385,
+          "writes": 1127,
+          "output": 6,
+          "request": 3
+        },
+        {
+          "t": 6.395,
+          "event": "usage",
+          "lane": "strategy",
+          "tokens": 1755,
+          "cached": 0,
+          "writes": 1752,
+          "output": 225,
+          "request": 1
+        },
+        {
+          "t": 6.3963,
+          "event": "usage",
+          "lane": "actor",
+          "tokens": 2515,
+          "cached": 1385,
+          "writes": 1127,
+          "output": 61,
+          "request": 2
+        },
+        {
+          "t": 9.2617,
+          "event": "usage",
+          "lane": "actor",
+          "tokens": 2683,
+          "cached": 1385,
+          "writes": 1295,
+          "output": 128,
+          "request": 4
+        },
+        {
+          "t": 9.2821,
+          "event": "applied",
+          "epoch": 3,
+          "op": "T"
+        },
+        {
+          "t": 16.5164,
+          "event": "usage",
+          "lane": "actor",
+          "tokens": 2808,
+          "cached": 1385,
+          "writes": 1420,
+          "output": 66,
+          "request": 5
+        },
+        {
+          "t": 16.8412,
+          "event": "applied",
+          "epoch": 5,
+          "op": "T"
+        },
+        {
+          "t": 17.9815,
+          "event": "review_start",
+          "epoch": 6
+        },
+        {
+          "t": 17.9816,
+          "event": "review_evidence",
+          "epoch": 6,
+          "frames": 4
+        },
+        {
+          "t": 18.5966,
+          "event": "usage",
+          "lane": "strategy",
+          "tokens": 3486,
+          "cached": 1752,
+          "writes": 1731,
+          "output": 280,
+          "request": 2
+        },
+        {
+          "t": 20.3781,
+          "event": "usage",
+          "lane": "coverage",
+          "tokens": 4223,
+          "cached": 0,
+          "writes": 4220,
+          "output": 5
+        },
+        {
+          "t": 22.6463,
+          "event": "synthesis_first_delta"
+        },
+        {
+          "t": 24.9212,
+          "event": "usage",
+          "lane": "review",
+          "tokens": 4383,
+          "cached": 0,
+          "writes": 4380,
+          "output": 215
+        },
+        {
+          "t": 24.9214,
+          "event": "review_pass",
+          "epoch": 6
+        },
+        {
+          "t": 25.925,
+          "event": "end",
+          "status": "已完成"
+        }
+      ]
+    },
+    {
+      "run": "parallel",
+      "elapsed": 22.4127,
+      "to_review": 16.4696,
+      "review": 4.9377,
+      "drain": 1.0054,
+      "tokens": 25333,
+      "usd": 0.026697,
+      "applied": 3,
+      "overlap": 1,
+      "cancels": 1,
+      "receipts": 8,
+      "actor_requests": 4,
+      "events": [
+        {
+          "t": 4.2559,
+          "event": "applied",
+          "epoch": 0,
+          "op": "T"
+        },
+        {
+          "t": 4.9709,
+          "event": "usage",
+          "lane": "actor",
+          "tokens": 2457,
+          "cached": 1385,
+          "writes": 1069,
+          "output": 88,
+          "request": 1
+        },
+        {
+          "t": 5.8683,
+          "event": "cancel",
+          "epoch": 1,
+          "reason": "visual_drift",
+          "seq": 173
+        },
+        {
+          "t": 6.2568,
+          "event": "usage",
+          "lane": "actor",
+          "tokens": 2518,
+          "cached": 1385,
+          "writes": 1130,
+          "output": 6,
+          "request": 2
+        },
+        {
+          "t": 6.5504,
+          "event": "usage",
+          "lane": "strategy",
+          "tokens": 1755,
+          "cached": 0,
+          "writes": 1752,
+          "output": 216,
+          "request": 1
+        },
+        {
+          "t": 9.5563,
+          "event": "applied",
+          "epoch": 2,
+          "op": "T"
+        },
+        {
+          "t": 9.8425,
+          "event": "usage",
+          "lane": "actor",
+          "tokens": 2696,
+          "cached": 1385,
+          "writes": 1308,
+          "output": 121,
+          "request": 3
+        },
+        {
+          "t": 14.9954,
+          "event": "usage",
+          "lane": "actor",
+          "tokens": 2805,
+          "cached": 1385,
+          "writes": 1417,
+          "output": 90,
+          "request": 4
+        },
+        {
+          "t": 15.296,
+          "event": "applied",
+          "epoch": 3,
+          "op": "T"
+        },
+        {
+          "t": 16.4696,
+          "event": "review_start",
+          "epoch": 4
+        },
+        {
+          "t": 16.4697,
+          "event": "review_evidence",
+          "epoch": 4,
+          "frames": 4
+        },
+        {
+          "t": 16.47,
+          "event": "review_overlap"
+        },
+        {
+          "t": 17.869,
+          "event": "usage",
+          "lane": "strategy",
+          "tokens": 3464,
+          "cached": 1752,
+          "writes": 1709,
+          "output": 265,
+          "request": 2
+        },
+        {
+          "t": 19.0573,
+          "event": "synthesis_first_delta"
+        },
+        {
+          "t": 19.4288,
+          "event": "usage",
+          "lane": "coverage",
+          "tokens": 4234,
+          "cached": 0,
+          "writes": 4231,
+          "output": 5
+        },
+        {
+          "t": 21.407,
+          "event": "usage",
+          "lane": "review",
+          "tokens": 4394,
+          "cached": 0,
+          "writes": 4391,
+          "output": 219
+        },
+        {
+          "t": 21.4073,
+          "event": "review_pass",
+          "epoch": 4
+        },
+        {
+          "t": 22.4127,
+          "event": "end",
+          "status": "已完成"
+        }
+      ]
+    },
+    {
+      "run": "parallel2",
+      "elapsed": 22.6342,
+      "to_review": 16.9927,
+      "review": 4.6366,
+      "drain": 1.0049,
+      "tokens": 33950,
+      "usd": 0.03008,
+      "applied": 4,
+      "overlap": 1,
+      "cancels": 2,
+      "receipts": 10,
+      "actor_requests": 6,
+      "events": [
+        {
+          "t": 3.4144,
+          "event": "applied",
+          "epoch": 0,
+          "op": "T"
+        },
+        {
+          "t": 3.976,
+          "event": "cancel",
+          "epoch": 1,
+          "reason": "visual_drift",
+          "seq": 121
+        },
+        {
+          "t": 4.2473,
+          "event": "usage",
+          "lane": "actor",
+          "tokens": 2457,
+          "cached": 1385,
+          "writes": 1069,
+          "output": 90,
+          "request": 1
+        },
+        {
+          "t": 5.3743,
+          "event": "applied",
+          "epoch": 2,
+          "op": "W"
+        },
+        {
+          "t": 5.4115,
+          "event": "usage",
+          "lane": "actor",
+          "tokens": 2515,
+          "cached": 1385,
+          "writes": 1127,
+          "output": 6,
+          "request": 3
+        },
+        {
+          "t": 6.216,
+          "event": "usage",
+          "lane": "strategy",
+          "tokens": 1755,
+          "cached": 0,
+          "writes": 1752,
+          "output": 242,
+          "request": 1
+        },
+        {
+          "t": 6.5124,
+          "event": "usage",
+          "lane": "actor",
+          "tokens": 2515,
+          "cached": 1385,
+          "writes": 1127,
+          "output": 70,
+          "request": 2
+        },
+        {
+          "t": 10.1005,
+          "event": "usage",
+          "lane": "actor",
+          "tokens": 3647,
+          "cached": 2512,
+          "writes": 1132,
+          "output": 104,
+          "request": 4
+        },
+        {
+          "t": 10.1419,
+          "event": "applied",
+          "epoch": 3,
+          "op": "T"
+        },
+        {
+          "t": 12.24,
+          "event": "cancel",
+          "epoch": 4,
+          "reason": "visual_drift",
+          "seq": 262
+        },
+        {
+          "t": 12.991,
+          "event": "usage",
+          "lane": "actor",
+          "tokens": 4826,
+          "cached": 3644,
+          "writes": 1179,
+          "output": 6,
+          "request": 5
+        },
+        {
+          "t": 15.545,
+          "event": "usage",
+          "lane": "actor",
+          "tokens": 2801,
+          "cached": 1385,
+          "writes": 1413,
+          "output": 69,
+          "request": 6
+        },
+        {
+          "t": 15.932,
+          "event": "applied",
+          "epoch": 5,
+          "op": "T"
+        },
+        {
+          "t": 16.6721,
+          "event": "usage",
+          "lane": "strategy",
+          "tokens": 3860,
+          "cached": 1752,
+          "writes": 2105,
+          "output": 238,
+          "request": 2
+        },
+        {
+          "t": 16.9927,
+          "event": "review_start",
+          "epoch": 6
+        },
+        {
+          "t": 16.9928,
+          "event": "review_evidence",
+          "epoch": 6,
+          "frames": 4
+        },
+        {
+          "t": 16.9928,
+          "event": "review_overlap"
+        },
+        {
+          "t": 19.7449,
+          "event": "synthesis_first_delta"
+        },
+        {
+          "t": 19.9663,
+          "event": "usage",
+          "lane": "coverage",
+          "tokens": 4202,
+          "cached": 0,
+          "writes": 4199,
+          "output": 5
+        },
+        {
+          "t": 21.6287,
+          "event": "usage",
+          "lane": "review",
+          "tokens": 4362,
+          "cached": 0,
+          "writes": 4359,
+          "output": 180
+        },
+        {
+          "t": 21.6293,
+          "event": "review_pass",
+          "epoch": 6
+        },
+        {
+          "t": 22.6342,
+          "event": "end",
+          "status": "已完成"
+        }
+      ]
+    },
+    {
+      "run": "serial2",
+      "elapsed": 27.1126,
+      "to_review": 18.9264,
+      "review": 7.1804,
+      "drain": 1.0058,
+      "tokens": 29447,
+      "usd": 0.029344,
+      "applied": 3,
+      "overlap": 0,
+      "cancels": 2,
+      "receipts": 9,
+      "actor_requests": 5,
+      "events": [
+        {
+          "t": 4.4684,
+          "event": "usage",
+          "lane": "actor",
+          "tokens": 2457,
+          "cached": 1385,
+          "writes": 1069,
+          "output": 69,
+          "request": 1
+        },
+        {
+          "t": 4.4938,
+          "event": "applied",
+          "epoch": 0,
+          "op": "T"
+        },
+        {
+          "t": 6.565,
+          "event": "cancel",
+          "epoch": 1,
+          "reason": "visual_drift",
+          "seq": 194
+        },
+        {
+          "t": 6.913,
+          "event": "usage",
+          "lane": "strategy",
+          "tokens": 1755,
+          "cached": 0,
+          "writes": 1752,
+          "output": 234,
+          "request": 1
+        },
+        {
+          "t": 8.628,
+          "event": "usage",
+          "lane": "actor",
+          "tokens": 3549,
+          "cached": 2454,
+          "writes": 1092,
+          "output": 106,
+          "request": 2
+        },
+        {
+          "t": 11.7505,
+          "event": "usage",
+          "lane": "actor",
+          "tokens": 2691,
+          "cached": 1385,
+          "writes": 1303,
+          "output": 174,
+          "request": 3
+        },
+        {
+          "t": 11.7709,
+          "event": "applied",
+          "epoch": 2,
+          "op": "T"
+        },
+        {
+          "t": 13.8943,
+          "event": "cancel",
+          "epoch": 3,
+          "reason": "visual_drift",
+          "seq": 254
+        },
+        {
+          "t": 14.912,
+          "event": "usage",
+          "lane": "actor",
+          "tokens": 2838,
+          "cached": 1385,
+          "writes": 1450,
+          "output": 40,
+          "request": 4
+        },
+        {
+          "t": 17.4786,
+          "event": "usage",
+          "lane": "actor",
+          "tokens": 2838,
+          "cached": 1385,
+          "writes": 1450,
+          "output": 74,
+          "request": 5
+        },
+        {
+          "t": 17.8278,
+          "event": "applied",
+          "epoch": 4,
+          "op": "T"
+        },
+        {
+          "t": 17.8515,
+          "event": "usage",
+          "lane": "strategy",
+          "tokens": 3519,
+          "cached": 1752,
+          "writes": 1764,
+          "output": 235,
+          "request": 2
+        },
+        {
+          "t": 18.9264,
+          "event": "review_start",
+          "epoch": 5
+        },
+        {
+          "t": 18.9265,
+          "event": "review_evidence",
+          "epoch": 5,
+          "frames": 4
+        },
+        {
+          "t": 21.5965,
+          "event": "usage",
+          "lane": "coverage",
+          "tokens": 4255,
+          "cached": 0,
+          "writes": 4252,
+          "output": 5
+        },
+        {
+          "t": 24.0112,
+          "event": "synthesis_first_delta"
+        },
+        {
+          "t": 26.1065,
+          "event": "usage",
+          "lane": "review",
+          "tokens": 4415,
+          "cached": 0,
+          "writes": 4412,
+          "output": 193
+        },
+        {
+          "t": 26.1068,
+          "event": "review_pass",
+          "epoch": 5
+        },
+        {
+          "t": 27.1126,
+          "event": "end",
+          "status": "已完成"
+        }
+      ]
+    }
+  ],
+  "replay": [
+    {
+      "n": 4,
+      "parallel": false,
+      "elapsed": 9.4812,
+      "events": [
+        {
+          "name": "coverage_start",
+          "t": 0.0
+        },
+        {
+          "name": "usage",
+          "t": 4.5221,
+          "lane": "coverage",
+          "tokens": 3996,
+          "cached": 0,
+          "writes": 3993,
+          "output": 5
+        },
+        {
+          "name": "synthesis_first_delta",
+          "t": 6.9844
+        },
+        {
+          "name": "usage",
+          "t": 9.4811,
+          "lane": "review",
+          "tokens": 4156,
+          "cached": 0,
+          "writes": 4153,
+          "output": 198
+        }
+      ],
+      "version": "data",
+      "decision": "FINAL"
+    },
+    {
+      "n": 4,
+      "parallel": true,
+      "elapsed": 5.9065,
+      "events": [
+        {
+          "name": "coverage_start",
+          "t": 0.0002
+        },
+        {
+          "name": "review_overlap",
+          "t": 0.0002
+        },
+        {
+          "name": "usage",
+          "t": 3.2498,
+          "lane": "coverage",
+          "tokens": 3996,
+          "cached": 3993,
+          "writes": 0,
+          "output": 5
+        },
+        {
+          "name": "synthesis_first_delta",
+          "t": 3.5992
+        },
+        {
+          "name": "usage",
+          "t": 5.9063,
+          "lane": "review",
+          "tokens": 4156,
+          "cached": 4153,
+          "writes": 0,
+          "output": 193
+        }
+      ],
+      "version": "data",
+      "decision": "FINAL"
+    },
+    {
+      "n": 4,
+      "parallel": true,
+      "elapsed": 6.6374,
+      "events": [
+        {
+          "name": "coverage_start",
+          "t": 0.0001
+        },
+        {
+          "name": "review_overlap",
+          "t": 0.0001
+        },
+        {
+          "name": "usage",
+          "t": 3.7029,
+          "lane": "coverage",
+          "tokens": 3996,
+          "cached": 3993,
+          "writes": 0,
+          "output": 5
+        },
+        {
+          "name": "synthesis_first_delta",
+          "t": 4.5858
+        },
+        {
+          "name": "usage",
+          "t": 6.6372,
+          "lane": "review",
+          "tokens": 4156,
+          "cached": 4153,
+          "writes": 0,
+          "output": 237
+        }
+      ],
+      "version": "data",
+      "decision": "FINAL"
+    },
+    {
+      "n": 4,
+      "parallel": false,
+      "elapsed": 54.304,
+      "events": [
+        {
+          "name": "coverage_start",
+          "t": 0.0002
+        },
+        {
+          "name": "usage",
+          "t": 2.5126,
+          "lane": "coverage",
+          "tokens": 3996,
+          "cached": 3993,
+          "writes": 0,
+          "output": 5
+        },
+        {
+          "name": "synthesis_first_delta",
+          "t": 51.6992
+        },
+        {
+          "name": "usage",
+          "t": 54.304,
+          "lane": "review",
+          "tokens": 4156,
+          "cached": 4153,
+          "writes": 0,
+          "output": 279
+        }
+      ],
+      "version": "data",
+      "decision": "FINAL"
+    },
+    {
+      "n": 3,
+      "parallel": false,
+      "elapsed": 3.2597,
+      "events": [
+        {
+          "name": "coverage_start",
+          "t": 0.0
+        },
+        {
+          "name": "usage",
+          "t": 3.2597,
+          "lane": "coverage",
+          "tokens": 3131,
+          "cached": 0,
+          "writes": 3128,
+          "output": 31
+        },
+        {
+          "name": "coverage_gap",
+          "t": 3.2597
+        }
+      ],
+      "version": "data",
+      "decision": "MORE"
+    },
+    {
+      "n": 3,
+      "parallel": true,
+      "elapsed": 47.8668,
+      "events": [
+        {
+          "name": "coverage_start",
+          "t": 0.0009
+        },
+        {
+          "name": "review_overlap",
+          "t": 0.0009
+        },
+        {
+          "name": "usage",
+          "t": 3.5708,
+          "lane": "coverage",
+          "tokens": 3131,
+          "cached": 3128,
+          "writes": 0,
+          "output": 27
+        },
+        {
+          "name": "synthesis_first_delta",
+          "t": 45.3492
+        },
+        {
+          "name": "usage",
+          "t": 47.8666,
+          "lane": "review",
+          "tokens": 3291,
+          "cached": 0,
+          "writes": 3288,
+          "output": 306
+        },
+        {
+          "name": "coverage_gap",
+          "t": 47.8667
+        }
+      ],
+      "version": "data",
+      "decision": "MORE"
+    },
+    {
+      "n": 3,
+      "parallel": true,
+      "elapsed": 3.7671,
+      "events": [
+        {
+          "name": "coverage_start",
+          "t": 0.0
+        },
+        {
+          "name": "review_overlap",
+          "t": 0.0
+        },
+        {
+          "name": "synthesis_transport_retry",
+          "t": 0.3955
+        },
+        {
+          "name": "synthesis_first_delta",
+          "t": 3.3526
+        },
+        {
+          "name": "usage",
+          "t": 3.766,
+          "lane": "coverage",
+          "tokens": 3131,
+          "cached": 3128,
+          "writes": 0,
+          "output": 37
+        },
+        {
+          "name": "coverage_gap",
+          "t": 3.7666
+        },
+        {
+          "name": "review_overlap_cancel",
+          "t": 3.7666
+        }
+      ],
+      "version": "after",
+      "decision": "MORE"
+    },
+    {
+      "n": 3,
+      "parallel": false,
+      "elapsed": 2.2317,
+      "events": [
+        {
+          "name": "coverage_start",
+          "t": 0.0001
+        },
+        {
+          "name": "usage",
+          "t": 2.2317,
+          "lane": "coverage",
+          "tokens": 3131,
+          "cached": 3128,
+          "writes": 0,
+          "output": 28
+        },
+        {
+          "name": "coverage_gap",
+          "t": 2.2317
+        }
+      ],
+      "version": "after",
+      "decision": "MORE"
+    },
+    {
+      "n": 4,
+      "parallel": true,
+      "elapsed": 5.6609,
+      "events": [
+        {
+          "name": "coverage_start",
+          "t": 0.0
+        },
+        {
+          "name": "review_overlap",
+          "t": 0.0
+        },
+        {
+          "name": "synthesis_first_delta",
+          "t": 3.3821
+        },
+        {
+          "name": "usage",
+          "t": 3.3853,
+          "lane": "coverage",
+          "tokens": 3996,
+          "cached": 3993,
+          "writes": 0,
+          "output": 5
+        },
+        {
+          "name": "usage",
+          "t": 5.6607,
+          "lane": "review",
+          "tokens": 4156,
+          "cached": 4153,
+          "writes": 0,
+          "output": 213
+        }
+      ],
+      "version": "after",
+      "decision": "FINAL"
+    },
+    {
+      "n": 4,
+      "parallel": false,
+      "elapsed": 8.222,
+      "events": [
+        {
+          "name": "coverage_start",
+          "t": 0.0002
+        },
+        {
+          "name": "usage",
+          "t": 2.4383,
+          "lane": "coverage",
+          "tokens": 3996,
+          "cached": 3993,
+          "writes": 0,
+          "output": 5
+        },
+        {
+          "name": "synthesis_first_delta",
+          "t": 5.7416
+        },
+        {
+          "name": "usage",
+          "t": 8.2219,
+          "lane": "review",
+          "tokens": 4156,
+          "cached": 4153,
+          "writes": 0,
+          "output": 280
+        }
+      ],
+      "version": "after",
+      "decision": "FINAL"
+    }
+  ]
+}
