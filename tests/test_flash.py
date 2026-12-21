@@ -45,6 +45,35 @@ class FlashTests(unittest.IsolatedAsyncioTestCase):
             with self.assertRaises(ValueError):
                 command(text, (576, 1280))
 
+    async def test_alternative_vision_actors_disable_thinking(self):
+        import json
+
+        def respond(request):
+            payload = json.loads(request.content)
+            self.assertFalse(payload["enable_thinking"])
+            self.assertEqual(payload["model"], actor.model)
+            self.assertTrue(payload["stream"])
+            return httpx.Response(
+                200,
+                text='data: {"choices":[{"delta":{"content":"W;"},"finish_reason":"stop"}]}\n\n',
+            )
+
+        for model in ("qwen3.7-plus", "qwen3.6-35b-a3b", "qwen3-vl-plus"):
+            actor = Flash(
+                "https://dashscope.aliyuncs.com", "test", model, lambda *a, **kw: None
+            )
+            await actor.close()
+            req = SimpleNamespace(
+                serial=1, frame=SimpleNamespace(image=SimpleNamespace(size=(576, 1280)))
+            )
+            async with httpx.AsyncClient(
+                transport=httpx.MockTransport(respond)
+            ) as actor.client:
+                self.assertEqual(
+                    await anext(actor.tokens({"input": [{"content": []}]}, req, [])),
+                    "W;",
+                )
+
     def test_private_key_is_not_sent_to_arbitrary_hosts(self):
         for url in [
             "http://dashscope.aliyuncs.com",
