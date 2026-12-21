@@ -74,7 +74,7 @@ class StudioBrowserTests(unittest.TestCase):
         p.evaluate(
             "update({turnResult:'结果',turnStatus:'已停止',turn:1,utterance:'查询'})"
         )
-        p.click("#live")
+        p.keyboard.press("Escape")
         p.evaluate("update({liveEnd:true})")
         self.assertEqual(p.evaluate("calls.slice(-2)"), [["interrupt"], ["stop"]])
         for width in [390, 800, 1160]:

@@ -147,7 +147,7 @@ dialog button{background:#2b3942}
 </main>
 <dialog id="guide"><div class="row"><h1>使用指南</h1><button id="dismiss">关闭</button></div>
 <p>解锁手机，在获准的应用内打开公开页面。先试试“告诉我页面标题，不要点击”。运行时请勿同时操作手机。</p>
-<p>点击开始或按 ⌘ / Ctrl + Enter 提交。按 Esc 停止后续动作。已经发出的动作无法撤回。关闭窗口会释放设备。</p>
+<p>点击开始或按 ⌘ / Ctrl + Enter 提交。按 Esc 停止后续动作并退出连续对话。已经发出的动作无法撤回。关闭窗口会释放设备。</p>
 <p>语音模式在本机转写。按住 Ctrl + 空格说话，松开提交。点击「连续对话」后可追问，说“停止”打断本轮，说“结束对话”关闭麦克风。启用前请安装 voice 依赖并运行 <code>phonedive-voice setup</code>。</p>
 <p>只在公开内容中使用。屏幕中可能包含个人数据，遇到登录、支付或验证时请停止任务。</p></dialog>
 <script>
@@ -371,7 +371,7 @@ $('copy').onclick=()=>{
 onkeydown=e=>{
   if($('guide').open||e.isComposing||e.repeat) return
   if(e.ctrlKey&&e.code==='Space'&&!busy&&!$('speech').hidden){e.preventDefault();speak(true)}
-  if(e.key==='Escape'&&busy) $('stop').click()
+  if(e.key==='Escape'&&busy) send('stop')
   if((e.metaKey||e.ctrlKey)&&e.key==='Enter'&&!busy) $('go').click()
 }
 onkeyup=e=>{if(holding&&e.code==='Space'){holding=false;if(listening) send('end_voice')}}

@@ -1,4 +1,5 @@
 document.body.classList.add('replay')
+onkeydown=onkeyup=onblur=null
 // Offline replay of pd2. Every action is timestamped. Only selected public frames are included.
 document.title='PhoneDive Studio · 影院任务回放'
 const labels={T:'点击',N:'下一页',A:'切换到高德地图',W:'等待',B:'返回',I:'输入搜索词',

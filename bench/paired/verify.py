@@ -32,7 +32,7 @@ def check(row, evidence):
     cost = (ordinary + 0.05 * reads + 1.25 * writes + 5 * output) / 1_000_000
     assert abs(cost - float(row["usd"])) < 0.0000001
     bound = ">=" if row["receipts"] != row["requests"] else ""
-    print(f"{row['id']:4} {score:5.1f}  {gap:.3f}s  {bound}\u0024{cost:.4f}")
+    print(f"{row['id']:4} {score:5.1f}  {gap:.3f}s  {bound}${cost:.4f}")
     return score, gap, float(row["elapsed_s"]), cost
 
 
@@ -52,7 +52,7 @@ def main():
     pd, cli = scores["pd2"], scores["cd"]
     print(
         f"Cinema vs CLI: {cli[1] / pd[1]:.2f}x cadence, {cli[2] - pd[2]:.1f}s saved,"
-        f" +{pd[0] - cli[0]:g} points, \u0024{pd[3] - cli[3]:.3f} extra"
+        f" +{pd[0] - cli[0]:g} points, ${pd[3] - cli[3]:.3f} extra"
     )
     for tag in ("fr2", "lr1"):
         print(
