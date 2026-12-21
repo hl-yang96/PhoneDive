@@ -54,3 +54,15 @@ class PublicScreenTest(unittest.IsolatedAsyncioTestCase):
             await Android.check_action(
                 None, SimpleNamespace(image=im), rows, "T 250 760"
             )
+
+    def test_inline_contact_does_not_reach_evidence(self):
+        from phonedive.agent import shield_suggestions
+        from phonedive.runtime import model_image
+
+        im = Image.new("RGB", (200, 600), "black")
+        for token in ["12***34", "123 ＊＊＊＊ 4567", "12••••34"]:
+            shield_suggestions(im, [{"text": token, "bounds": [80, 370, 160, 400]}])
+            self.assertEqual(model_image(im).getpixel((2, 375)), (255, 255, 255))
+            self.assertEqual(model_image(im).getpixel((2, 305)), (0, 0, 0))
+        with self.assertRaisesRegex(RuntimeError, "protected action"):
+            protect([{"text": "联系 " + "13" + "0" * 9 + " 更换"}], "F")

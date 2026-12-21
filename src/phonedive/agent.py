@@ -117,7 +117,7 @@ class MetricOverlap(RuntimeError):
 
 PRIVATE_FORM = re.compile(
     r"订单填写|填写订单|填写预订信息|确认并支付|^去支付|^联系手机|^驾驶员信息|"
-    r"^(?:身份证|证件号).*[*＊]{2}|^1[3-9]\d{9}$|^paymentdetails$|^checkout$",
+    r"^(?:身份证|证件号).*[*＊]{2}|(?<!\d)1[3-9]\d{9}(?!\d)|^paymentdetails$|^checkout$",
     re.IGNORECASE,
 )
 
@@ -132,6 +132,17 @@ def shield_suggestions(image, rows):
     # Coordinates are fractions so thumbnails inherit the same exclusions.
     bounds = []
     for row in rows:
+        compact = "".join(row["text"].split())
+        if re.search(r"\d{2,3}[*＊•]{3,}\d{2,4}", compact):
+            if "bounds" not in row:
+                raise RuntimeError("protected action")
+            _, top, _, bottom = row["bounds"]
+            bounds.append(
+                (
+                    max(0, top / image.height - 0.045),
+                    min(1, bottom / image.height + 0.045),
+                )
+            )
         if re.search(
             r"(?:已同步|根据).{0,8}(?:住宿|酒店|机票|火车票)订单",
             "".join(row["text"].split()),
