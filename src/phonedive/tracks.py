@@ -694,6 +694,7 @@ class Tracks:
         early=True,
         planner_model=None,
         meter_retired=False,
+        first_delta_timeout=None,
         continuation=None,
         planner_continuation=None,
     ):
@@ -723,6 +724,7 @@ class Tracks:
         self.turn = None
         self.work = set()
         self.preview_failures = {}
+        self.first_delta_timeout = first_delta_timeout
         self.meter_retired = meter_retired
         self.retired = set()
         self.candidate = None
@@ -1005,8 +1007,25 @@ class Tracks:
         job = self.launch(read())
 
         async def tokens():
+            # Applies only to the first byte of a fresh read. After even one
+            # fragment (including a partial stop), never restart on this timer.
+            limit = self.first_delta_timeout
             while True:
-                item = await q.get()
+                if limit is None:
+                    item = await q.get()
+                else:
+                    try:
+                        item = await asyncio.wait_for(q.get(), limit)
+                    except asyncio.TimeoutError:
+                        if q.empty():
+                            self.event("actor_silent", request=req.serial)
+                            self.last_prediction = None
+                            self.revoke(job)
+                            raise ConnectionError(
+                                "actor silent before output"
+                            ) from None
+                        item = q.get_nowait()
+                    limit = None
                 if item is None:
                     return
                 if isinstance(item, Exception):

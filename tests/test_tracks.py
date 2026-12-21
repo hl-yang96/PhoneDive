@@ -691,3 +691,39 @@ class TrackTests(unittest.IsolatedAsyncioTestCase):
 
 async def reply(*args):
     yield "!;"
+
+    async def test_silent_actor_reobserves_without_dispatching_late_output(self):
+        from unittest.mock import AsyncMock
+
+        self.tr.first_delta_timeout = 0.04
+        self.tr.meter_retired = True
+        self.driver.latest = lambda: self.frame
+        self.driver.observe = AsyncMock(return_value=self.frame)
+        self.driver.act = AsyncMock()
+        self.driver.valid = AsyncMock(return_value=True)
+
+        async def planner(im, h, b, req):
+            if req.serial == 1:
+                await asyncio.sleep(0.055)
+                yield "T 11 22;"
+            else:
+                yield "X "
+                await asyncio.sleep(0.08)
+                yield "blocked;"
+
+        result = await asyncio.wait_for(
+            run(
+                self.driver,
+                planner,
+                "duplex",
+                4,
+                self.log,
+                reviewer=True,
+                tracks=self.tr,
+            ),
+            1,
+        )
+        self.assertEqual(result, "X blocked")
+        self.assertEqual(self.driver.observe.await_count, 2)
+        self.assertEqual([k for k, _ in self.events].count("actor_silent"), 1)
+        self.driver.act.assert_not_awaited()

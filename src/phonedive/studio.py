@@ -684,6 +684,11 @@ class Console:
                         dev,
                         self.event,
                         meter_retired=self.meter_retired,
+                        first_delta_timeout=7.0
+                        if persistent
+                        and engine != "classic"
+                        and not dev.supervised_cart
+                        else None,
                         continuation=self.make_actor(key) if persistent else None,
                         planner_continuation=PlannerContinuation(key, self.event)
                         if persistent
