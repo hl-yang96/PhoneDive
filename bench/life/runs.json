@@ -1433,5 +1433,116 @@
         []
       ]
     ]
+  },
+  {
+    "mode": "linger",
+    "case": "date",
+    "protocol": "life-v2",
+    "model": "gpt-6.1-terra",
+    "elapsed_s": 274.768,
+    "actions": 43,
+    "median_gap_s": 5.812,
+    "observations": 52,
+    "requests": 52,
+    "receipts": 51,
+    "input_tokens": 1122385,
+    "cached_tokens": 889982,
+    "output_tokens": 1417,
+    "expired_hints": null,
+    "supervised_wait_s": 0,
+    "verdict": "adapter_error",
+    "run": "l1d",
+    "revision": "7b7a27e",
+    "en": "Two commute routes inspected. Codex bridge rejected a non-text item. Excluded.",
+    "zh": "看到了两条通勤路线，接入层遇到非文本项目中断，单列不计分。",
+    "completion": null,
+    "coverage": null,
+    "reason": "adapter_error"
+  },
+  {
+    "mode": "freefall",
+    "case": "date",
+    "protocol": "life-v2",
+    "model": "gpt-6.1-terra",
+    "elapsed_s": 57.336,
+    "actions": 8,
+    "median_gap_s": 6.19,
+    "observations": 10,
+    "requests": 17,
+    "receipts": 17,
+    "input_tokens": 256647,
+    "cached_tokens": 193536,
+    "output_tokens": 262,
+    "expired_hints": null,
+    "supervised_wait_s": 0,
+    "verdict": "no_delivery",
+    "run": "f1d",
+    "revision": "59a4926",
+    "en": "Recovered a changed-window tap. A type command from a prior frame then stopped the port.",
+    "zh": "窗口切换后已重新观察，后续同轮输入仍引用旧帧而中断。",
+    "completion": 0.0,
+    "coverage": 4.5,
+    "reason": "precondition",
+    "delivered": false,
+    "items": [
+      [
+        0,
+        0,
+        []
+      ],
+      [
+        0,
+        1,
+        [
+          21.9,
+          27.6
+        ]
+      ],
+      [
+        0,
+        0,
+        []
+      ],
+      [
+        0,
+        0,
+        []
+      ],
+      [
+        0,
+        0,
+        []
+      ],
+      [
+        0,
+        0,
+        []
+      ],
+      [
+        0,
+        0,
+        []
+      ],
+      [
+        0,
+        0,
+        []
+      ],
+      [
+        0,
+        0,
+        []
+      ],
+      [
+        0,
+        0,
+        []
+      ],
+      [
+        0,
+        0,
+        []
+      ]
+    ]
   }
 ]

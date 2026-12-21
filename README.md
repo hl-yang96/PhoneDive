@@ -51,6 +51,8 @@ Tables show the latest reviewed attempt per controller on the second brief. A da
 |c1c · Codex CLI|Date|629.2s|86.4 / 86.4|78,655 / 8,595,762 / 9,378|Delivered a movie date with two commutes, dinner and taxi home. Partial venue comparison. Walk and last trains unverified.|
 |p1c · PhoneDive|Date|528.2s|86.4 / 86.4|≥ 441,150 / 1,858,185 / 5,528|Compared four commutes. Dinner window tight, branch match and last connections uncertain. Usage 146/176.|
 |f1c · Freefall|Date|31.0s|4.5 / 0|30,795 / 88,614 / 122|Reached Tuesday listings. Shared driver declined the following tap and the port stopped.|
+|l1d · Linger-Skydive|Date|274.8s|—|≥ 232,403 / 889,982 / 1,417|Two commute routes inspected. Codex bridge rejected a non-text item. Excluded.|
+|f1d · Freefall|Date|57.3s|4.5 / 0|63,111 / 193,536 / 262|Recovered a changed-window tap. A type command from a prior frame then stopped the port.|
 
 Times include waits before stops. ≥ marks partial receipts. Retrospective scores are diagnostic. Adapter and device interruptions are unscored.
 

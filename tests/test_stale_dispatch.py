@@ -30,3 +30,45 @@ class StaleTapTest(unittest.IsolatedAsyncioTestCase):
         self.assertFalse(await driver.act(f, "B"))
         self.assertFalse(driver.stale_before_dispatch)
         self.assertNotIn("dispatch", events)
+
+
+class BridgeTest(unittest.IsolatedAsyncioTestCase):
+    async def decode(self, item, logs):
+        from unittest.mock import AsyncMock
+
+        from phonedive.codex_stream import Agent
+
+        a = Agent(None, lambda k, **kw: logs.append((k, kw)))
+        a.process = True
+        a.call = AsyncMock(return_value={"thread": {"id": "sample"}})
+
+        def notification(method, **payload):
+            return dict(method=method, params=dict(threadId="sample", **payload))
+
+        a.read = AsyncMock(
+            side_effect=[
+                notification("item/started", item={"type": item, "text": "T 123 321;"}),
+                notification("item/agentMessage/delta", delta="W;"),
+                notification("turn/completed", turn={"status": "completed"}),
+            ]
+        )
+        return [v async for v in a.events(dict(model="test", input="a"))]
+
+    async def test_no_metadata_reaches_executor(self):
+        for kind in ("plan", "contextCompaction"):
+            parts = await self.decode(kind, [])
+            self.assertEqual(parts[0]["delta"], "W;")
+            self.assertEqual(len(parts), 2)
+
+    async def test_refuse_unknown_and_active_tool(self):
+        for kind in (
+            "commandExecution",
+            "imageView",
+            "mcpToolCall",
+            "unknown private text",
+        ):
+            logs = []
+            with self.assertRaisesRegex(RuntimeError, "Unexpected tool"):
+                await self.decode(kind, logs)
+            self.assertNotIn("private", str(logs))
+            self.assertNotIn("123", str(logs))

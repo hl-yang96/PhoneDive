@@ -86,7 +86,7 @@ async def runlinger(dev, client, model, task, log, *, life=False):
             model=model,
             life=life,
             task=task
-            + '\nYou control the Android phone image directly. Use click X Y, press escape for Android Back, scroll X Y 0 DY for one page, wait, note "facts" before leaving details, and done "full final answer". Only the specified phone inputs. Reobserve after each navigation. Coordinates are screenshot pixels.',
+            + '\nYou control the Android phone image directly. Use click X Y, press escape for Android Back, scroll X Y 0 DY for one page, wait, note "facts" before leaving details, and done "full final answer". Only the specified phone inputs. Output only one mobile command per turn. Never combine a tap with typing. Reobserve after each navigation. Coordinates are screenshot pixels.',
         )
         while True:
             pending = asyncio.create_task(proc.stdout.readline())

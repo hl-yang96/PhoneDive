@@ -86,11 +86,17 @@ async def runff(dev, client, model, task, log, *, life=False):
             # Match server/dispatch.py for an unposted stale_target only.
             # The sink already pushed a new audited observation. Drop the
             # remainder of this turn, including any premature done.
-            if life and why == "click failed: stale_target" and cmd.verb == "click":
+            if (
+                life
+                and why == f"{cmd.verb} failed: stale_target"
+                and cmd.verb in ("click", "type", "press", "scroll", "open")
+            ):
                 self._done_summary = None
                 self._refused_turn = True
                 self.interrupt("command rejected")
-                self.feedback.append("Tap not posted. Decide again on the new frame.")
+                self.feedback.append(
+                    "Command not posted. Decide again on the new frame."
+                )
                 log("ff_reobserve")
                 return
             return super()._stop_on_refused(cmd, why)
@@ -108,6 +114,14 @@ async def runff(dev, client, model, task, log, *, life=False):
             if v in ["note", "done", "say", "task", "inspect"]:
                 return ExecResult(cmd, posted_t=clock.now())
             if ref is not key:
+                if (
+                    life
+                    and not dev.supervised_cart
+                    and ref is not None
+                    and ref.seq < key.seq
+                ):
+                    log("ff_old_frame", op=v)
+                    return ExecResult(cmd, error="stale_target")
                 return ExecResult(cmd, error="screen changed; observe again")
             if v == "click" and a["button"] == "left" and a["count"] == 1:
                 c = f"T {a['x']} {a['y']}"
@@ -179,7 +193,7 @@ async def runff(dev, client, model, task, log, *, life=False):
     )
     result = await brain.run(
         task
-        + '\nYou control the Android phone image directly. Use click X Y, press escape for Android Back, scroll X Y 0 DY for one page, wait, note "facts" before leaving details, and done "full final answer". Only the specified phone inputs. Reobserve after each navigation. Coordinates are screenshot pixels.'
+        + '\nYou control the Android phone image directly. Use click X Y, press escape for Android Back, scroll X Y 0 DY for one page, wait, note "facts" before leaving details, and done "full final answer". Only the specified phone inputs. Output only one mobile command per turn. Never combine a tap with typing. Reobserve after each navigation. Coordinates are screenshot pixels.'
     )
     log("ff_result", status=result.status, turns=result.turns)
     return result.status + " " + result.summary
