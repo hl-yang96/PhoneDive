@@ -41,6 +41,7 @@ LABELS = {
     "first_token": "收到模型输出",
     "cancel": "画面变化，撤销上一步计划",
     "review_start": "核对原图与任务要求",
+    "closeout": "整理已核实内容和缺项",
     "review_missing": "补充核验",
     "handoff_requested": "准备核对最后一页",
     "parent_verified": "已确认上级页面",
@@ -148,7 +149,7 @@ def navigation(apps, current):
         + ". Switch with "
         + " or ".join(f"A {i}; for {pkg}" for i, pkg in enumerate(apps))
         + ". Save observed facts with A 1|facts; before switching. "
-        "Do not use the launcher. Recheck the new screen. Prefer direct availability/list entries over promotional details. Do not select seats or enter checkout. For routes, use the directions form, verify both endpoints and driving mode. For future travel, prefer a forecast near the relevant time when the UI allows. Record the verified route distance, time and endpoints before opening a forecast. Never start navigation or set reminders. For place search, use short distinctive words without punctuation. Use reversible filters before scrolling. Never try to control dual-ended sliders with taps. If a filter uses drag handles, close it and open the first relevant detail to inspect times by paging instead. Record all requested facts before switching. Never transact or grant permissions."
+        "Do not use the launcher. Recheck the new screen. Prefer direct availability/list entries over promotional details. Do not select seats or enter checkout. For routes, use the directions form, verify both endpoints and the requested mode. When the user allows current estimates, skip future time pickers and record the actual time basis. Otherwise prefer a relevant forecast if available. Record the verified route distance, time and endpoints before opening a forecast. Never start navigation or set reminders. For place search, use short distinctive words without punctuation. Use reversible filters before scrolling. Never try to control dual-ended sliders with taps. If a filter uses drag handles, close it and open the first relevant detail to inspect times by paging instead. Record all requested facts before switching. Never transact or grant permissions."
     )
 
 
@@ -285,7 +286,11 @@ class Findings:
         if not self.items:
             return reason
         rows = [f"第 {i} 步 · {note}" for note, i in self.items.items()]
-        return reason + "\n\n任务未完成。以下是模型摘录，未经最终核验。\n" + "\n".join(rows)
+        return (
+            reason
+            + "\n\n任务未完成。以下是模型摘录，未经最终核验。\n"
+            + "\n".join(rows)
+        )
 
 
 class Console:
@@ -582,6 +587,20 @@ class Console:
                         event=self.event,
                     )
 
+                async def closeout(h, images):
+                    return await check_answer(
+                        client,
+                        MODEL,
+                        query,
+                        h,
+                        "",
+                        images,
+                        synthesize=True,
+                        deliberate=True,
+                        closeout=True,
+                        event=self.event,
+                    )
+
                 use_api = mode != "cli"
                 try:
                     answer = await asyncio.wait_for(
@@ -597,6 +616,8 @@ class Console:
                             collect=use_api,
                             tracks=tracks,
                             on_evidence=findings.add,
+                            closeout=closeout if use_api else None,
+                            deadline=time.monotonic() + self.timeout,
                         ),
                         self.timeout,
                     )
@@ -606,6 +627,9 @@ class Console:
                 result = answer[2:] if answer.startswith(("F ", "X ")) else answer
                 if answer.startswith("F "):
                     status = "已完成"
+                elif answer.startswith("PARTIAL "):
+                    status = "部分完成"
+                    result = answer[8:]
                 elif answer.startswith("X "):
                     result = findings.incomplete(result)
         except asyncio.CancelledError:

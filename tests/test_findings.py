@@ -44,3 +44,46 @@ class FindingsTest(unittest.IsolatedAsyncioTestCase):
         history = [("Withheld", "discard"), ("B", "fact")] + [("N", "")] * 25
         self.assertEqual(planner_context(history), [("B", "fact")] + history[-18:])
         self.assertEqual(len(planner_context([("P", "fact")] * 40)), 30)
+
+    async def test_terminal_summary_has_no_device_channel(self):
+        frame = Frame(1, time.monotonic(), Image.new("RGB", (200, 400)), "app")
+        driver = Mock()
+        driver.observe = AsyncMock(return_value=frame)
+        driver.latest.return_value = frame
+        driver.act = AsyncMock(return_value=True)
+        driver.settle = AsyncMock()
+
+        async def plan(*args):
+            yield "T 80 120|sample;"
+
+        summary = AsyncMock(return_value="PARTIAL T 10 20;")
+        result = await run(
+            driver, plan, "duplex", 1, Mock(), reviewer=AsyncMock(), closeout=summary
+        )
+        self.assertTrue(result.startswith("PARTIAL "))
+        summary.assert_awaited_once_with([("T 80 120", "sample")], [frame.image])
+        driver.act.assert_awaited_once_with(frame, "T 80 120")
+
+    async def test_terminal_format_is_not_a_pass(self):
+        from phonedive.review import InvalidFormat, check_answer
+
+        client = AsyncMock()
+        reply = client.post.return_value = Mock()
+        for text in ("PARTIAL 已查到", "STOP", "FINAL 不能自动成功"):
+            reply.json.return_value = {
+                "status": "completed",
+                "output": [
+                    {
+                        "type": "message",
+                        "content": [{"type": "output_text", "text": text}],
+                    }
+                ],
+            }
+            coro = check_answer(
+                client, "model", "task", [], "", synthesize=True, closeout=True
+            )
+            if text.startswith("FINAL"):
+                with self.assertRaises(InvalidFormat):
+                    await coro
+            else:
+                self.assertEqual(await coro, text)

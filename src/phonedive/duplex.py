@@ -504,6 +504,8 @@ async def run(
     collect=False,
     tracks=None,
     on_evidence=None,
+    closeout=None,
+    deadline=None,
 ):
     """Only the consumer can inject. Each generation owns a private bounded queue."""
     if tracks and (mode != "duplex" or not reviewer or hedge_after):
@@ -530,9 +532,31 @@ async def run(
     stalled = False
     retries = 0
     reviews = 0
+
+    async def finish_partial(reason):
+        # No new observation, no fresh screen and no path back to act().
+        if tracks:
+            tracks.discard_preview()
+        event("closeout", applied=applied)
+        if not sources:
+            return "X " + reason
+        import httpx
+
+        try:
+            result = await asyncio.wait_for(closeout(list(history), list(sources)), 54)
+        except (TimeoutError, RuntimeError, ValueError, httpx.HTTPError):
+            return "X " + reason
+        if result.startswith("PARTIAL ") and result[8:].strip():
+            return "PARTIAL " + reason + "\n" + result[8:].strip()
+        return "X " + reason
+
     # An invalidated turn costs a request, not a user action. Bound both.
     for epoch in range(2 * steps + 1):
+        if closeout and deadline and time.monotonic() >= deadline - 90:
+            return await finish_partial("已停止操作，以下为限时整理，含未核验项。")
         if applied >= steps:
+            if closeout:
+                return await finish_partial("已达操作上限，以下为阶段结果。")
             event("budget_exhausted", reason="actions", applied=applied)
             break
         if tracks:
@@ -879,11 +903,15 @@ async def run(
                     returning = False
                     log("repeat_block", op=cmd[0], attempts=repeats.refusals)
                     if repeats.refusals >= 2:
+                        if closeout:
+                            return await finish_partial(
+                                "已阻止重复触摸，以下为阶段结果。"
+                            )
                         return "X 画面未明显变化，已停止重复操作。"
                     history.append(
                         (
                             "Withheld",
-                            "Unchanged screen. Repeat blocked. Inspect again, try a different safe action or stop.",
+                            "Repeat blocked. Do NOT touch that control again. Back out safely and continue other independent requirements. Record the limitation. Stop at risk or verification.",
                         )
                     )
                     await driver.settle()
@@ -1077,6 +1105,8 @@ async def run(
         if stopping.is_set():
             log("finish", op="X", reason="stop_during_feedback")
             return "X Stop signal received"
+    if closeout:
+        return await finish_partial("已达观察上限，以下为阶段结果。")
     raise RuntimeError("step limit")
 
 
