@@ -11,6 +11,7 @@ import shutil
 import subprocess
 import tempfile
 import time
+from datetime import datetime
 from pathlib import Path
 
 import httpx
@@ -156,6 +157,25 @@ def loading_app(frame, rows):
         or placeholders(frame.image)
         or re.search("launchad|lauchad|startupad", frame.window, re.IGNORECASE)
         or any("跳过" in row["text"] for row in rows)
+    )
+
+
+def device_calendar(phone):
+    """Parse a fixed format. Never forward arbitrary shell output to either model."""
+    try:
+        raw = phone.adb("shell", "date", "+%Y-%m-%d_%H:%M_%z").strip()
+        if not re.fullmatch(
+            rb"[0-9]{4}-[0-9]{2}-[0-9]{2}_[0-9]{2}:[0-9]{2}_[+-][0-9]{4}", raw
+        ):
+            return ""
+        dt = datetime.strptime(raw.decode("ascii"), "%Y-%m-%d_%H:%M_%z")
+    except (OSError, subprocess.SubprocessError, ValueError):
+        return ""
+    return (
+        f"\nDevice clock at task start {dt.isoformat(timespec='minutes')}. "
+        "Anchor a visible Today/Tomorrow with matching month and day to this clock. "
+        "Check year rollover. If midnight, time zones or labels conflict, state the ambiguity. "
+        "This is not evidence of inventory or of dates lacking a relative label."
     )
 
 
@@ -713,7 +733,15 @@ class Console:
                 for lane in warm:
                     lane.preconnect()
             await asyncio.to_thread(dev.focus)
-            self.p.display = (await asyncio.to_thread(self.p.png)).size
+            if isinstance(self.p, Phone) and mode == "api":
+                initial, calendar = await asyncio.gather(
+                    asyncio.to_thread(self.p.png),
+                    asyncio.to_thread(device_calendar, self.p),
+                )
+                query += calendar
+                self.p.display = initial.size
+            else:
+                self.p.display = (await asyncio.to_thread(self.p.png)).size
             await asyncio.to_thread(dev.focus)
             headers = {"Authorization": "Bearer " + key} if mode == "api" else {}
             from .codex_stream import CodexTransport
