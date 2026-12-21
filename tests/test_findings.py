@@ -95,3 +95,26 @@ class FindingsTest(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual(
                     await coro, "STOP" if text == "STOP" else "PARTIAL 已查到"
                 )
+
+
+class StallTest(unittest.IsolatedAsyncioTestCase):
+    async def test_four_unposted_attempts_close_without_inventing_evidence(self):
+        frame = Frame(1, time.monotonic(), Image.new("RGB", (200, 400)), "app")
+        driver = Mock()
+        driver.observe = AsyncMock(return_value=frame)
+        driver.latest.return_value = frame
+        driver.act = AsyncMock(side_effect=[True, False, False, False, False])
+        driver.settle = AsyncMock()
+        output = iter(["T 80 120|sample;"] + ["T 90 250|unposted;"] * 4)
+
+        async def plan(*args):
+            yield next(output)
+
+        summary = AsyncMock(return_value="PARTIAL limited")
+        result = await run(
+            driver, plan, "duplex", 9, Mock(), reviewer=AsyncMock(), closeout=summary
+        )
+        self.assertTrue(result.startswith("PARTIAL "))
+        self.assertEqual(driver.act.await_count, 5)
+        self.assertEqual(summary.await_args.args[1], [frame.image])
+        self.assertNotIn("unposted", str(summary.await_args.args[0]))

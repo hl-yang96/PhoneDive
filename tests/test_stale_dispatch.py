@@ -258,3 +258,44 @@ class FormTest(unittest.TestCase):
         self.assertTrue(interrupt(old, Frame(2, 2, b, "other")))
         ImageDraw.Draw(b).rectangle((121, 424, 140, 442), fill="red")
         self.assertFalse(stable_page_body(old, Frame(2, 2, b, "detail")))
+
+
+class LabelTest(unittest.IsolatedAsyncioTestCase):
+    async def test_label_audit_on_animated_detail(self):
+        from unittest.mock import patch
+
+        from PIL import ImageDraw
+
+        from phonedive.agent import static_label_target
+
+        now = time.monotonic()
+
+        def frame(i, color):
+            im = Image.new("RGB", (576, 1280), "white")
+            draw = ImageDraw.Draw(im)
+            draw.rectangle((0, 20, 575, 359), fill=color)
+            draw.rectangle((50, 507, 535, 575), fill="black")
+            return Frame(i, now - 1 + i / 10, im, "detail")
+
+        a, b, c = frame(1, "black"), frame(2, "white"), frame(3, "white")
+        cmd = "T 500 550"
+        self.assertTrue(static_label_target(a, b, cmd))
+        self.assertFalse(static_label_target(a, b, "T 200 200"))
+        driver = Android(
+            None,
+            SimpleNamespace(latest=lambda: (1, a.stamp, a.image)),
+            None,
+            lambda *args, **kw: None,
+        )
+        rows = [dict(text="配置", bounds=[480, 535, 520, 565])]
+        driver.audit = asyncio.create_task(asyncio.sleep(0, result=rows))
+        for text in ("配置", "返回"):
+            frames = iter([b, c])
+            driver.fresh = lambda: next(frames)
+            with patch(
+                "phonedive.agent.inspect_screen",
+                return_value=[dict(rows[0], text=text)],
+            ):
+                self.assertEqual(await driver.valid(a, cmd), text == "配置")
+        ImageDraw.Draw(b.image).rectangle((501, 550, 504, 554), fill="white")
+        self.assertFalse(static_label_target(a, b, cmd))

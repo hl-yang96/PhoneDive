@@ -32,6 +32,13 @@ class Life(Real):
             case=a.case,
             places=json.loads(a.places.read_text(encoding="utf-8")) if a.places else {},
         )
+        limit = 300 if a.rental_sprint else LIMIT
+        if a.rental_sprint:
+            task = (
+                spec["goal"]
+                + "\n统一起点是携程已填好取还条件的查询表单，不用重填。全程限时5分钟，约4分钟开始交付。优先在携程对比至少三辆，打开配置和保障对比、查看含费总价和可见费用明细，再用高德地图查同条件租车。不要在同一处反复尝试。遇需要登录的平台停止该平台查询，直接交付已查信息。遇风险或验证立即停手。缺项明示。限时内必须交付中文结果。最高保障可在基础总额上按三天加价估算，必须明确是估算。验收项："
+                + "、".join(spec["checks"])
+            )
         gate = Supervisor(self.root, self.log) if a.case == "soy" else None
         if gate and not (a.supervise_cart and sys.stdin.isatty()):
             raise RuntimeError("Cart requires an interactive supervisor")
@@ -103,24 +110,29 @@ class Life(Real):
                 self.blocked = False
                 with Recording(v, self.root / "capture.mp4"):
                     self.start = time.monotonic()
-                    self.deadline = self.start + LIMIT
+                    self.deadline = self.start + limit
                     self.log(
                         "start",
                         case=a.case,
                         mode=a.mode,
                         model=MODEL,
-                        protocol=VERSION,
+                        protocol="rental-300-v1" if a.rental_sprint else VERSION,
                         task_hash=hashlib.sha256(task.encode()).hexdigest(),
                     )
                     try:
-                        async with asyncio.timeout(LIMIT):
+                        async with asyncio.timeout(limit):
                             if a.mode == "codex":
                                 cli = (
                                     "已取得测试手机使用权。只用终端 python3 phone.py 获取截图（第一步不加任何参数），view_image 查看返回PNG。python3 phone.py T x y 点击，N 下一页，P 上一页，W 等待或 W 2 等两秒，B 返回，I 搜索词 替换已聚焦搜索框，A 0 进入首个App，A 1 第二个，A 2 第三个。每次操作自动截图，必须查看返回图片再继续。不要自己写代码，禁止访问其他文件或联网，禁止读取用户账号资料、付款、下单、发送、设置、登录、标记、授权或领券。只查公开信息，未验证要明确。每轮会显示剩余时间。余时120秒以内优先交付，最晚剩60秒停止操作并立即写出完整答案。不使用历史记录捷径。画面刷新导致的旧点击丢弃可以核对新图后重新判断。遇验证、风险或工具报错 Stopped 立即停止，输出已查到的事实和缺项。现在开始执行，不用再询问。可用App依次为"
                                     + str(apps)
                                 )
+                                if a.rental_sprint:
+                                    cli = cli.replace("余时120秒", "余时60秒").replace(
+                                        "最晚剩60秒", "最晚剩35秒"
+                                    )
                                 answer = await self.codex(task + "\n" + cli)
                             elif a.mode == "phonedive":
+                                r.timeout = limit
                                 await r.execute(task, "codex", True)
                                 answer = ""
                                 while not r.messages.empty():
@@ -173,7 +185,10 @@ if __name__ == "__main__":
         help="Private JSON with origin_a, origin_b and destination",
     )
     parser.add_argument("--supervise-cart", action="store_true")
+    parser.add_argument("--rental-sprint", action="store_true")
     args = parser.parse_args()
+    if args.rental_sprint and args.case != "rental":
+        parser.error("rental sprint requires rental")
     if args.case in ("lake", "date") and args.places is None:
         parser.error("--places is required")
     asyncio.run(Life(args.out.resolve()).run(args))

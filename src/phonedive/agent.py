@@ -129,6 +129,26 @@ def fixed_tab(a, b, cmd):
     return all(hi < 36 for _, hi in diff.reduce(3).getextrema())
 
 
+def static_label_target(a, b, cmd):
+    """Only a stationary target away from both the video and any ticker."""
+    if not cmd.startswith("T ") or not stable_page_body(a, b):
+        return False
+    _, x, y = cmd.split()
+    x, y = int(x), int(y)
+    w, h = a.image.size
+    if not (0 < x < w and 0.33 * h + 36 <= y <= h * 0.94 - 36):
+        return False
+    from PIL import ImageChops
+
+    region = (0, y - 36, w, y + 36)
+    diff = ImageChops.difference(
+        a.image.crop(region).convert("RGB"), b.image.crop(region).convert("RGB")
+    )
+    return all(hi < 60 for _, hi in diff.getextrema()) and all(
+        hi < 22 for _, hi in diff.reduce(3).getextrema()
+    )
+
+
 def stable_form(a, b, cmd):
     """An unchanged, populated centre panel with motion only outside it."""
     if (
@@ -461,18 +481,21 @@ class Android:
             and not header
             and stable_form(f, new, cmd)
         )
+        label = not (valid or tab or dual or header or panel) and static_label_target(
+            f, new, cmd
+        )
         if (
             not valid
             and self.pending_resume is None
             and not getattr(self, "supervised_cart", False)
             and time.monotonic() - f.stamp < ttl
-            and (panel or tab or dual or header)
+            and (label or panel or tab or dual or header)
         ):
             # Re-audit even the changed header. No action is sent before
             # confirming the window and body again after this audit.
             rows = await asyncio.to_thread(inspect_screen, new.image, self.tool)
             protect(rows, cmd)
-            if panel or dual or tab:
+            if label or panel or dual or tab:
                 # Require a text label under the tap in both safety audits.
                 _, x, y = cmd.split()
 
@@ -485,7 +508,7 @@ class Android:
                         <= int(x)
                         <= r + (48 if panel and len(row["text"].strip()) >= 2 else 5)
                         and t - 6 <= int(y) <= b + 6
-                        and row["text"].strip()
+                        and len(row["text"].strip()) >= (2 if label else 1)
                     }
 
                 if self.audit is None or not (under(await self.audit) & under(rows)):
@@ -499,17 +522,25 @@ class Android:
             if (
                 time.monotonic() - f.stamp < ttl
                 and (
-                    stable_form(f, last, cmd)
+                    static_label_target(f, last, cmd)
+                    if label
+                    else stable_form(f, last, cmd)
                     if panel
                     else fixed_tab(f, last, cmd)
                     if tab
                     else isolated_banner(f, last, cmd, dual=dual)
                 )
                 and last.seq >= new.seq
-                and not changed(new, last, cmd)
+                and (
+                    static_label_target(new, last, cmd)
+                    if label
+                    else not changed(new, last, cmd)
+                )
             ):
                 self.event(
-                    "form_revalidated"
+                    "label_revalidated"
+                    if label
+                    else "form_revalidated"
                     if panel
                     else "tab_revalidated"
                     if tab

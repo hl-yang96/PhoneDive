@@ -623,6 +623,7 @@ async def run(
     returning = False
     pending_visit = None
     stalled = False
+    blocked_attempts = 0
     retries = 0
     reviews = 0
     motion_anchor = None
@@ -1093,13 +1094,26 @@ async def run(
                         tracks.discard_preview()
                     reservation = None
                     log("discard", reason="precondition")
+                    blocked_attempts += 1
+                    if blocked_attempts >= 4:
+                        log("dispatch_stalled", attempts=blocked_attempts)
+                        if closeout:
+                            return await finish_partial(
+                                "连续四次操作未发出，已停止并整理现有证据。"
+                            )
+                        return "X Repeated precondition failures"
+
                     history.append(
                         (
                             "Withheld",
-                            "Recheck screen. Avoid controls, badges and counts. For a list item, try its image or title if safe.",
+                            "Action not sent. Avoid retrying the same target. Read the fresh screen and use a different safe route or report missing fields."
+                            if blocked_attempts >= 2
+                            else "Recheck screen. Avoid controls, badges and counts. For a list item, try its image or title if safe.",
                         )
                     )
                     break
+                if cmd != "W":
+                    blocked_attempts = 0
                 motion_anchor, motion_count = None, 0
                 applied += 1
                 # Bound consecutive pre-dispatch failures. A long journey
