@@ -10,14 +10,30 @@ from phonedive.agent import protect
 TAOBAO = "com.taobao.taobao"
 
 
-def target(rows, cmd):
+def target(rows, cmd, size=None):
     """Only remove the exact cart label hit. Preserve all neighbouring hazards."""
     _, x, y = cmd.split()
     matches = []
     for row in rows:
         left, top, right, bottom = row["bounds"]
+        label = row["text"].replace(" ", "")
+        if label == "购物车" and size:
+            # Navigation icon directly above the text in the bottom tab bar.
+            # Require its neighbours. Do not enlarge an add-to-cart target.
+            w, h = size
+            tabs = {
+                r["text"].strip()
+                for r in rows
+                if abs(r["bounds"][1] - top) <= h * 0.012
+            }
+            if (
+                top >= h * 0.91
+                and right - left <= w * 0.14
+                and {"消息", "我的淘宝"} <= tabs
+            ):
+                top -= round(h * 0.026)
         if left <= int(x) <= right and top <= int(y) <= bottom:
-            if re.fullmatch(r"加入购物车|加购|购物车", row["text"].replace(" ", "")):
+            if re.fullmatch(r"加入购物车|加购|购物车", label):
                 matches.append(row)
     if len(matches) != 1:
         return None
@@ -49,7 +65,7 @@ class Supervisor:
 
     async def check(self, frame, rows, cmd):
         protect(rows, "F")
-        label = target(rows, cmd)
+        label = target(rows, cmd, frame.image.size)
         try:
             protect([r for r in rows if r is not label], cmd)
         except RuntimeError:

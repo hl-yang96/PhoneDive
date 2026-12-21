@@ -56,6 +56,7 @@ Tables show the latest reviewed attempt per controller on the second brief. A da
 |p3 · PhoneDive|Shop|62.6s|4.5 / 0|≥ 92,921 / 21,632 / 248|Stopped by tester after 17 visual cancellations including 15 inside an autoplay gallery. No cart writes.|
 |p3b · PhoneDive|Shop|49.4s|4.5 / 0|≥ 38,390 / 50,432 / 206|Stopped by tester. Live Photo motion repeatedly fell below the gallery detector threshold. No cart writes.|
 |p3c · PhoneDive|Shop|96.9s|13.6 / 0|≥ 88,674 / 170,880 / 683|Read five posts. Models not sufficiently identified. First Taobao tap blocked before dispatch.|
+|c3 · Codex CLI|Shop|83.6s|—|12,887 / 361,094 / 1,571|Supervisor wrongly rejected the cart navigation icon. Excluded, no writes.|
 
 Times include waits before stops. ≥ marks partial receipts. Retrospective scores are diagnostic. Adapter and device interruptions are unscored.
 

@@ -50,3 +50,21 @@ class CartTest(unittest.IsolatedAsyncioTestCase):
             self.rows[1:] = [dict(self.rows[0], text=text)]
             with self.assertRaises(RuntimeError):
                 await self.check("ADD A1")
+
+    async def test_bottom_icon_only_opens_cart(self):
+        self.frame.image = Image.new("RGB", (576, 1280))
+        self.rows = [
+            dict(text=t, bounds=[x, 1186, x + 48, 1204])
+            for t, x in (("消息", 270), ("购物车", 378), ("我的淘宝", 486))
+        ]
+        await self.check("VIEW", "T 402 1170")
+        for cmd in ("T 402 1170", "T 402 1160"):
+            with self.assertRaises(RuntimeError):
+                await self.check("ADD X1", cmd)
+        self.rows[1]["text"] = "加入购物车"
+        with self.assertRaises(RuntimeError):
+            await self.check("VIEW", "T 402 1170")
+        self.rows[1]["text"] = "购物车"
+        self.rows.append(dict(text="立即购买", bounds=[390, 1160, 425, 1175]))
+        with self.assertRaises(RuntimeError):
+            await self.check("VIEW", "T 402 1170")

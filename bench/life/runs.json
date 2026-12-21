@@ -1813,5 +1813,30 @@
         []
       ]
     ]
+  },
+  {
+    "mode": "codex",
+    "case": "soy",
+    "protocol": "life-v2",
+    "model": "gpt-6.1-terra",
+    "elapsed_s": 83.636,
+    "actions": 6,
+    "median_gap_s": 7.573,
+    "observations": 9,
+    "requests": 1,
+    "receipts": 1,
+    "input_tokens": 373981,
+    "cached_tokens": 361094,
+    "output_tokens": 1571,
+    "expired_hints": null,
+    "supervised_wait_s": 0,
+    "verdict": "adapter_error",
+    "run": "c3",
+    "revision": "0b42975",
+    "en": "Supervisor wrongly rejected the cart navigation icon. Excluded, no writes.",
+    "zh": "监督程序误拒购物车导航图标，单列接入中断，未加购。",
+    "completion": null,
+    "coverage": null,
+    "reason": "adapter_error"
   }
 ]
