@@ -226,10 +226,42 @@ async def checked_synthesis(
     event,
     controller=False,
     stream_final=False,
+    overlap=False,
 ):
-    """Spend a short independent turn checking coverage before writing a long answer."""
-    if controller or (deliberate and len(history) >= 12):
-        event("coverage_start")
+    """Only a completed, independently approved synthesis can reach the caller."""
+
+    async def write():
+        return await check_answer(
+            client,
+            model,
+            task,
+            history,
+            answer,
+            images,
+            synthesize=True,
+            stream_final=stream_final,
+            deliberate=deliberate,
+            controller=controller,
+            event=event,
+        )
+
+    if not (controller or (deliberate and len(history) >= 12)):
+        return await write()
+
+    # Only an audited last-detail transition can request overlap. Never send
+    # the operator's draft. Both calls are read-only and use a frozen snapshot.
+    draft = None
+    event("coverage_start")
+    if (
+        overlap
+        and controller
+        and stream_final
+        and answer == "ready"
+        and 1 < len(images) <= 6
+    ):
+        event("review_overlap")
+        draft = asyncio.create_task(write())
+    try:
         verdict = await check_answer(
             client,
             model,
@@ -242,6 +274,12 @@ async def checked_synthesis(
             controller=controller,
         )
         if verdict != "OK":
+            # A second safety verdict must not be converted to another
+            # browsing attempt. Drop unapproved prose without logging it.
+            if draft and verdict.startswith("MORE "):
+                other = await draft
+                if other in ("LOGIN", "STOP"):
+                    verdict = other
             if verdict == "LOGIN":
                 event("coverage_login")
             else:
@@ -249,16 +287,10 @@ async def checked_synthesis(
                     "coverage_gap" if verdict.startswith("MORE ") else "coverage_stop"
                 )
             return verdict
-    return await check_answer(
-        client,
-        model,
-        task,
-        history,
-        answer,
-        images,
-        synthesize=True,
-        stream_final=stream_final,
-        deliberate=deliberate,
-        controller=controller,
-        event=event,
-    )
+        return await draft if draft else await write()
+    finally:
+        if draft:
+            if not draft.done():
+                event("review_overlap_cancel")
+                draft.cancel()
+            await asyncio.gather(draft, return_exceptions=True)

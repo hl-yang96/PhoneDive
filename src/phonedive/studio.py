@@ -392,6 +392,7 @@ class Findings:
 
 class Console:
     meter_retired = False
+    overlap_review = False
 
     def __init__(self, p, v, page, tool, companion=None):
         self.apps = packages(p.package, companion)
@@ -729,7 +730,7 @@ class Console:
                 slow = tracks.strategy if tracks else None
                 final_model = slow.model if slow else MODEL
 
-                async def review(h, answer, images):
+                async def review(h, answer, images, *, overlap=False):
                     return await checked_synthesis(
                         client,
                         final_model,
@@ -737,11 +738,15 @@ class Console:
                         h,
                         answer,
                         images,
+                        overlap=overlap,
                         deliberate=deep,
                         controller=bool(slow),
                         stream_final=mode == "api",
                         event=self.event,
                     )
+
+                async def handoff_review(h, answer, images):
+                    return await review(h, answer, images, overlap=True)
 
                 async def closeout(h, images):
                     return await check_answer(
@@ -770,6 +775,9 @@ class Console:
                             self.steps,
                             self.event,
                             reviewer=review if use_api else None,
+                            handoff_reviewer=handoff_review
+                            if self.overlap_review and mode == "api"
+                            else None,
                             resume=use_api,
                             handoff=use_api,
                             collect=use_api,

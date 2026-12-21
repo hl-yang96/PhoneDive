@@ -82,7 +82,8 @@ class ControlTests(unittest.IsolatedAsyncioTestCase):
             "duplex",
             3,
             self.dev.event,
-            reviewer=review,
+            reviewer=AsyncMock(side_effect=AssertionError("wrong route")),
+            handoff_reviewer=review,
             tracks=self.t,
             handoff=True,
         )
@@ -99,7 +100,16 @@ class ControlTests(unittest.IsolatedAsyncioTestCase):
         plan = Mock(side_effect=AssertionError("actor must not run"))
         verdict = AsyncMock(return_value="FINAL checked")
         answer = await run(
-            self.dev, plan, "duplex", 3, self.dev.event, reviewer=verdict, tracks=self.t
+            self.dev,
+            plan,
+            "duplex",
+            3,
+            self.dev.event,
+            reviewer=verdict,
+            tracks=self.t,
+            handoff_reviewer=AsyncMock(
+                side_effect=AssertionError("not a verified transition")
+            ),
         )
         self.assertEqual(answer, "F checked")
         plan.assert_not_called()

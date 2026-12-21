@@ -669,6 +669,7 @@ async def run(
     closeout=None,
     deadline=None,
     visual_evidence=False,
+    handoff_reviewer=None,
 ):
     """Only the consumer can inject. Each generation owns a private bounded queue."""
     if tracks and (mode != "duplex" or not reviewer or hedge_after):
@@ -857,6 +858,7 @@ async def run(
                 log("resume_miss")
             reservation = None
             returning = False
+        confirmed_detail = False
         automatic = None
         if terminal_visit is not None:
             # A model request is consumed exactly once, even on a missed transition.
@@ -898,6 +900,7 @@ async def run(
                     automatic = "B2|Detail screenshot saved for analyst;"
                 else:
                     reservation = None
+                    confirmed_detail = True
                     automatic = "F ready;"
         if strategy and strategy.ready_for_review() and not automatic:
             # A current planner decision can pre-empt an unissued action.
@@ -1120,6 +1123,7 @@ async def run(
                             log("discard", reason="stale_answer")
                             break
                         origin = fresh
+                        confirmed_detail = False
                         log("review_refreshed", seq=origin.seq)
                     if stopping.is_set() or (strategy and strategy.halted):
                         return "X Stop signal received"
@@ -1153,7 +1157,15 @@ async def run(
                         log("review_start")
                         screens = [*sources, origin.image]
                         log("review_evidence", frames=len(screens))
-                        verdict = await reviewer(list(history), cmd[2:], screens)
+                        check = (
+                            handoff_reviewer
+                            if confirmed_detail
+                            and strategy
+                            and not reviews
+                            and handoff_reviewer
+                            else reviewer
+                        )
+                        verdict = await check(list(history), cmd[2:], screens)
                         reviews += 1
                         if stopping.is_set() or (strategy and strategy.halted):
                             return "X Stop signal received"

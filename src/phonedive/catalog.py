@@ -125,6 +125,7 @@ async def trial(args):
             runner = Runner(p, v, None, tool)
             runner.timeout = 145
             runner.steps = 18
+            runner.overlap_review = args.overlap_review
             runner.driver_class = Driver
             if not runner.api:
                 raise ValueError("OpenAI credentials required for review")
@@ -137,6 +138,7 @@ async def trial(args):
                 escalation=args.escalate,
                 navigation_limit=args.navigation_limit,
                 protocol="public-spec-v2",
+                overlap_review=args.overlap_review,
                 planner=MODEL,
                 previous_image=args.previous_image,
                 task_hash=hashlib.sha256(task.encode()).hexdigest(),
@@ -158,6 +160,11 @@ def main():
         "--previous-image",
         action="store_true",
         help="Include the previous committed screen with Bailian. Increases input usage.",
+    )
+    parser.add_argument(
+        "--overlap-review",
+        action="store_true",
+        help="Draft concurrently with the independent audit on short confirmed detail handoffs. May cost extra on incomplete tasks.",
     )
     parser.add_argument("--escalate", action="store_true")
     parser.add_argument(
