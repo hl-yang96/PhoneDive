@@ -1,0 +1,83 @@
+import asyncio
+import unittest
+from pathlib import Path
+from unittest.mock import AsyncMock, Mock
+
+from phonedive import studio
+
+
+class StudioTest(unittest.IsolatedAsyncioTestCase):
+    def setUp(self):
+        self.c = studio.Console(Mock(), Mock(), Mock(), "unused")
+
+    async def test_no_mouse_path(self):
+        for op in ("down", "move", "up", "wheel", "tap", "back"):
+            await self.c.bridge(op, 0.5, 0.5, 99)
+        self.c.p.adb.assert_not_called()
+        self.c.v._control.sendall.assert_not_called()
+        html = Path(studio.__file__).with_name("studio.html").read_text()
+        self.assertNotIn("onpointer", html)
+        self.assertNotIn("onwheel", html)
+
+    async def test_stop_and_single_executor(self):
+        self.c.execute = AsyncMock(side_effect=self.dummy)
+        await self.c.bridge("run", "a", "cli", False)
+        self.c.execute.assert_not_called()
+        self.c.ready = True
+        await self.c.bridge("run", "a", "cli", False)
+        await self.c.bridge("run", "b", "cli", False)
+        await asyncio.sleep(0)
+        self.c.execute.assert_awaited_once()
+        await self.c.bridge("stop")
+        await asyncio.gather(self.c.task, return_exceptions=True)
+        self.assertTrue(self.c.task.cancelled())
+
+    async def dummy(self, *args):
+        await asyncio.Event().wait()
+
+    def test_privacy(self):
+        self.assertTrue(studio.public_window("app/MainActivity"))
+        self.assertFalse(studio.public_window("app/SignInActivity"))
+        self.assertFalse(studio.public_window("app/LoginActivity"))
+
+    def test_search_parentheses(self):
+        from phonedive.duplex import parse
+
+        for cmd in ("I 影城（东店）", "I Cinema (East)"):
+            self.assertEqual(parse(cmd), (cmd, ""))
+        for cmd in ("I test;B", "I 店名\nA 0", "I $(cmd)"):
+            with self.assertRaises(ValueError):
+                parse(cmd)
+
+    async def test_switch_rejects_foreign_component_and_stale_screen(self):
+        driver = studio.StudioDriver.__new__(studio.StudioDriver)
+        driver.p = Mock(package="example.one")
+        driver.apps = ("example.one", "example.two")
+        driver.audit = asyncio.Future()
+        driver.audit.set_result([{"text": "公开信息"}])
+        driver.valid = AsyncMock(return_value=False)
+        driver.p.adb.return_value = b"other.pkg/.Main"
+        with self.assertRaisesRegex(RuntimeError, "unavailable"):
+            await driver.act(None, "A 1")
+        driver.p.adb.return_value = b"example.two/.Main"
+        self.assertFalse(await driver.act(None, "A 1"))
+        self.assertEqual(driver.p.package, "example.one")
+        self.assertEqual(driver.p.adb.call_count, 2)
+        driver.apps = ("example.one",)
+        with self.assertRaisesRegex(RuntimeError, "unauthorized"):
+            await driver.act(None, "A 1")
+
+    def test_two_rotating_banners(self):
+        from PIL import Image, ImageDraw
+
+        from phonedive.duplex import Frame, changed, interrupt
+
+        a = Frame(1, 1, Image.new("RGB", (288, 576), "white"), "same")
+        b = Frame(2, 2, a.image.copy(), "same")
+        draw = ImageDraw.Draw(b.image)
+        for y in (62, 354):
+            draw.rectangle((0, y, 105, y + 66), "black")
+        self.assertFalse(interrupt(a, b))
+        self.assertTrue(changed(a, b, "T 42 82"))
+        self.assertTrue(changed(a, b, "I abc"))
+        self.assertTrue(changed(a, b, "B"))

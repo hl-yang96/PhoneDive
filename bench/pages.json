@@ -1,0 +1,7592 @@
+{
+  "fling42": {
+    "result": {
+      "seconds": 4.829,
+      "read_count": 24,
+      "gaps": 2,
+      "top": [
+        [
+          1560,
+          1106,
+          2121
+        ],
+        [
+          1960,
+          1106,
+          2123
+        ],
+        [
+          2120,
+          1106,
+          2122
+        ]
+      ],
+      "drag_ms": 0,
+      "settle_ms": 0,
+      "observe": 0.1,
+      "settled": 0,
+      "read": 0.166,
+      "move": 3.015
+    },
+    "events": [
+      {
+        "t": 0.83,
+        "event": "observe",
+        "leg": 1,
+        "turn": 0
+      },
+      {
+        "t": 0.853,
+        "event": "read",
+        "ids": [
+          1101,
+          1102,
+          1103,
+          1104,
+          1105,
+          1106
+        ],
+        "overlap": 0
+      },
+      {
+        "t": 0.9,
+        "event": "move"
+      },
+      {
+        "t": 2.421,
+        "event": "released_and_waited"
+      },
+      {
+        "t": 2.481,
+        "event": "observe",
+        "leg": 1,
+        "turn": 1
+      },
+      {
+        "t": 2.506,
+        "event": "read",
+        "ids": [
+          1119,
+          1120,
+          1121,
+          1122,
+          1123,
+          1124
+        ],
+        "overlap": 0
+      },
+      {
+        "t": 2.55,
+        "event": "return_tab"
+      },
+      {
+        "t": 3.07,
+        "event": "observe",
+        "leg": 2,
+        "turn": 0
+      },
+      {
+        "t": 3.097,
+        "event": "read",
+        "ids": [
+          2101,
+          2102,
+          2103,
+          2104,
+          2105,
+          2106
+        ],
+        "overlap": 0
+      },
+      {
+        "t": 3.171,
+        "event": "move"
+      },
+      {
+        "t": 4.665,
+        "event": "released_and_waited"
+      },
+      {
+        "t": 4.726,
+        "event": "observe",
+        "leg": 2,
+        "turn": 1
+      },
+      {
+        "t": 4.751,
+        "event": "read",
+        "ids": [
+          2119,
+          2120,
+          2121,
+          2122,
+          2123,
+          2124
+        ],
+        "overlap": 0
+      },
+      {
+        "t": 4.752,
+        "event": "answer",
+        "top": [
+          [
+            1560,
+            1106,
+            2121
+          ],
+          [
+            1960,
+            1106,
+            2123
+          ],
+          [
+            2120,
+            1106,
+            2122
+          ]
+        ],
+        "count": 24,
+        "gaps": 2
+      },
+      {
+        "t": 4.829,
+        "event": "end"
+      }
+    ]
+  },
+  "fling73": {
+    "result": {
+      "seconds": 4.712,
+      "read_count": 24,
+      "gaps": 2,
+      "top": [
+        [
+          3120,
+          1120,
+          2122
+        ],
+        [
+          3460,
+          1106,
+          2122
+        ],
+        [
+          3940,
+          1120,
+          2119
+        ]
+      ],
+      "drag_ms": 0,
+      "settle_ms": 0,
+      "observe": 0.085,
+      "settled": 0,
+      "read": 0.159,
+      "move": 2.986
+    },
+    "events": [
+      {
+        "t": 0.792,
+        "event": "observe",
+        "leg": 1,
+        "turn": 0
+      },
+      {
+        "t": 0.803,
+        "event": "read",
+        "ids": [
+          1101,
+          1102,
+          1103,
+          1104,
+          1105,
+          1106
+        ],
+        "overlap": 0
+      },
+      {
+        "t": 0.853,
+        "event": "move"
+      },
+      {
+        "t": 2.32,
+        "event": "released_and_waited"
+      },
+      {
+        "t": 2.375,
+        "event": "observe",
+        "leg": 1,
+        "turn": 1
+      },
+      {
+        "t": 2.396,
+        "event": "read",
+        "ids": [
+          1119,
+          1120,
+          1121,
+          1122,
+          1123,
+          1124
+        ],
+        "overlap": 0
+      },
+      {
+        "t": 2.44,
+        "event": "return_tab"
+      },
+      {
+        "t": 2.956,
+        "event": "observe",
+        "leg": 2,
+        "turn": 0
+      },
+      {
+        "t": 2.985,
+        "event": "read",
+        "ids": [
+          2101,
+          2102,
+          2103,
+          2104,
+          2105,
+          2106
+        ],
+        "overlap": 0
+      },
+      {
+        "t": 3.05,
+        "event": "move"
+      },
+      {
+        "t": 4.569,
+        "event": "released_and_waited"
+      },
+      {
+        "t": 4.631,
+        "event": "observe",
+        "leg": 2,
+        "turn": 1
+      },
+      {
+        "t": 4.655,
+        "event": "read",
+        "ids": [
+          2119,
+          2120,
+          2121,
+          2122,
+          2123,
+          2124
+        ],
+        "overlap": 0
+      },
+      {
+        "t": 4.655,
+        "event": "answer",
+        "top": [
+          [
+            3120,
+            1120,
+            2122
+          ],
+          [
+            3460,
+            1106,
+            2122
+          ],
+          [
+            3940,
+            1120,
+            2119
+          ]
+        ],
+        "count": 24,
+        "gaps": 2
+      },
+      {
+        "t": 4.712,
+        "event": "end"
+      }
+    ]
+  },
+  "fling91": {
+    "result": {
+      "seconds": 4.794,
+      "read_count": 24,
+      "gaps": 2,
+      "top": [
+        [
+          2260,
+          1120,
+          2120
+        ],
+        [
+          2280,
+          1120,
+          2121
+        ],
+        [
+          2700,
+          1120,
+          2122
+        ]
+      ],
+      "drag_ms": 0,
+      "settle_ms": 0,
+      "observe": 0.103,
+      "settled": 0,
+      "read": 0.165,
+      "move": 3.007
+    },
+    "events": [
+      {
+        "t": 0.841,
+        "event": "observe",
+        "leg": 1,
+        "turn": 0
+      },
+      {
+        "t": 0.863,
+        "event": "read",
+        "ids": [
+          1101,
+          1102,
+          1103,
+          1104,
+          1105,
+          1106
+        ],
+        "overlap": 0
+      },
+      {
+        "t": 0.916,
+        "event": "move"
+      },
+      {
+        "t": 2.409,
+        "event": "released_and_waited"
+      },
+      {
+        "t": 2.465,
+        "event": "observe",
+        "leg": 1,
+        "turn": 1
+      },
+      {
+        "t": 2.491,
+        "event": "read",
+        "ids": [
+          1119,
+          1120,
+          1121,
+          1122,
+          1123,
+          1124
+        ],
+        "overlap": 0
+      },
+      {
+        "t": 2.537,
+        "event": "return_tab"
+      },
+      {
+        "t": 3.043,
+        "event": "observe",
+        "leg": 2,
+        "turn": 0
+      },
+      {
+        "t": 3.072,
+        "event": "read",
+        "ids": [
+          2101,
+          2102,
+          2103,
+          2104,
+          2105,
+          2106
+        ],
+        "overlap": 0
+      },
+      {
+        "t": 3.137,
+        "event": "move"
+      },
+      {
+        "t": 4.651,
+        "event": "released_and_waited"
+      },
+      {
+        "t": 4.708,
+        "event": "observe",
+        "leg": 2,
+        "turn": 1
+      },
+      {
+        "t": 4.734,
+        "event": "read",
+        "ids": [
+          2119,
+          2120,
+          2121,
+          2122,
+          2123,
+          2124
+        ],
+        "overlap": 0
+      },
+      {
+        "t": 4.735,
+        "event": "answer",
+        "top": [
+          [
+            2260,
+            1120,
+            2120
+          ],
+          [
+            2280,
+            1120,
+            2121
+          ],
+          [
+            2700,
+            1120,
+            2122
+          ]
+        ],
+        "count": 24,
+        "gaps": 2
+      },
+      {
+        "t": 4.794,
+        "event": "end"
+      }
+    ]
+  },
+  "png42": {
+    "result": {
+      "seconds": 11.775,
+      "read_count": 48,
+      "gaps": 0,
+      "top": [
+        [
+          1560,
+          1106,
+          2121
+        ],
+        [
+          1820,
+          1108,
+          2121
+        ],
+        [
+          1960,
+          1106,
+          2123
+        ]
+      ],
+      "drag_ms": 2727,
+      "settle_ms": 1216,
+      "observe": 4.955,
+      "settled": 0.779,
+      "read": 0.675,
+      "move": 3.944
+    },
+    "events": [
+      {
+        "t": 0.804,
+        "event": "observe",
+        "leg": 1,
+        "turn": 0
+      },
+      {
+        "t": 1.16,
+        "event": "read",
+        "ids": [
+          1101,
+          1102,
+          1103,
+          1104,
+          1105,
+          1106
+        ],
+        "overlap": 0
+      },
+      {
+        "t": 1.218,
+        "event": "move"
+      },
+      {
+        "t": 1.578,
+        "event": "settled",
+        "drag_ms": 267,
+        "settle_ms": 93,
+        "frame": 18
+      },
+      {
+        "t": 1.64,
+        "event": "observe",
+        "leg": 1,
+        "turn": 1
+      },
+      {
+        "t": 2.047,
+        "event": "read",
+        "ids": [
+          1105,
+          1106,
+          1107,
+          1108,
+          1109,
+          1110
+        ],
+        "overlap": 2
+      },
+      {
+        "t": 2.105,
+        "event": "move"
+      },
+      {
+        "t": 2.523,
+        "event": "settled",
+        "drag_ms": 270,
+        "settle_ms": 148,
+        "frame": 29
+      },
+      {
+        "t": 2.608,
+        "event": "observe",
+        "leg": 1,
+        "turn": 2
+      },
+      {
+        "t": 3.031,
+        "event": "read",
+        "ids": [
+          1108,
+          1109,
+          1110,
+          1111,
+          1112,
+          1113
+        ],
+        "overlap": 3
+      },
+      {
+        "t": 3.091,
+        "event": "move"
+      },
+      {
+        "t": 3.512,
+        "event": "settled",
+        "drag_ms": 283,
+        "settle_ms": 138,
+        "frame": 42
+      },
+      {
+        "t": 3.593,
+        "event": "observe",
+        "leg": 1,
+        "turn": 3
+      },
+      {
+        "t": 4.012,
+        "event": "read",
+        "ids": [
+          1112,
+          1113,
+          1114,
+          1115,
+          1116,
+          1117
+        ],
+        "overlap": 2
+      },
+      {
+        "t": 4.074,
+        "event": "move"
+      },
+      {
+        "t": 4.451,
+        "event": "settled",
+        "drag_ms": 266,
+        "settle_ms": 110,
+        "frame": 51
+      },
+      {
+        "t": 4.521,
+        "event": "observe",
+        "leg": 1,
+        "turn": 4
+      },
+      {
+        "t": 4.914,
+        "event": "read",
+        "ids": [
+          1115,
+          1116,
+          1117,
+          1118,
+          1119,
+          1120
+        ],
+        "overlap": 3
+      },
+      {
+        "t": 4.972,
+        "event": "move"
+      },
+      {
+        "t": 5.39,
+        "event": "settled",
+        "drag_ms": 277,
+        "settle_ms": 141,
+        "frame": 62
+      },
+      {
+        "t": 5.474,
+        "event": "observe",
+        "leg": 1,
+        "turn": 5
+      },
+      {
+        "t": 5.904,
+        "event": "read",
+        "ids": [
+          1119,
+          1120,
+          1121,
+          1122,
+          1123,
+          1124
+        ],
+        "overlap": 2
+      },
+      {
+        "t": 5.97,
+        "event": "return_tab"
+      },
+      {
+        "t": 6.519,
+        "event": "observe",
+        "leg": 2,
+        "turn": 0
+      },
+      {
+        "t": 6.958,
+        "event": "read",
+        "ids": [
+          2101,
+          2102,
+          2103,
+          2104,
+          2105,
+          2106
+        ],
+        "overlap": 0
+      },
+      {
+        "t": 7.025,
+        "event": "move"
+      },
+      {
+        "t": 7.398,
+        "event": "settled",
+        "drag_ms": 268,
+        "settle_ms": 105,
+        "frame": 87
+      },
+      {
+        "t": 7.471,
+        "event": "observe",
+        "leg": 2,
+        "turn": 1
+      },
+      {
+        "t": 7.882,
+        "event": "read",
+        "ids": [
+          2105,
+          2106,
+          2107,
+          2108,
+          2109,
+          2110
+        ],
+        "overlap": 2
+      },
+      {
+        "t": 7.949,
+        "event": "move"
+      },
+      {
+        "t": 8.324,
+        "event": "settled",
+        "drag_ms": 263,
+        "settle_ms": 111,
+        "frame": 99
+      },
+      {
+        "t": 8.402,
+        "event": "observe",
+        "leg": 2,
+        "turn": 2
+      },
+      {
+        "t": 8.826,
+        "event": "read",
+        "ids": [
+          2108,
+          2109,
+          2110,
+          2111,
+          2112,
+          2113
+        ],
+        "overlap": 3
+      },
+      {
+        "t": 8.885,
+        "event": "move"
+      },
+      {
+        "t": 9.256,
+        "event": "settled",
+        "drag_ms": 264,
+        "settle_ms": 107,
+        "frame": 111
+      },
+      {
+        "t": 9.32,
+        "event": "observe",
+        "leg": 2,
+        "turn": 3
+      },
+      {
+        "t": 9.766,
+        "event": "read",
+        "ids": [
+          2112,
+          2113,
+          2114,
+          2115,
+          2116,
+          2117
+        ],
+        "overlap": 2
+      },
+      {
+        "t": 9.823,
+        "event": "move"
+      },
+      {
+        "t": 10.231,
+        "event": "settled",
+        "drag_ms": 287,
+        "settle_ms": 121,
+        "frame": 124
+      },
+      {
+        "t": 10.323,
+        "event": "observe",
+        "leg": 2,
+        "turn": 4
+      },
+      {
+        "t": 10.706,
+        "event": "read",
+        "ids": [
+          2115,
+          2116,
+          2117,
+          2118,
+          2119,
+          2120
+        ],
+        "overlap": 3
+      },
+      {
+        "t": 10.769,
+        "event": "move"
+      },
+      {
+        "t": 11.192,
+        "event": "settled",
+        "drag_ms": 282,
+        "settle_ms": 142,
+        "frame": 137
+      },
+      {
+        "t": 11.282,
+        "event": "observe",
+        "leg": 2,
+        "turn": 5
+      },
+      {
+        "t": 11.706,
+        "event": "read",
+        "ids": [
+          2119,
+          2120,
+          2121,
+          2122,
+          2123,
+          2124
+        ],
+        "overlap": 2
+      },
+      {
+        "t": 11.706,
+        "event": "answer",
+        "top": [
+          [
+            1560,
+            1106,
+            2121
+          ],
+          [
+            1820,
+            1108,
+            2121
+          ],
+          [
+            1960,
+            1106,
+            2123
+          ]
+        ],
+        "count": 48,
+        "gaps": 0
+      },
+      {
+        "t": 11.775,
+        "event": "end"
+      }
+    ]
+  },
+  "png73": {
+    "result": {
+      "seconds": 11.604,
+      "read_count": 48,
+      "gaps": 0,
+      "top": [
+        [
+          1780,
+          1107,
+          2118
+        ],
+        [
+          1840,
+          1109,
+          2118
+        ],
+        [
+          1960,
+          1112,
+          2118
+        ]
+      ],
+      "drag_ms": 2637,
+      "settle_ms": 1183,
+      "observe": 4.978,
+      "settled": 0.741,
+      "read": 0.674,
+      "move": 3.819
+    },
+    "events": [
+      {
+        "t": 0.784,
+        "event": "observe",
+        "leg": 1,
+        "turn": 0
+      },
+      {
+        "t": 1.213,
+        "event": "read",
+        "ids": [
+          1101,
+          1102,
+          1103,
+          1104,
+          1105,
+          1106
+        ],
+        "overlap": 0
+      },
+      {
+        "t": 1.269,
+        "event": "move"
+      },
+      {
+        "t": 1.692,
+        "event": "settled",
+        "drag_ms": 279,
+        "settle_ms": 145,
+        "frame": 19
+      },
+      {
+        "t": 1.779,
+        "event": "observe",
+        "leg": 1,
+        "turn": 1
+      },
+      {
+        "t": 2.195,
+        "event": "read",
+        "ids": [
+          1105,
+          1106,
+          1107,
+          1108,
+          1109,
+          1110
+        ],
+        "overlap": 2
+      },
+      {
+        "t": 2.26,
+        "event": "move"
+      },
+      {
+        "t": 2.615,
+        "event": "settled",
+        "drag_ms": 252,
+        "settle_ms": 102,
+        "frame": 31
+      },
+      {
+        "t": 2.679,
+        "event": "observe",
+        "leg": 1,
+        "turn": 2
+      },
+      {
+        "t": 3.105,
+        "event": "read",
+        "ids": [
+          1108,
+          1109,
+          1110,
+          1111,
+          1112,
+          1113
+        ],
+        "overlap": 3
+      },
+      {
+        "t": 3.169,
+        "event": "move"
+      },
+      {
+        "t": 3.524,
+        "event": "settled",
+        "drag_ms": 242,
+        "settle_ms": 113,
+        "frame": 42
+      },
+      {
+        "t": 3.599,
+        "event": "observe",
+        "leg": 1,
+        "turn": 3
+      },
+      {
+        "t": 4.034,
+        "event": "read",
+        "ids": [
+          1112,
+          1113,
+          1114,
+          1115,
+          1116,
+          1117
+        ],
+        "overlap": 2
+      },
+      {
+        "t": 4.093,
+        "event": "move"
+      },
+      {
+        "t": 4.468,
+        "event": "settled",
+        "drag_ms": 257,
+        "settle_ms": 118,
+        "frame": 51
+      },
+      {
+        "t": 4.531,
+        "event": "observe",
+        "leg": 1,
+        "turn": 4
+      },
+      {
+        "t": 4.935,
+        "event": "read",
+        "ids": [
+          1115,
+          1116,
+          1117,
+          1118,
+          1119,
+          1120
+        ],
+        "overlap": 3
+      },
+      {
+        "t": 4.995,
+        "event": "move"
+      },
+      {
+        "t": 5.373,
+        "event": "settled",
+        "drag_ms": 261,
+        "settle_ms": 117,
+        "frame": 64
+      },
+      {
+        "t": 5.447,
+        "event": "observe",
+        "leg": 1,
+        "turn": 5
+      },
+      {
+        "t": 5.873,
+        "event": "read",
+        "ids": [
+          1119,
+          1120,
+          1121,
+          1122,
+          1123,
+          1124
+        ],
+        "overlap": 2
+      },
+      {
+        "t": 5.932,
+        "event": "return_tab"
+      },
+      {
+        "t": 6.479,
+        "event": "observe",
+        "leg": 2,
+        "turn": 0
+      },
+      {
+        "t": 6.909,
+        "event": "read",
+        "ids": [
+          2101,
+          2102,
+          2103,
+          2104,
+          2105,
+          2106
+        ],
+        "overlap": 0
+      },
+      {
+        "t": 6.971,
+        "event": "move"
+      },
+      {
+        "t": 7.326,
+        "event": "settled",
+        "drag_ms": 253,
+        "settle_ms": 102,
+        "frame": 86
+      },
+      {
+        "t": 7.397,
+        "event": "observe",
+        "leg": 2,
+        "turn": 1
+      },
+      {
+        "t": 7.821,
+        "event": "read",
+        "ids": [
+          2105,
+          2106,
+          2107,
+          2108,
+          2109,
+          2110
+        ],
+        "overlap": 2
+      },
+      {
+        "t": 7.883,
+        "event": "move"
+      },
+      {
+        "t": 8.263,
+        "event": "settled",
+        "drag_ms": 274,
+        "settle_ms": 106,
+        "frame": 98
+      },
+      {
+        "t": 8.343,
+        "event": "observe",
+        "leg": 2,
+        "turn": 2
+      },
+      {
+        "t": 8.72,
+        "event": "read",
+        "ids": [
+          2108,
+          2109,
+          2110,
+          2111,
+          2112,
+          2113
+        ],
+        "overlap": 3
+      },
+      {
+        "t": 8.782,
+        "event": "move"
+      },
+      {
+        "t": 9.2,
+        "event": "settled",
+        "drag_ms": 281,
+        "settle_ms": 137,
+        "frame": 111
+      },
+      {
+        "t": 9.263,
+        "event": "observe",
+        "leg": 2,
+        "turn": 3
+      },
+      {
+        "t": 9.644,
+        "event": "read",
+        "ids": [
+          2112,
+          2113,
+          2114,
+          2115,
+          2116,
+          2117
+        ],
+        "overlap": 2
+      },
+      {
+        "t": 9.71,
+        "event": "move"
+      },
+      {
+        "t": 10.083,
+        "event": "settled",
+        "drag_ms": 278,
+        "settle_ms": 95,
+        "frame": 122
+      },
+      {
+        "t": 10.163,
+        "event": "observe",
+        "leg": 2,
+        "turn": 4
+      },
+      {
+        "t": 10.589,
+        "event": "read",
+        "ids": [
+          2115,
+          2116,
+          2117,
+          2118,
+          2119,
+          2120
+        ],
+        "overlap": 3
+      },
+      {
+        "t": 10.647,
+        "event": "move"
+      },
+      {
+        "t": 11.054,
+        "event": "settled",
+        "drag_ms": 260,
+        "settle_ms": 148,
+        "frame": 133
+      },
+      {
+        "t": 11.138,
+        "event": "observe",
+        "leg": 2,
+        "turn": 5
+      },
+      {
+        "t": 11.542,
+        "event": "read",
+        "ids": [
+          2119,
+          2120,
+          2121,
+          2122,
+          2123,
+          2124
+        ],
+        "overlap": 2
+      },
+      {
+        "t": 11.543,
+        "event": "answer",
+        "top": [
+          [
+            1780,
+            1107,
+            2118
+          ],
+          [
+            1840,
+            1109,
+            2118
+          ],
+          [
+            1960,
+            1112,
+            2118
+          ]
+        ],
+        "count": 48,
+        "gaps": 0
+      },
+      {
+        "t": 11.604,
+        "event": "end"
+      }
+    ]
+  },
+  "png91": {
+    "result": {
+      "seconds": 11.96,
+      "read_count": 48,
+      "gaps": 0,
+      "top": [
+        [
+          1900,
+          1117,
+          2116
+        ],
+        [
+          1940,
+          1117,
+          2118
+        ],
+        [
+          1960,
+          1120,
+          2117
+        ]
+      ],
+      "drag_ms": 2714,
+      "settle_ms": 1357,
+      "observe": 4.949,
+      "settled": 0.781,
+      "read": 0.686,
+      "move": 4.076
+    },
+    "events": [
+      {
+        "t": 0.854,
+        "event": "observe",
+        "leg": 1,
+        "turn": 0
+      },
+      {
+        "t": 1.246,
+        "event": "read",
+        "ids": [
+          1101,
+          1102,
+          1103,
+          1104,
+          1105,
+          1106
+        ],
+        "overlap": 0
+      },
+      {
+        "t": 1.335,
+        "event": "move"
+      },
+      {
+        "t": 1.705,
+        "event": "settled",
+        "drag_ms": 262,
+        "settle_ms": 107,
+        "frame": 18
+      },
+      {
+        "t": 1.784,
+        "event": "observe",
+        "leg": 1,
+        "turn": 1
+      },
+      {
+        "t": 2.192,
+        "event": "read",
+        "ids": [
+          1105,
+          1106,
+          1107,
+          1108,
+          1109,
+          1110
+        ],
+        "overlap": 2
+      },
+      {
+        "t": 2.256,
+        "event": "move"
+      },
+      {
+        "t": 2.678,
+        "event": "settled",
+        "drag_ms": 286,
+        "settle_ms": 136,
+        "frame": 31
+      },
+      {
+        "t": 2.758,
+        "event": "observe",
+        "leg": 1,
+        "turn": 2
+      },
+      {
+        "t": 3.147,
+        "event": "read",
+        "ids": [
+          1108,
+          1109,
+          1110,
+          1111,
+          1112,
+          1113
+        ],
+        "overlap": 3
+      },
+      {
+        "t": 3.207,
+        "event": "move"
+      },
+      {
+        "t": 3.606,
+        "event": "settled",
+        "drag_ms": 273,
+        "settle_ms": 125,
+        "frame": 44
+      },
+      {
+        "t": 3.689,
+        "event": "observe",
+        "leg": 1,
+        "turn": 3
+      },
+      {
+        "t": 4.088,
+        "event": "read",
+        "ids": [
+          1112,
+          1113,
+          1114,
+          1115,
+          1116,
+          1117
+        ],
+        "overlap": 2
+      },
+      {
+        "t": 4.14,
+        "event": "move"
+      },
+      {
+        "t": 4.624,
+        "event": "settled",
+        "drag_ms": 270,
+        "settle_ms": 214,
+        "frame": 54
+      },
+      {
+        "t": 4.694,
+        "event": "observe",
+        "leg": 1,
+        "turn": 4
+      },
+      {
+        "t": 5.123,
+        "event": "read",
+        "ids": [
+          1115,
+          1116,
+          1117,
+          1118,
+          1119,
+          1120
+        ],
+        "overlap": 3
+      },
+      {
+        "t": 5.177,
+        "event": "move"
+      },
+      {
+        "t": 5.587,
+        "event": "settled",
+        "drag_ms": 264,
+        "settle_ms": 145,
+        "frame": 68
+      },
+      {
+        "t": 5.673,
+        "event": "observe",
+        "leg": 1,
+        "turn": 5
+      },
+      {
+        "t": 6.102,
+        "event": "read",
+        "ids": [
+          1119,
+          1120,
+          1121,
+          1122,
+          1123,
+          1124
+        ],
+        "overlap": 2
+      },
+      {
+        "t": 6.157,
+        "event": "return_tab"
+      },
+      {
+        "t": 6.715,
+        "event": "observe",
+        "leg": 2,
+        "turn": 0
+      },
+      {
+        "t": 7.133,
+        "event": "read",
+        "ids": [
+          2101,
+          2102,
+          2103,
+          2104,
+          2105,
+          2106
+        ],
+        "overlap": 0
+      },
+      {
+        "t": 7.196,
+        "event": "move"
+      },
+      {
+        "t": 7.571,
+        "event": "settled",
+        "drag_ms": 271,
+        "settle_ms": 104,
+        "frame": 90
+      },
+      {
+        "t": 7.65,
+        "event": "observe",
+        "leg": 2,
+        "turn": 1
+      },
+      {
+        "t": 8.067,
+        "event": "read",
+        "ids": [
+          2105,
+          2106,
+          2107,
+          2108,
+          2109,
+          2110
+        ],
+        "overlap": 2
+      },
+      {
+        "t": 8.133,
+        "event": "move"
+      },
+      {
+        "t": 8.53,
+        "event": "settled",
+        "drag_ms": 270,
+        "settle_ms": 126,
+        "frame": 102
+      },
+      {
+        "t": 8.608,
+        "event": "observe",
+        "leg": 2,
+        "turn": 2
+      },
+      {
+        "t": 9.031,
+        "event": "read",
+        "ids": [
+          2108,
+          2109,
+          2110,
+          2111,
+          2112,
+          2113
+        ],
+        "overlap": 3
+      },
+      {
+        "t": 9.09,
+        "event": "move"
+      },
+      {
+        "t": 9.505,
+        "event": "settled",
+        "drag_ms": 277,
+        "settle_ms": 137,
+        "frame": 115
+      },
+      {
+        "t": 9.589,
+        "event": "observe",
+        "leg": 2,
+        "turn": 3
+      },
+      {
+        "t": 9.992,
+        "event": "read",
+        "ids": [
+          2112,
+          2113,
+          2114,
+          2115,
+          2116,
+          2117
+        ],
+        "overlap": 2
+      },
+      {
+        "t": 10.056,
+        "event": "move"
+      },
+      {
+        "t": 10.477,
+        "event": "settled",
+        "drag_ms": 280,
+        "settle_ms": 141,
+        "frame": 127
+      },
+      {
+        "t": 10.558,
+        "event": "observe",
+        "leg": 2,
+        "turn": 4
+      },
+      {
+        "t": 10.99,
+        "event": "read",
+        "ids": [
+          2115,
+          2116,
+          2117,
+          2118,
+          2119,
+          2120
+        ],
+        "overlap": 3
+      },
+      {
+        "t": 11.05,
+        "event": "move"
+      },
+      {
+        "t": 11.433,
+        "event": "settled",
+        "drag_ms": 261,
+        "settle_ms": 122,
+        "frame": 140
+      },
+      {
+        "t": 11.494,
+        "event": "observe",
+        "leg": 2,
+        "turn": 5
+      },
+      {
+        "t": 11.904,
+        "event": "read",
+        "ids": [
+          2119,
+          2120,
+          2121,
+          2122,
+          2123,
+          2124
+        ],
+        "overlap": 2
+      },
+      {
+        "t": 11.904,
+        "event": "answer",
+        "top": [
+          [
+            1900,
+            1117,
+            2116
+          ],
+          [
+            1940,
+            1117,
+            2118
+          ],
+          [
+            1960,
+            1120,
+            2117
+          ]
+        ],
+        "count": 48,
+        "gaps": 0
+      },
+      {
+        "t": 11.96,
+        "event": "end"
+      }
+    ]
+  },
+  "vlm42": {
+    "result": {
+      "seconds": 10.947,
+      "read_count": 48,
+      "gaps": 0,
+      "top": [
+        [
+          1560,
+          1106,
+          2121
+        ],
+        [
+          1820,
+          1108,
+          2121
+        ],
+        [
+          1960,
+          1106,
+          2123
+        ]
+      ],
+      "drag_ms": 3247,
+      "settle_ms": 1515,
+      "observe": 0.357,
+      "settled": 0.963,
+      "read": 1.853,
+      "move": 4.766
+    },
+    "events": [
+      {
+        "t": 0.731,
+        "event": "loaded"
+      },
+      {
+        "t": 1.519,
+        "event": "observe",
+        "leg": 1,
+        "turn": 0
+      },
+      {
+        "t": 1.542,
+        "event": "read",
+        "ids": [
+          1101,
+          1102,
+          1103,
+          1104,
+          1105,
+          1106
+        ],
+        "overlap": 0
+      },
+      {
+        "t": 1.721,
+        "event": "decision",
+        "action": "N"
+      },
+      {
+        "t": 1.792,
+        "event": "move"
+      },
+      {
+        "t": 2.199,
+        "event": "settled",
+        "drag_ms": 281,
+        "settle_ms": 125,
+        "frame": 12
+      },
+      {
+        "t": 2.284,
+        "event": "observe",
+        "leg": 1,
+        "turn": 1
+      },
+      {
+        "t": 2.31,
+        "event": "read",
+        "ids": [
+          1105,
+          1106,
+          1107,
+          1108,
+          1109,
+          1110
+        ],
+        "overlap": 2
+      },
+      {
+        "t": 2.414,
+        "event": "decision",
+        "action": "N"
+      },
+      {
+        "t": 2.487,
+        "event": "move"
+      },
+      {
+        "t": 2.858,
+        "event": "settled",
+        "drag_ms": 263,
+        "settle_ms": 107,
+        "frame": 22
+      },
+      {
+        "t": 2.935,
+        "event": "observe",
+        "leg": 1,
+        "turn": 2
+      },
+      {
+        "t": 2.96,
+        "event": "read",
+        "ids": [
+          1108,
+          1109,
+          1110,
+          1111,
+          1112,
+          1113
+        ],
+        "overlap": 3
+      },
+      {
+        "t": 3.103,
+        "event": "decision",
+        "action": "N"
+      },
+      {
+        "t": 3.176,
+        "event": "move"
+      },
+      {
+        "t": 3.585,
+        "event": "settled",
+        "drag_ms": 273,
+        "settle_ms": 136,
+        "frame": 31
+      },
+      {
+        "t": 3.665,
+        "event": "observe",
+        "leg": 1,
+        "turn": 3
+      },
+      {
+        "t": 3.691,
+        "event": "read",
+        "ids": [
+          1112,
+          1113,
+          1114,
+          1115,
+          1116,
+          1117
+        ],
+        "overlap": 2
+      },
+      {
+        "t": 3.796,
+        "event": "decision",
+        "action": "N"
+      },
+      {
+        "t": 3.869,
+        "event": "move"
+      },
+      {
+        "t": 4.236,
+        "event": "settled",
+        "drag_ms": 260,
+        "settle_ms": 107,
+        "frame": 41
+      },
+      {
+        "t": 4.301,
+        "event": "observe",
+        "leg": 1,
+        "turn": 4
+      },
+      {
+        "t": 4.325,
+        "event": "read",
+        "ids": [
+          1115,
+          1116,
+          1117,
+          1118,
+          1119,
+          1120
+        ],
+        "overlap": 3
+      },
+      {
+        "t": 4.464,
+        "event": "decision",
+        "action": "N"
+      },
+      {
+        "t": 4.513,
+        "event": "move"
+      },
+      {
+        "t": 4.93,
+        "event": "settled",
+        "drag_ms": 276,
+        "settle_ms": 141,
+        "frame": 51
+      },
+      {
+        "t": 5.021,
+        "event": "observe",
+        "leg": 1,
+        "turn": 5
+      },
+      {
+        "t": 5.047,
+        "event": "read",
+        "ids": [
+          1119,
+          1120,
+          1121,
+          1122,
+          1123,
+          1124
+        ],
+        "overlap": 2
+      },
+      {
+        "t": 5.19,
+        "event": "decision",
+        "action": "N"
+      },
+      {
+        "t": 5.263,
+        "event": "move"
+      },
+      {
+        "t": 5.658,
+        "event": "settled",
+        "drag_ms": 262,
+        "settle_ms": 133,
+        "frame": 60
+      },
+      {
+        "t": 5.732,
+        "event": "observe",
+        "leg": 1,
+        "turn": 6
+      },
+      {
+        "t": 5.756,
+        "event": "read",
+        "ids": [
+          1119,
+          1120,
+          1121,
+          1122,
+          1123,
+          1124
+        ],
+        "overlap": 6
+      },
+      {
+        "t": 5.867,
+        "event": "decision",
+        "action": "R"
+      },
+      {
+        "t": 5.932,
+        "event": "return_tab"
+      },
+      {
+        "t": 6.474,
+        "event": "observe",
+        "leg": 2,
+        "turn": 0
+      },
+      {
+        "t": 6.499,
+        "event": "read",
+        "ids": [
+          2101,
+          2102,
+          2103,
+          2104,
+          2105,
+          2106
+        ],
+        "overlap": 0
+      },
+      {
+        "t": 6.64,
+        "event": "decision",
+        "action": "N"
+      },
+      {
+        "t": 6.704,
+        "event": "move"
+      },
+      {
+        "t": 7.112,
+        "event": "settled",
+        "drag_ms": 277,
+        "settle_ms": 131,
+        "frame": 78
+      },
+      {
+        "t": 7.182,
+        "event": "observe",
+        "leg": 2,
+        "turn": 1
+      },
+      {
+        "t": 7.208,
+        "event": "read",
+        "ids": [
+          2105,
+          2106,
+          2107,
+          2108,
+          2109,
+          2110
+        ],
+        "overlap": 2
+      },
+      {
+        "t": 7.351,
+        "event": "decision",
+        "action": "N"
+      },
+      {
+        "t": 7.419,
+        "event": "move"
+      },
+      {
+        "t": 7.821,
+        "event": "settled",
+        "drag_ms": 267,
+        "settle_ms": 135,
+        "frame": 88
+      },
+      {
+        "t": 7.914,
+        "event": "observe",
+        "leg": 2,
+        "turn": 2
+      },
+      {
+        "t": 7.94,
+        "event": "read",
+        "ids": [
+          2108,
+          2109,
+          2110,
+          2111,
+          2112,
+          2113
+        ],
+        "overlap": 3
+      },
+      {
+        "t": 8.086,
+        "event": "decision",
+        "action": "N"
+      },
+      {
+        "t": 8.146,
+        "event": "move"
+      },
+      {
+        "t": 8.546,
+        "event": "settled",
+        "drag_ms": 270,
+        "settle_ms": 130,
+        "frame": 98
+      },
+      {
+        "t": 8.636,
+        "event": "observe",
+        "leg": 2,
+        "turn": 3
+      },
+      {
+        "t": 8.664,
+        "event": "read",
+        "ids": [
+          2112,
+          2113,
+          2114,
+          2115,
+          2116,
+          2117
+        ],
+        "overlap": 2
+      },
+      {
+        "t": 8.804,
+        "event": "decision",
+        "action": "N"
+      },
+      {
+        "t": 8.866,
+        "event": "move"
+      },
+      {
+        "t": 9.242,
+        "event": "settled",
+        "drag_ms": 273,
+        "settle_ms": 103,
+        "frame": 109
+      },
+      {
+        "t": 9.32,
+        "event": "observe",
+        "leg": 2,
+        "turn": 4
+      },
+      {
+        "t": 9.347,
+        "event": "read",
+        "ids": [
+          2115,
+          2116,
+          2117,
+          2118,
+          2119,
+          2120
+        ],
+        "overlap": 3
+      },
+      {
+        "t": 9.491,
+        "event": "decision",
+        "action": "N"
+      },
+      {
+        "t": 9.567,
+        "event": "move"
+      },
+      {
+        "t": 9.976,
+        "event": "settled",
+        "drag_ms": 269,
+        "settle_ms": 139,
+        "frame": 119
+      },
+      {
+        "t": 10.063,
+        "event": "observe",
+        "leg": 2,
+        "turn": 5
+      },
+      {
+        "t": 10.089,
+        "event": "read",
+        "ids": [
+          2119,
+          2120,
+          2121,
+          2122,
+          2123,
+          2124
+        ],
+        "overlap": 2
+      },
+      {
+        "t": 10.195,
+        "event": "decision",
+        "action": "N"
+      },
+      {
+        "t": 10.265,
+        "event": "move"
+      },
+      {
+        "t": 10.67,
+        "event": "settled",
+        "drag_ms": 276,
+        "settle_ms": 128,
+        "frame": 126
+      },
+      {
+        "t": 10.743,
+        "event": "observe",
+        "leg": 2,
+        "turn": 6
+      },
+      {
+        "t": 10.768,
+        "event": "read",
+        "ids": [
+          2119,
+          2120,
+          2121,
+          2122,
+          2123,
+          2124
+        ],
+        "overlap": 6
+      },
+      {
+        "t": 10.877,
+        "event": "decision",
+        "action": "F"
+      },
+      {
+        "t": 10.878,
+        "event": "answer",
+        "top": [
+          [
+            1560,
+            1106,
+            2121
+          ],
+          [
+            1820,
+            1108,
+            2121
+          ],
+          [
+            1960,
+            1106,
+            2123
+          ]
+        ],
+        "count": 48,
+        "gaps": 0
+      },
+      {
+        "t": 10.947,
+        "event": "end"
+      }
+    ]
+  },
+  "vlm73": {
+    "result": {
+      "seconds": 11.112,
+      "read_count": 48,
+      "gaps": 0,
+      "top": [
+        [
+          1780,
+          1107,
+          2118
+        ],
+        [
+          1840,
+          1109,
+          2118
+        ],
+        [
+          1960,
+          1112,
+          2118
+        ]
+      ],
+      "drag_ms": 3170,
+      "settle_ms": 1495,
+      "observe": 0.355,
+      "settled": 1.131,
+      "read": 1.919,
+      "move": 4.671
+    },
+    "events": [
+      {
+        "t": 0.749,
+        "event": "loaded"
+      },
+      {
+        "t": 1.524,
+        "event": "observe",
+        "leg": 1,
+        "turn": 0
+      },
+      {
+        "t": 1.546,
+        "event": "read",
+        "ids": [
+          1101,
+          1102,
+          1103,
+          1104,
+          1105,
+          1106
+        ],
+        "overlap": 0
+      },
+      {
+        "t": 1.723,
+        "event": "decision",
+        "action": "N"
+      },
+      {
+        "t": 1.783,
+        "event": "move"
+      },
+      {
+        "t": 2.186,
+        "event": "settled",
+        "drag_ms": 265,
+        "settle_ms": 138,
+        "frame": 12
+      },
+      {
+        "t": 2.252,
+        "event": "observe",
+        "leg": 1,
+        "turn": 1
+      },
+      {
+        "t": 2.274,
+        "event": "read",
+        "ids": [
+          1105,
+          1106,
+          1107,
+          1108,
+          1109,
+          1110
+        ],
+        "overlap": 2
+      },
+      {
+        "t": 2.413,
+        "event": "decision",
+        "action": "N"
+      },
+      {
+        "t": 2.485,
+        "event": "move"
+      },
+      {
+        "t": 2.864,
+        "event": "settled",
+        "drag_ms": 251,
+        "settle_ms": 128,
+        "frame": 21
+      },
+      {
+        "t": 2.952,
+        "event": "observe",
+        "leg": 1,
+        "turn": 2
+      },
+      {
+        "t": 2.978,
+        "event": "read",
+        "ids": [
+          1108,
+          1109,
+          1110,
+          1111,
+          1112,
+          1113
+        ],
+        "overlap": 3
+      },
+      {
+        "t": 3.12,
+        "event": "decision",
+        "action": "N"
+      },
+      {
+        "t": 3.179,
+        "event": "move"
+      },
+      {
+        "t": 3.599,
+        "event": "settled",
+        "drag_ms": 283,
+        "settle_ms": 136,
+        "frame": 31
+      },
+      {
+        "t": 3.686,
+        "event": "observe",
+        "leg": 1,
+        "turn": 3
+      },
+      {
+        "t": 3.711,
+        "event": "read",
+        "ids": [
+          1112,
+          1113,
+          1114,
+          1115,
+          1116,
+          1117
+        ],
+        "overlap": 2
+      },
+      {
+        "t": 3.853,
+        "event": "decision",
+        "action": "N"
+      },
+      {
+        "t": 3.925,
+        "event": "move"
+      },
+      {
+        "t": 4.331,
+        "event": "settled",
+        "drag_ms": 269,
+        "settle_ms": 136,
+        "frame": 42
+      },
+      {
+        "t": 4.568,
+        "event": "observe",
+        "leg": 1,
+        "turn": 4
+      },
+      {
+        "t": 4.597,
+        "event": "read",
+        "ids": [
+          1115,
+          1116,
+          1117,
+          1118,
+          1119,
+          1120
+        ],
+        "overlap": 3
+      },
+      {
+        "t": 4.737,
+        "event": "decision",
+        "action": "N"
+      },
+      {
+        "t": 4.811,
+        "event": "move"
+      },
+      {
+        "t": 5.198,
+        "event": "settled",
+        "drag_ms": 266,
+        "settle_ms": 120,
+        "frame": 54
+      },
+      {
+        "t": 5.283,
+        "event": "observe",
+        "leg": 1,
+        "turn": 5
+      },
+      {
+        "t": 5.305,
+        "event": "read",
+        "ids": [
+          1119,
+          1120,
+          1121,
+          1122,
+          1123,
+          1124
+        ],
+        "overlap": 2
+      },
+      {
+        "t": 5.443,
+        "event": "decision",
+        "action": "N"
+      },
+      {
+        "t": 5.508,
+        "event": "move"
+      },
+      {
+        "t": 5.859,
+        "event": "settled",
+        "drag_ms": 251,
+        "settle_ms": 99,
+        "frame": 62
+      },
+      {
+        "t": 5.944,
+        "event": "observe",
+        "leg": 1,
+        "turn": 6
+      },
+      {
+        "t": 5.97,
+        "event": "read",
+        "ids": [
+          1119,
+          1120,
+          1121,
+          1122,
+          1123,
+          1124
+        ],
+        "overlap": 6
+      },
+      {
+        "t": 6.082,
+        "event": "decision",
+        "action": "R"
+      },
+      {
+        "t": 6.154,
+        "event": "return_tab"
+      },
+      {
+        "t": 6.698,
+        "event": "observe",
+        "leg": 2,
+        "turn": 0
+      },
+      {
+        "t": 6.723,
+        "event": "read",
+        "ids": [
+          2101,
+          2102,
+          2103,
+          2104,
+          2105,
+          2106
+        ],
+        "overlap": 0
+      },
+      {
+        "t": 6.858,
+        "event": "decision",
+        "action": "N"
+      },
+      {
+        "t": 6.934,
+        "event": "move"
+      },
+      {
+        "t": 7.297,
+        "event": "settled",
+        "drag_ms": 261,
+        "settle_ms": 102,
+        "frame": 80
+      },
+      {
+        "t": 7.379,
+        "event": "observe",
+        "leg": 2,
+        "turn": 1
+      },
+      {
+        "t": 7.404,
+        "event": "read",
+        "ids": [
+          2105,
+          2106,
+          2107,
+          2108,
+          2109,
+          2110
+        ],
+        "overlap": 2
+      },
+      {
+        "t": 7.544,
+        "event": "decision",
+        "action": "N"
+      },
+      {
+        "t": 7.613,
+        "event": "move"
+      },
+      {
+        "t": 8.039,
+        "event": "settled",
+        "drag_ms": 276,
+        "settle_ms": 149,
+        "frame": 91
+      },
+      {
+        "t": 8.114,
+        "event": "observe",
+        "leg": 2,
+        "turn": 2
+      },
+      {
+        "t": 8.141,
+        "event": "read",
+        "ids": [
+          2108,
+          2109,
+          2110,
+          2111,
+          2112,
+          2113
+        ],
+        "overlap": 3
+      },
+      {
+        "t": 8.258,
+        "event": "decision",
+        "action": "N"
+      },
+      {
+        "t": 8.322,
+        "event": "move"
+      },
+      {
+        "t": 8.719,
+        "event": "settled",
+        "drag_ms": 269,
+        "settle_ms": 127,
+        "frame": 101
+      },
+      {
+        "t": 8.806,
+        "event": "observe",
+        "leg": 2,
+        "turn": 3
+      },
+      {
+        "t": 8.832,
+        "event": "read",
+        "ids": [
+          2112,
+          2113,
+          2114,
+          2115,
+          2116,
+          2117
+        ],
+        "overlap": 2
+      },
+      {
+        "t": 8.974,
+        "event": "decision",
+        "action": "N"
+      },
+      {
+        "t": 9.052,
+        "event": "move"
+      },
+      {
+        "t": 9.423,
+        "event": "settled",
+        "drag_ms": 260,
+        "settle_ms": 111,
+        "frame": 112
+      },
+      {
+        "t": 9.505,
+        "event": "observe",
+        "leg": 2,
+        "turn": 4
+      },
+      {
+        "t": 9.53,
+        "event": "read",
+        "ids": [
+          2115,
+          2116,
+          2117,
+          2118,
+          2119,
+          2120
+        ],
+        "overlap": 3
+      },
+      {
+        "t": 9.668,
+        "event": "decision",
+        "action": "N"
+      },
+      {
+        "t": 9.743,
+        "event": "move"
+      },
+      {
+        "t": 10.11,
+        "event": "settled",
+        "drag_ms": 248,
+        "settle_ms": 119,
+        "frame": 121
+      },
+      {
+        "t": 10.189,
+        "event": "observe",
+        "leg": 2,
+        "turn": 5
+      },
+      {
+        "t": 10.217,
+        "event": "read",
+        "ids": [
+          2119,
+          2120,
+          2121,
+          2122,
+          2123,
+          2124
+        ],
+        "overlap": 2
+      },
+      {
+        "t": 10.362,
+        "event": "decision",
+        "action": "N"
+      },
+      {
+        "t": 10.434,
+        "event": "move"
+      },
+      {
+        "t": 10.835,
+        "event": "settled",
+        "drag_ms": 271,
+        "settle_ms": 130,
+        "frame": 129
+      },
+      {
+        "t": 10.913,
+        "event": "observe",
+        "leg": 2,
+        "turn": 6
+      },
+      {
+        "t": 10.94,
+        "event": "read",
+        "ids": [
+          2119,
+          2120,
+          2121,
+          2122,
+          2123,
+          2124
+        ],
+        "overlap": 6
+      },
+      {
+        "t": 11.052,
+        "event": "decision",
+        "action": "F"
+      },
+      {
+        "t": 11.052,
+        "event": "answer",
+        "top": [
+          [
+            1780,
+            1107,
+            2118
+          ],
+          [
+            1840,
+            1109,
+            2118
+          ],
+          [
+            1960,
+            1112,
+            2118
+          ]
+        ],
+        "count": 48,
+        "gaps": 0
+      },
+      {
+        "t": 11.112,
+        "event": "end"
+      }
+    ]
+  },
+  "vlm91": {
+    "result": {
+      "seconds": 11.087,
+      "read_count": 48,
+      "gaps": 0,
+      "top": [
+        [
+          1900,
+          1117,
+          2116
+        ],
+        [
+          1940,
+          1117,
+          2118
+        ],
+        [
+          1960,
+          1120,
+          2117
+        ]
+      ],
+      "drag_ms": 3210,
+      "settle_ms": 1508,
+      "observe": 0.349,
+      "settled": 0.971,
+      "read": 1.963,
+      "move": 4.72
+    },
+    "events": [
+      {
+        "t": 0.74,
+        "event": "loaded"
+      },
+      {
+        "t": 1.607,
+        "event": "observe",
+        "leg": 1,
+        "turn": 0
+      },
+      {
+        "t": 1.632,
+        "event": "read",
+        "ids": [
+          1101,
+          1102,
+          1103,
+          1104,
+          1105,
+          1106
+        ],
+        "overlap": 0
+      },
+      {
+        "t": 1.813,
+        "event": "decision",
+        "action": "N"
+      },
+      {
+        "t": 1.875,
+        "event": "move"
+      },
+      {
+        "t": 2.262,
+        "event": "settled",
+        "drag_ms": 256,
+        "settle_ms": 131,
+        "frame": 12
+      },
+      {
+        "t": 2.342,
+        "event": "observe",
+        "leg": 1,
+        "turn": 1
+      },
+      {
+        "t": 2.366,
+        "event": "read",
+        "ids": [
+          1105,
+          1106,
+          1107,
+          1108,
+          1109,
+          1110
+        ],
+        "overlap": 2
+      },
+      {
+        "t": 2.51,
+        "event": "decision",
+        "action": "N"
+      },
+      {
+        "t": 2.578,
+        "event": "move"
+      },
+      {
+        "t": 2.992,
+        "event": "settled",
+        "drag_ms": 281,
+        "settle_ms": 132,
+        "frame": 21
+      },
+      {
+        "t": 3.071,
+        "event": "observe",
+        "leg": 1,
+        "turn": 2
+      },
+      {
+        "t": 3.097,
+        "event": "read",
+        "ids": [
+          1108,
+          1109,
+          1110,
+          1111,
+          1112,
+          1113
+        ],
+        "overlap": 3
+      },
+      {
+        "t": 3.241,
+        "event": "decision",
+        "action": "N"
+      },
+      {
+        "t": 3.314,
+        "event": "move"
+      },
+      {
+        "t": 3.684,
+        "event": "settled",
+        "drag_ms": 265,
+        "settle_ms": 106,
+        "frame": 32
+      },
+      {
+        "t": 3.76,
+        "event": "observe",
+        "leg": 1,
+        "turn": 3
+      },
+      {
+        "t": 3.78,
+        "event": "read",
+        "ids": [
+          1112,
+          1113,
+          1114,
+          1115,
+          1116,
+          1117
+        ],
+        "overlap": 2
+      },
+      {
+        "t": 3.918,
+        "event": "decision",
+        "action": "N"
+      },
+      {
+        "t": 3.989,
+        "event": "move"
+      },
+      {
+        "t": 4.41,
+        "event": "settled",
+        "drag_ms": 274,
+        "settle_ms": 147,
+        "frame": 42
+      },
+      {
+        "t": 4.463,
+        "event": "observe",
+        "leg": 1,
+        "turn": 4
+      },
+      {
+        "t": 4.482,
+        "event": "read",
+        "ids": [
+          1115,
+          1116,
+          1117,
+          1118,
+          1119,
+          1120
+        ],
+        "overlap": 3
+      },
+      {
+        "t": 4.619,
+        "event": "decision",
+        "action": "N"
+      },
+      {
+        "t": 4.671,
+        "event": "move"
+      },
+      {
+        "t": 5.055,
+        "event": "settled",
+        "drag_ms": 271,
+        "settle_ms": 113,
+        "frame": 52
+      },
+      {
+        "t": 5.134,
+        "event": "observe",
+        "leg": 1,
+        "turn": 5
+      },
+      {
+        "t": 5.161,
+        "event": "read",
+        "ids": [
+          1119,
+          1120,
+          1121,
+          1122,
+          1123,
+          1124
+        ],
+        "overlap": 2
+      },
+      {
+        "t": 5.304,
+        "event": "decision",
+        "action": "N"
+      },
+      {
+        "t": 5.367,
+        "event": "move"
+      },
+      {
+        "t": 5.771,
+        "event": "settled",
+        "drag_ms": 269,
+        "settle_ms": 134,
+        "frame": 60
+      },
+      {
+        "t": 5.859,
+        "event": "observe",
+        "leg": 1,
+        "turn": 6
+      },
+      {
+        "t": 5.886,
+        "event": "read",
+        "ids": [
+          1119,
+          1120,
+          1121,
+          1122,
+          1123,
+          1124
+        ],
+        "overlap": 6
+      },
+      {
+        "t": 5.995,
+        "event": "decision",
+        "action": "R"
+      },
+      {
+        "t": 6.051,
+        "event": "return_tab"
+      },
+      {
+        "t": 6.591,
+        "event": "observe",
+        "leg": 2,
+        "turn": 0
+      },
+      {
+        "t": 6.619,
+        "event": "read",
+        "ids": [
+          2101,
+          2102,
+          2103,
+          2104,
+          2105,
+          2106
+        ],
+        "overlap": 0
+      },
+      {
+        "t": 6.758,
+        "event": "decision",
+        "action": "N"
+      },
+      {
+        "t": 6.824,
+        "event": "move"
+      },
+      {
+        "t": 7.205,
+        "event": "settled",
+        "drag_ms": 266,
+        "settle_ms": 115,
+        "frame": 79
+      },
+      {
+        "t": 7.291,
+        "event": "observe",
+        "leg": 2,
+        "turn": 1
+      },
+      {
+        "t": 7.317,
+        "event": "read",
+        "ids": [
+          2105,
+          2106,
+          2107,
+          2108,
+          2109,
+          2110
+        ],
+        "overlap": 2
+      },
+      {
+        "t": 7.46,
+        "event": "decision",
+        "action": "N"
+      },
+      {
+        "t": 7.529,
+        "event": "move"
+      },
+      {
+        "t": 7.953,
+        "event": "settled",
+        "drag_ms": 260,
+        "settle_ms": 163,
+        "frame": 90
+      },
+      {
+        "t": 8.038,
+        "event": "observe",
+        "leg": 2,
+        "turn": 2
+      },
+      {
+        "t": 8.063,
+        "event": "read",
+        "ids": [
+          2108,
+          2109,
+          2110,
+          2111,
+          2112,
+          2113
+        ],
+        "overlap": 3
+      },
+      {
+        "t": 8.205,
+        "event": "decision",
+        "action": "N"
+      },
+      {
+        "t": 8.283,
+        "event": "move"
+      },
+      {
+        "t": 8.65,
+        "event": "settled",
+        "drag_ms": 261,
+        "settle_ms": 106,
+        "frame": 100
+      },
+      {
+        "t": 8.737,
+        "event": "observe",
+        "leg": 2,
+        "turn": 3
+      },
+      {
+        "t": 8.764,
+        "event": "read",
+        "ids": [
+          2112,
+          2113,
+          2114,
+          2115,
+          2116,
+          2117
+        ],
+        "overlap": 2
+      },
+      {
+        "t": 8.909,
+        "event": "decision",
+        "action": "N"
+      },
+      {
+        "t": 8.981,
+        "event": "move"
+      },
+      {
+        "t": 9.362,
+        "event": "settled",
+        "drag_ms": 268,
+        "settle_ms": 113,
+        "frame": 110
+      },
+      {
+        "t": 9.443,
+        "event": "observe",
+        "leg": 2,
+        "turn": 4
+      },
+      {
+        "t": 9.467,
+        "event": "read",
+        "ids": [
+          2115,
+          2116,
+          2117,
+          2118,
+          2119,
+          2120
+        ],
+        "overlap": 3
+      },
+      {
+        "t": 9.609,
+        "event": "decision",
+        "action": "N"
+      },
+      {
+        "t": 9.687,
+        "event": "move"
+      },
+      {
+        "t": 10.06,
+        "event": "settled",
+        "drag_ms": 268,
+        "settle_ms": 105,
+        "frame": 120
+      },
+      {
+        "t": 10.144,
+        "event": "observe",
+        "leg": 2,
+        "turn": 5
+      },
+      {
+        "t": 10.17,
+        "event": "read",
+        "ids": [
+          2119,
+          2120,
+          2121,
+          2122,
+          2123,
+          2124
+        ],
+        "overlap": 2
+      },
+      {
+        "t": 10.315,
+        "event": "decision",
+        "action": "N"
+      },
+      {
+        "t": 10.385,
+        "event": "move"
+      },
+      {
+        "t": 10.799,
+        "event": "settled",
+        "drag_ms": 271,
+        "settle_ms": 143,
+        "frame": 130
+      },
+      {
+        "t": 10.892,
+        "event": "observe",
+        "leg": 2,
+        "turn": 6
+      },
+      {
+        "t": 10.917,
+        "event": "read",
+        "ids": [
+          2119,
+          2120,
+          2121,
+          2122,
+          2123,
+          2124
+        ],
+        "overlap": 6
+      },
+      {
+        "t": 11.028,
+        "event": "decision",
+        "action": "F"
+      },
+      {
+        "t": 11.029,
+        "event": "answer",
+        "top": [
+          [
+            1900,
+            1117,
+            2116
+          ],
+          [
+            1940,
+            1117,
+            2118
+          ],
+          [
+            1960,
+            1120,
+            2117
+          ]
+        ],
+        "count": 48,
+        "gaps": 0
+      },
+      {
+        "t": 11.087,
+        "event": "end"
+      }
+    ]
+  },
+  "zequalpng42": {
+    "result": {
+      "seconds": 9.47,
+      "read_count": 48,
+      "gaps": 0,
+      "top": [
+        [
+          1560,
+          1106,
+          2121
+        ],
+        [
+          1820,
+          1108,
+          2121
+        ],
+        [
+          1960,
+          1106,
+          2123
+        ]
+      ],
+      "drag_ms": 2153,
+      "settle_ms": 968,
+      "observe": 3.93,
+      "settled": 0.565,
+      "read": 0.485,
+      "move": 3.123
+    },
+    "events": [
+      {
+        "t": 0.802,
+        "event": "observe",
+        "leg": 1,
+        "turn": 0
+      },
+      {
+        "t": 1.188,
+        "event": "read",
+        "ids": [
+          1101,
+          1102,
+          1103,
+          1104,
+          1105,
+          1106
+        ],
+        "overlap": 0
+      },
+      {
+        "t": 1.239,
+        "event": "move"
+      },
+      {
+        "t": 1.608,
+        "event": "settled",
+        "drag_ms": 260,
+        "settle_ms": 109,
+        "frame": 19
+      },
+      {
+        "t": 1.681,
+        "event": "observe",
+        "leg": 1,
+        "turn": 1
+      },
+      {
+        "t": 2.087,
+        "event": "read",
+        "ids": [
+          1106,
+          1107,
+          1108,
+          1109,
+          1110,
+          1111
+        ],
+        "overlap": 1
+      },
+      {
+        "t": 2.14,
+        "event": "move"
+      },
+      {
+        "t": 2.551,
+        "event": "settled",
+        "drag_ms": 273,
+        "settle_ms": 138,
+        "frame": 31
+      },
+      {
+        "t": 2.628,
+        "event": "observe",
+        "leg": 1,
+        "turn": 2
+      },
+      {
+        "t": 3.018,
+        "event": "read",
+        "ids": [
+          1110,
+          1111,
+          1112,
+          1113,
+          1114,
+          1115
+        ],
+        "overlap": 2
+      },
+      {
+        "t": 3.079,
+        "event": "move"
+      },
+      {
+        "t": 3.493,
+        "event": "settled",
+        "drag_ms": 272,
+        "settle_ms": 141,
+        "frame": 45
+      },
+      {
+        "t": 3.564,
+        "event": "observe",
+        "leg": 1,
+        "turn": 3
+      },
+      {
+        "t": 3.969,
+        "event": "read",
+        "ids": [
+          1115,
+          1116,
+          1117,
+          1118,
+          1119,
+          1120
+        ],
+        "overlap": 1
+      },
+      {
+        "t": 4.027,
+        "event": "move"
+      },
+      {
+        "t": 4.401,
+        "event": "settled",
+        "drag_ms": 272,
+        "settle_ms": 101,
+        "frame": 57
+      },
+      {
+        "t": 4.464,
+        "event": "observe",
+        "leg": 1,
+        "turn": 4
+      },
+      {
+        "t": 4.854,
+        "event": "read",
+        "ids": [
+          1119,
+          1120,
+          1121,
+          1122,
+          1123,
+          1124
+        ],
+        "overlap": 2
+      },
+      {
+        "t": 4.905,
+        "event": "return_tab"
+      },
+      {
+        "t": 5.419,
+        "event": "observe",
+        "leg": 2,
+        "turn": 0
+      },
+      {
+        "t": 5.798,
+        "event": "read",
+        "ids": [
+          2101,
+          2102,
+          2103,
+          2104,
+          2105,
+          2106
+        ],
+        "overlap": 0
+      },
+      {
+        "t": 5.848,
+        "event": "move"
+      },
+      {
+        "t": 6.258,
+        "event": "settled",
+        "drag_ms": 277,
+        "settle_ms": 133,
+        "frame": 79
+      },
+      {
+        "t": 6.338,
+        "event": "observe",
+        "leg": 2,
+        "turn": 1
+      },
+      {
+        "t": 6.732,
+        "event": "read",
+        "ids": [
+          2106,
+          2107,
+          2108,
+          2109,
+          2110,
+          2111
+        ],
+        "overlap": 1
+      },
+      {
+        "t": 6.78,
+        "event": "move"
+      },
+      {
+        "t": 7.143,
+        "event": "settled",
+        "drag_ms": 257,
+        "settle_ms": 106,
+        "frame": 90
+      },
+      {
+        "t": 7.216,
+        "event": "observe",
+        "leg": 2,
+        "turn": 2
+      },
+      {
+        "t": 7.632,
+        "event": "read",
+        "ids": [
+          2110,
+          2111,
+          2112,
+          2113,
+          2114,
+          2115
+        ],
+        "overlap": 2
+      },
+      {
+        "t": 7.689,
+        "event": "move"
+      },
+      {
+        "t": 8.063,
+        "event": "settled",
+        "drag_ms": 272,
+        "settle_ms": 102,
+        "frame": 103
+      },
+      {
+        "t": 8.133,
+        "event": "observe",
+        "leg": 2,
+        "turn": 3
+      },
+      {
+        "t": 8.524,
+        "event": "read",
+        "ids": [
+          2115,
+          2116,
+          2117,
+          2118,
+          2119,
+          2120
+        ],
+        "overlap": 1
+      },
+      {
+        "t": 8.58,
+        "event": "move"
+      },
+      {
+        "t": 8.988,
+        "event": "settled",
+        "drag_ms": 270,
+        "settle_ms": 138,
+        "frame": 116
+      },
+      {
+        "t": 9.046,
+        "event": "observe",
+        "leg": 2,
+        "turn": 4
+      },
+      {
+        "t": 9.419,
+        "event": "read",
+        "ids": [
+          2119,
+          2120,
+          2121,
+          2122,
+          2123,
+          2124
+        ],
+        "overlap": 2
+      },
+      {
+        "t": 9.419,
+        "event": "answer",
+        "top": [
+          [
+            1560,
+            1106,
+            2121
+          ],
+          [
+            1820,
+            1108,
+            2121
+          ],
+          [
+            1960,
+            1106,
+            2123
+          ]
+        ],
+        "count": 48,
+        "gaps": 0
+      },
+      {
+        "t": 9.47,
+        "event": "end"
+      }
+    ]
+  },
+  "zequalpng73": {
+    "result": {
+      "seconds": 9.599,
+      "read_count": 48,
+      "gaps": 0,
+      "top": [
+        [
+          1780,
+          1107,
+          2118
+        ],
+        [
+          1840,
+          1109,
+          2118
+        ],
+        [
+          1960,
+          1112,
+          2118
+        ]
+      ],
+      "drag_ms": 2165,
+      "settle_ms": 997,
+      "observe": 3.961,
+      "settled": 0.598,
+      "read": 0.482,
+      "move": 3.166
+    },
+    "events": [
+      {
+        "t": 0.853,
+        "event": "observe",
+        "leg": 1,
+        "turn": 0
+      },
+      {
+        "t": 1.24,
+        "event": "read",
+        "ids": [
+          1101,
+          1102,
+          1103,
+          1104,
+          1105,
+          1106
+        ],
+        "overlap": 0
+      },
+      {
+        "t": 1.295,
+        "event": "move"
+      },
+      {
+        "t": 1.711,
+        "event": "settled",
+        "drag_ms": 277,
+        "settle_ms": 138,
+        "frame": 19
+      },
+      {
+        "t": 1.786,
+        "event": "observe",
+        "leg": 1,
+        "turn": 1
+      },
+      {
+        "t": 2.196,
+        "event": "read",
+        "ids": [
+          1106,
+          1107,
+          1108,
+          1109,
+          1110,
+          1111
+        ],
+        "overlap": 1
+      },
+      {
+        "t": 2.257,
+        "event": "move"
+      },
+      {
+        "t": 2.654,
+        "event": "settled",
+        "drag_ms": 278,
+        "settle_ms": 120,
+        "frame": 32
+      },
+      {
+        "t": 2.743,
+        "event": "observe",
+        "leg": 1,
+        "turn": 2
+      },
+      {
+        "t": 3.13,
+        "event": "read",
+        "ids": [
+          1110,
+          1111,
+          1112,
+          1113,
+          1114,
+          1115
+        ],
+        "overlap": 2
+      },
+      {
+        "t": 3.19,
+        "event": "move"
+      },
+      {
+        "t": 3.601,
+        "event": "settled",
+        "drag_ms": 269,
+        "settle_ms": 142,
+        "frame": 45
+      },
+      {
+        "t": 3.682,
+        "event": "observe",
+        "leg": 1,
+        "turn": 3
+      },
+      {
+        "t": 4.108,
+        "event": "read",
+        "ids": [
+          1115,
+          1116,
+          1117,
+          1118,
+          1119,
+          1120
+        ],
+        "overlap": 1
+      },
+      {
+        "t": 4.158,
+        "event": "move"
+      },
+      {
+        "t": 4.531,
+        "event": "settled",
+        "drag_ms": 269,
+        "settle_ms": 103,
+        "frame": 51
+      },
+      {
+        "t": 4.604,
+        "event": "observe",
+        "leg": 1,
+        "turn": 4
+      },
+      {
+        "t": 4.985,
+        "event": "read",
+        "ids": [
+          1119,
+          1120,
+          1121,
+          1122,
+          1123,
+          1124
+        ],
+        "overlap": 2
+      },
+      {
+        "t": 5.026,
+        "event": "return_tab"
+      },
+      {
+        "t": 5.495,
+        "event": "observe",
+        "leg": 2,
+        "turn": 0
+      },
+      {
+        "t": 5.869,
+        "event": "read",
+        "ids": [
+          2101,
+          2102,
+          2103,
+          2104,
+          2105,
+          2106
+        ],
+        "overlap": 0
+      },
+      {
+        "t": 5.911,
+        "event": "move"
+      },
+      {
+        "t": 6.319,
+        "event": "settled",
+        "drag_ms": 269,
+        "settle_ms": 138,
+        "frame": 76
+      },
+      {
+        "t": 6.382,
+        "event": "observe",
+        "leg": 2,
+        "turn": 1
+      },
+      {
+        "t": 6.763,
+        "event": "read",
+        "ids": [
+          2106,
+          2107,
+          2108,
+          2109,
+          2110,
+          2111
+        ],
+        "overlap": 1
+      },
+      {
+        "t": 6.813,
+        "event": "move"
+      },
+      {
+        "t": 7.187,
+        "event": "settled",
+        "drag_ms": 272,
+        "settle_ms": 101,
+        "frame": 87
+      },
+      {
+        "t": 7.247,
+        "event": "observe",
+        "leg": 2,
+        "turn": 2
+      },
+      {
+        "t": 7.648,
+        "event": "read",
+        "ids": [
+          2110,
+          2111,
+          2112,
+          2113,
+          2114,
+          2115
+        ],
+        "overlap": 2
+      },
+      {
+        "t": 7.704,
+        "event": "move"
+      },
+      {
+        "t": 8.094,
+        "event": "settled",
+        "drag_ms": 271,
+        "settle_ms": 119,
+        "frame": 100
+      },
+      {
+        "t": 8.168,
+        "event": "observe",
+        "leg": 2,
+        "turn": 3
+      },
+      {
+        "t": 8.592,
+        "event": "read",
+        "ids": [
+          2115,
+          2116,
+          2117,
+          2118,
+          2119,
+          2120
+        ],
+        "overlap": 1
+      },
+      {
+        "t": 8.659,
+        "event": "move"
+      },
+      {
+        "t": 9.056,
+        "event": "settled",
+        "drag_ms": 260,
+        "settle_ms": 136,
+        "frame": 112
+      },
+      {
+        "t": 9.139,
+        "event": "observe",
+        "leg": 2,
+        "turn": 4
+      },
+      {
+        "t": 9.529,
+        "event": "read",
+        "ids": [
+          2119,
+          2120,
+          2121,
+          2122,
+          2123,
+          2124
+        ],
+        "overlap": 2
+      },
+      {
+        "t": 9.529,
+        "event": "answer",
+        "top": [
+          [
+            1780,
+            1107,
+            2118
+          ],
+          [
+            1840,
+            1109,
+            2118
+          ],
+          [
+            1960,
+            1112,
+            2118
+          ]
+        ],
+        "count": 48,
+        "gaps": 0
+      },
+      {
+        "t": 9.599,
+        "event": "end"
+      }
+    ]
+  },
+  "zequalpng91": {
+    "result": {
+      "seconds": 9.887,
+      "read_count": 48,
+      "gaps": 0,
+      "top": [
+        [
+          1900,
+          1117,
+          2116
+        ],
+        [
+          1940,
+          1117,
+          2118
+        ],
+        [
+          1960,
+          1120,
+          2117
+        ]
+      ],
+      "drag_ms": 2135,
+      "settle_ms": 976,
+      "observe": 4.176,
+      "settled": 0.661,
+      "read": 0.55,
+      "move": 3.11
+    },
+    "events": [
+      {
+        "t": 0.838,
+        "event": "observe",
+        "leg": 1,
+        "turn": 0
+      },
+      {
+        "t": 1.249,
+        "event": "read",
+        "ids": [
+          1101,
+          1102,
+          1103,
+          1104,
+          1105,
+          1106
+        ],
+        "overlap": 0
+      },
+      {
+        "t": 1.306,
+        "event": "move"
+      },
+      {
+        "t": 1.675,
+        "event": "settled",
+        "drag_ms": 259,
+        "settle_ms": 110,
+        "frame": 19
+      },
+      {
+        "t": 1.75,
+        "event": "observe",
+        "leg": 1,
+        "turn": 1
+      },
+      {
+        "t": 2.169,
+        "event": "read",
+        "ids": [
+          1106,
+          1107,
+          1108,
+          1109,
+          1110,
+          1111
+        ],
+        "overlap": 1
+      },
+      {
+        "t": 2.234,
+        "event": "move"
+      },
+      {
+        "t": 2.612,
+        "event": "settled",
+        "drag_ms": 267,
+        "settle_ms": 111,
+        "frame": 31
+      },
+      {
+        "t": 2.691,
+        "event": "observe",
+        "leg": 1,
+        "turn": 2
+      },
+      {
+        "t": 3.096,
+        "event": "read",
+        "ids": [
+          1110,
+          1111,
+          1112,
+          1113,
+          1114,
+          1115
+        ],
+        "overlap": 2
+      },
+      {
+        "t": 3.158,
+        "event": "move"
+      },
+      {
+        "t": 3.543,
+        "event": "settled",
+        "drag_ms": 258,
+        "settle_ms": 128,
+        "frame": 43
+      },
+      {
+        "t": 3.632,
+        "event": "observe",
+        "leg": 1,
+        "turn": 3
+      },
+      {
+        "t": 4.041,
+        "event": "read",
+        "ids": [
+          1115,
+          1116,
+          1117,
+          1118,
+          1119,
+          1120
+        ],
+        "overlap": 1
+      },
+      {
+        "t": 4.109,
+        "event": "move"
+      },
+      {
+        "t": 4.516,
+        "event": "settled",
+        "drag_ms": 279,
+        "settle_ms": 128,
+        "frame": 53
+      },
+      {
+        "t": 4.599,
+        "event": "observe",
+        "leg": 1,
+        "turn": 4
+      },
+      {
+        "t": 5.015,
+        "event": "read",
+        "ids": [
+          1119,
+          1120,
+          1121,
+          1122,
+          1123,
+          1124
+        ],
+        "overlap": 2
+      },
+      {
+        "t": 5.072,
+        "event": "return_tab"
+      },
+      {
+        "t": 5.568,
+        "event": "observe",
+        "leg": 2,
+        "turn": 0
+      },
+      {
+        "t": 5.976,
+        "event": "read",
+        "ids": [
+          2101,
+          2102,
+          2103,
+          2104,
+          2105,
+          2106
+        ],
+        "overlap": 0
+      },
+      {
+        "t": 6.029,
+        "event": "move"
+      },
+      {
+        "t": 6.44,
+        "event": "settled",
+        "drag_ms": 270,
+        "settle_ms": 141,
+        "frame": 77
+      },
+      {
+        "t": 6.526,
+        "event": "observe",
+        "leg": 2,
+        "turn": 1
+      },
+      {
+        "t": 6.944,
+        "event": "read",
+        "ids": [
+          2106,
+          2107,
+          2108,
+          2109,
+          2110,
+          2111
+        ],
+        "overlap": 1
+      },
+      {
+        "t": 7.011,
+        "event": "move"
+      },
+      {
+        "t": 7.391,
+        "event": "settled",
+        "drag_ms": 268,
+        "settle_ms": 112,
+        "frame": 90
+      },
+      {
+        "t": 7.472,
+        "event": "observe",
+        "leg": 2,
+        "turn": 2
+      },
+      {
+        "t": 7.916,
+        "event": "read",
+        "ids": [
+          2110,
+          2111,
+          2112,
+          2113,
+          2114,
+          2115
+        ],
+        "overlap": 2
+      },
+      {
+        "t": 7.976,
+        "event": "move"
+      },
+      {
+        "t": 8.387,
+        "event": "settled",
+        "drag_ms": 268,
+        "settle_ms": 143,
+        "frame": 103
+      },
+      {
+        "t": 8.471,
+        "event": "observe",
+        "leg": 2,
+        "turn": 3
+      },
+      {
+        "t": 8.888,
+        "event": "read",
+        "ids": [
+          2115,
+          2116,
+          2117,
+          2118,
+          2119,
+          2120
+        ],
+        "overlap": 1
+      },
+      {
+        "t": 8.949,
+        "event": "move"
+      },
+      {
+        "t": 9.318,
+        "event": "settled",
+        "drag_ms": 266,
+        "settle_ms": 103,
+        "frame": 116
+      },
+      {
+        "t": 9.402,
+        "event": "observe",
+        "leg": 2,
+        "turn": 4
+      },
+      {
+        "t": 9.831,
+        "event": "read",
+        "ids": [
+          2119,
+          2120,
+          2121,
+          2122,
+          2123,
+          2124
+        ],
+        "overlap": 2
+      },
+      {
+        "t": 9.831,
+        "event": "answer",
+        "top": [
+          [
+            1900,
+            1117,
+            2116
+          ],
+          [
+            1940,
+            1117,
+            2118
+          ],
+          [
+            1960,
+            1120,
+            2117
+          ]
+        ],
+        "count": 48,
+        "gaps": 0
+      },
+      {
+        "t": 9.887,
+        "event": "end"
+      }
+    ]
+  },
+  "zhybrid42": {
+    "result": {
+      "seconds": 7.388,
+      "read_count": 48,
+      "gaps": 0,
+      "top": [
+        [
+          1560,
+          1106,
+          2121
+        ],
+        [
+          1820,
+          1108,
+          2121
+        ],
+        [
+          1960,
+          1106,
+          2123
+        ]
+      ],
+      "drag_ms": 2152,
+      "settle_ms": 978,
+      "observe": 0.233,
+      "settled": 0.637,
+      "read": 0.815,
+      "move": 3.136
+    },
+    "events": [
+      {
+        "t": 0.736,
+        "event": "loaded"
+      },
+      {
+        "t": 1.623,
+        "event": "observe",
+        "leg": 1,
+        "turn": 0
+      },
+      {
+        "t": 1.644,
+        "event": "read",
+        "ids": [
+          1101,
+          1102,
+          1103,
+          1104,
+          1105,
+          1106
+        ],
+        "overlap": 0
+      },
+      {
+        "t": 1.698,
+        "event": "move"
+      },
+      {
+        "t": 2.072,
+        "event": "settled",
+        "drag_ms": 271,
+        "settle_ms": 102,
+        "frame": 10
+      },
+      {
+        "t": 2.164,
+        "event": "observe",
+        "leg": 1,
+        "turn": 1
+      },
+      {
+        "t": 2.192,
+        "event": "read",
+        "ids": [
+          1106,
+          1107,
+          1108,
+          1109,
+          1110,
+          1111
+        ],
+        "overlap": 1
+      },
+      {
+        "t": 2.27,
+        "event": "move"
+      },
+      {
+        "t": 2.685,
+        "event": "settled",
+        "drag_ms": 278,
+        "settle_ms": 137,
+        "frame": 20
+      },
+      {
+        "t": 2.766,
+        "event": "observe",
+        "leg": 1,
+        "turn": 2
+      },
+      {
+        "t": 2.79,
+        "event": "read",
+        "ids": [
+          1110,
+          1111,
+          1112,
+          1113,
+          1114,
+          1115
+        ],
+        "overlap": 2
+      },
+      {
+        "t": 2.86,
+        "event": "move"
+      },
+      {
+        "t": 3.281,
+        "event": "settled",
+        "drag_ms": 273,
+        "settle_ms": 147,
+        "frame": 30
+      },
+      {
+        "t": 3.357,
+        "event": "observe",
+        "leg": 1,
+        "turn": 3
+      },
+      {
+        "t": 3.38,
+        "event": "read",
+        "ids": [
+          1115,
+          1116,
+          1117,
+          1118,
+          1119,
+          1120
+        ],
+        "overlap": 1
+      },
+      {
+        "t": 3.447,
+        "event": "move"
+      },
+      {
+        "t": 3.859,
+        "event": "settled",
+        "drag_ms": 273,
+        "settle_ms": 138,
+        "frame": 38
+      },
+      {
+        "t": 3.94,
+        "event": "observe",
+        "leg": 1,
+        "turn": 4
+      },
+      {
+        "t": 3.968,
+        "event": "read",
+        "ids": [
+          1119,
+          1120,
+          1121,
+          1122,
+          1123,
+          1124
+        ],
+        "overlap": 2
+      },
+      {
+        "t": 4.119,
+        "event": "decision",
+        "action": "R"
+      },
+      {
+        "t": 4.166,
+        "event": "return_tab"
+      },
+      {
+        "t": 5.01,
+        "event": "observe",
+        "leg": 2,
+        "turn": 0
+      },
+      {
+        "t": 5.036,
+        "event": "read",
+        "ids": [
+          2101,
+          2102,
+          2103,
+          2104,
+          2105,
+          2106
+        ],
+        "overlap": 0
+      },
+      {
+        "t": 5.094,
+        "event": "move"
+      },
+      {
+        "t": 5.478,
+        "event": "settled",
+        "drag_ms": 273,
+        "settle_ms": 110,
+        "frame": 59
+      },
+      {
+        "t": 5.548,
+        "event": "observe",
+        "leg": 2,
+        "turn": 1
+      },
+      {
+        "t": 5.57,
+        "event": "read",
+        "ids": [
+          2106,
+          2107,
+          2108,
+          2109,
+          2110,
+          2111
+        ],
+        "overlap": 1
+      },
+      {
+        "t": 5.635,
+        "event": "move"
+      },
+      {
+        "t": 6.012,
+        "event": "settled",
+        "drag_ms": 254,
+        "settle_ms": 122,
+        "frame": 67
+      },
+      {
+        "t": 6.092,
+        "event": "observe",
+        "leg": 2,
+        "turn": 2
+      },
+      {
+        "t": 6.115,
+        "event": "read",
+        "ids": [
+          2110,
+          2111,
+          2112,
+          2113,
+          2114,
+          2115
+        ],
+        "overlap": 2
+      },
+      {
+        "t": 6.186,
+        "event": "move"
+      },
+      {
+        "t": 6.556,
+        "event": "settled",
+        "drag_ms": 266,
+        "settle_ms": 103,
+        "frame": 76
+      },
+      {
+        "t": 6.631,
+        "event": "observe",
+        "leg": 2,
+        "turn": 3
+      },
+      {
+        "t": 6.65,
+        "event": "read",
+        "ids": [
+          2115,
+          2116,
+          2117,
+          2118,
+          2119,
+          2120
+        ],
+        "overlap": 1
+      },
+      {
+        "t": 6.715,
+        "event": "move"
+      },
+      {
+        "t": 7.098,
+        "event": "settled",
+        "drag_ms": 264,
+        "settle_ms": 119,
+        "frame": 83
+      },
+      {
+        "t": 7.18,
+        "event": "observe",
+        "leg": 2,
+        "turn": 4
+      },
+      {
+        "t": 7.199,
+        "event": "read",
+        "ids": [
+          2119,
+          2120,
+          2121,
+          2122,
+          2123,
+          2124
+        ],
+        "overlap": 2
+      },
+      {
+        "t": 7.335,
+        "event": "decision",
+        "action": "F"
+      },
+      {
+        "t": 7.336,
+        "event": "answer",
+        "top": [
+          [
+            1560,
+            1106,
+            2121
+          ],
+          [
+            1820,
+            1108,
+            2121
+          ],
+          [
+            1960,
+            1106,
+            2123
+          ]
+        ],
+        "count": 48,
+        "gaps": 0
+      },
+      {
+        "t": 7.388,
+        "event": "end"
+      }
+    ]
+  },
+  "zhybrid73": {
+    "result": {
+      "seconds": 7.553,
+      "read_count": 48,
+      "gaps": 0,
+      "top": [
+        [
+          1780,
+          1107,
+          2118
+        ],
+        [
+          1840,
+          1109,
+          2118
+        ],
+        [
+          1960,
+          1112,
+          2118
+        ]
+      ],
+      "drag_ms": 2132,
+      "settle_ms": 1108,
+      "observe": 0.236,
+      "settled": 0.656,
+      "read": 0.816,
+      "move": 3.244
+    },
+    "events": [
+      {
+        "t": 0.747,
+        "event": "loaded"
+      },
+      {
+        "t": 1.579,
+        "event": "observe",
+        "leg": 1,
+        "turn": 0
+      },
+      {
+        "t": 1.604,
+        "event": "read",
+        "ids": [
+          1101,
+          1102,
+          1103,
+          1104,
+          1105,
+          1106
+        ],
+        "overlap": 0
+      },
+      {
+        "t": 1.662,
+        "event": "move"
+      },
+      {
+        "t": 2.077,
+        "event": "settled",
+        "drag_ms": 269,
+        "settle_ms": 145,
+        "frame": 10
+      },
+      {
+        "t": 2.138,
+        "event": "observe",
+        "leg": 1,
+        "turn": 1
+      },
+      {
+        "t": 2.163,
+        "event": "read",
+        "ids": [
+          1106,
+          1107,
+          1108,
+          1109,
+          1110,
+          1111
+        ],
+        "overlap": 1
+      },
+      {
+        "t": 2.234,
+        "event": "move"
+      },
+      {
+        "t": 2.643,
+        "event": "settled",
+        "drag_ms": 268,
+        "settle_ms": 140,
+        "frame": 18
+      },
+      {
+        "t": 2.731,
+        "event": "observe",
+        "leg": 1,
+        "turn": 2
+      },
+      {
+        "t": 2.757,
+        "event": "read",
+        "ids": [
+          1110,
+          1111,
+          1112,
+          1113,
+          1114,
+          1115
+        ],
+        "overlap": 2
+      },
+      {
+        "t": 2.827,
+        "event": "move"
+      },
+      {
+        "t": 3.237,
+        "event": "settled",
+        "drag_ms": 269,
+        "settle_ms": 140,
+        "frame": 27
+      },
+      {
+        "t": 3.317,
+        "event": "observe",
+        "leg": 1,
+        "turn": 3
+      },
+      {
+        "t": 3.343,
+        "event": "read",
+        "ids": [
+          1115,
+          1116,
+          1117,
+          1118,
+          1119,
+          1120
+        ],
+        "overlap": 1
+      },
+      {
+        "t": 3.403,
+        "event": "move"
+      },
+      {
+        "t": 3.8,
+        "event": "settled",
+        "drag_ms": 261,
+        "settle_ms": 136,
+        "frame": 35
+      },
+      {
+        "t": 3.884,
+        "event": "observe",
+        "leg": 1,
+        "turn": 4
+      },
+      {
+        "t": 3.909,
+        "event": "read",
+        "ids": [
+          1119,
+          1120,
+          1121,
+          1122,
+          1123,
+          1124
+        ],
+        "overlap": 2
+      },
+      {
+        "t": 4.056,
+        "event": "decision",
+        "action": "R"
+      },
+      {
+        "t": 4.11,
+        "event": "return_tab"
+      },
+      {
+        "t": 5.012,
+        "event": "observe",
+        "leg": 2,
+        "turn": 0
+      },
+      {
+        "t": 5.023,
+        "event": "read",
+        "ids": [
+          2101,
+          2102,
+          2103,
+          2104,
+          2105,
+          2106
+        ],
+        "overlap": 0
+      },
+      {
+        "t": 5.081,
+        "event": "move"
+      },
+      {
+        "t": 5.501,
+        "event": "settled",
+        "drag_ms": 264,
+        "settle_ms": 155,
+        "frame": 56
+      },
+      {
+        "t": 5.588,
+        "event": "observe",
+        "leg": 2,
+        "turn": 1
+      },
+      {
+        "t": 5.616,
+        "event": "read",
+        "ids": [
+          2106,
+          2107,
+          2108,
+          2109,
+          2110,
+          2111
+        ],
+        "overlap": 1
+      },
+      {
+        "t": 5.693,
+        "event": "move"
+      },
+      {
+        "t": 6.072,
+        "event": "settled",
+        "drag_ms": 279,
+        "settle_ms": 100,
+        "frame": 65
+      },
+      {
+        "t": 6.15,
+        "event": "observe",
+        "leg": 2,
+        "turn": 2
+      },
+      {
+        "t": 6.171,
+        "event": "read",
+        "ids": [
+          2110,
+          2111,
+          2112,
+          2113,
+          2114,
+          2115
+        ],
+        "overlap": 2
+      },
+      {
+        "t": 6.244,
+        "event": "move"
+      },
+      {
+        "t": 6.646,
+        "event": "settled",
+        "drag_ms": 253,
+        "settle_ms": 149,
+        "frame": 74
+      },
+      {
+        "t": 6.74,
+        "event": "observe",
+        "leg": 2,
+        "turn": 3
+      },
+      {
+        "t": 6.767,
+        "event": "read",
+        "ids": [
+          2115,
+          2116,
+          2117,
+          2118,
+          2119,
+          2120
+        ],
+        "overlap": 1
+      },
+      {
+        "t": 6.844,
+        "event": "move"
+      },
+      {
+        "t": 7.256,
+        "event": "settled",
+        "drag_ms": 269,
+        "settle_ms": 143,
+        "frame": 84
+      },
+      {
+        "t": 7.34,
+        "event": "observe",
+        "leg": 2,
+        "turn": 4
+      },
+      {
+        "t": 7.362,
+        "event": "read",
+        "ids": [
+          2119,
+          2120,
+          2121,
+          2122,
+          2123,
+          2124
+        ],
+        "overlap": 2
+      },
+      {
+        "t": 7.487,
+        "event": "decision",
+        "action": "F"
+      },
+      {
+        "t": 7.488,
+        "event": "answer",
+        "top": [
+          [
+            1780,
+            1107,
+            2118
+          ],
+          [
+            1840,
+            1109,
+            2118
+          ],
+          [
+            1960,
+            1112,
+            2118
+          ]
+        ],
+        "count": 48,
+        "gaps": 0
+      },
+      {
+        "t": 7.553,
+        "event": "end"
+      }
+    ]
+  },
+  "zopt42": {
+    "result": {
+      "seconds": 6.266,
+      "read_count": 48,
+      "gaps": 0,
+      "top": [
+        [
+          1560,
+          1106,
+          2121
+        ],
+        [
+          1820,
+          1108,
+          2121
+        ],
+        [
+          1960,
+          1106,
+          2123
+        ]
+      ],
+      "drag_ms": 2167,
+      "settle_ms": 860,
+      "observe": 0.228,
+      "settled": 1.015,
+      "read": 0.537,
+      "move": 3.029
+    },
+    "events": [
+      {
+        "t": 0.859,
+        "event": "observe",
+        "leg": 1,
+        "turn": 0
+      },
+      {
+        "t": 0.879,
+        "event": "read",
+        "ids": [
+          1101,
+          1102,
+          1103,
+          1104,
+          1105,
+          1106
+        ],
+        "overlap": 0
+      },
+      {
+        "t": 0.934,
+        "event": "move"
+      },
+      {
+        "t": 1.297,
+        "event": "settled",
+        "drag_ms": 265,
+        "settle_ms": 97,
+        "frame": 15
+      },
+      {
+        "t": 1.378,
+        "event": "observe",
+        "leg": 1,
+        "turn": 1
+      },
+      {
+        "t": 1.405,
+        "event": "read",
+        "ids": [
+          1106,
+          1107,
+          1108,
+          1109,
+          1110,
+          1111
+        ],
+        "overlap": 1
+      },
+      {
+        "t": 1.456,
+        "event": "move"
+      },
+      {
+        "t": 1.833,
+        "event": "settled",
+        "drag_ms": 274,
+        "settle_ms": 102,
+        "frame": 23
+      },
+      {
+        "t": 1.905,
+        "event": "observe",
+        "leg": 1,
+        "turn": 2
+      },
+      {
+        "t": 1.926,
+        "event": "read",
+        "ids": [
+          1110,
+          1111,
+          1112,
+          1113,
+          1114,
+          1115
+        ],
+        "overlap": 2
+      },
+      {
+        "t": 1.994,
+        "event": "move"
+      },
+      {
+        "t": 2.361,
+        "event": "settled",
+        "drag_ms": 262,
+        "settle_ms": 105,
+        "frame": 31
+      },
+      {
+        "t": 2.427,
+        "event": "observe",
+        "leg": 1,
+        "turn": 3
+      },
+      {
+        "t": 2.443,
+        "event": "read",
+        "ids": [
+          1115,
+          1116,
+          1117,
+          1118,
+          1119,
+          1120
+        ],
+        "overlap": 1
+      },
+      {
+        "t": 2.508,
+        "event": "move"
+      },
+      {
+        "t": 2.906,
+        "event": "settled",
+        "drag_ms": 262,
+        "settle_ms": 136,
+        "frame": 39
+      },
+      {
+        "t": 2.989,
+        "event": "observe",
+        "leg": 1,
+        "turn": 4
+      },
+      {
+        "t": 3.012,
+        "event": "read",
+        "ids": [
+          1119,
+          1120,
+          1121,
+          1122,
+          1123,
+          1124
+        ],
+        "overlap": 2
+      },
+      {
+        "t": 3.073,
+        "event": "return_tab"
+      },
+      {
+        "t": 3.615,
+        "event": "observe",
+        "leg": 2,
+        "turn": 0
+      },
+      {
+        "t": 3.64,
+        "event": "read",
+        "ids": [
+          2101,
+          2102,
+          2103,
+          2104,
+          2105,
+          2106
+        ],
+        "overlap": 0
+      },
+      {
+        "t": 3.697,
+        "event": "move"
+      },
+      {
+        "t": 4.071,
+        "event": "settled",
+        "drag_ms": 274,
+        "settle_ms": 100,
+        "frame": 54
+      },
+      {
+        "t": 4.56,
+        "event": "observe",
+        "leg": 2,
+        "turn": 1
+      },
+      {
+        "t": 4.59,
+        "event": "read",
+        "ids": [
+          2106,
+          2107,
+          2108,
+          2109,
+          2110,
+          2111
+        ],
+        "overlap": 1
+      },
+      {
+        "t": 4.638,
+        "event": "move"
+      },
+      {
+        "t": 5.016,
+        "event": "settled",
+        "drag_ms": 280,
+        "settle_ms": 98,
+        "frame": 66
+      },
+      {
+        "t": 5.097,
+        "event": "observe",
+        "leg": 2,
+        "turn": 2
+      },
+      {
+        "t": 5.122,
+        "event": "read",
+        "ids": [
+          2110,
+          2111,
+          2112,
+          2113,
+          2114,
+          2115
+        ],
+        "overlap": 2
+      },
+      {
+        "t": 5.189,
+        "event": "move"
+      },
+      {
+        "t": 5.568,
+        "event": "settled",
+        "drag_ms": 275,
+        "settle_ms": 104,
+        "frame": 76
+      },
+      {
+        "t": 5.648,
+        "event": "observe",
+        "leg": 2,
+        "turn": 3
+      },
+      {
+        "t": 5.669,
+        "event": "read",
+        "ids": [
+          2115,
+          2116,
+          2117,
+          2118,
+          2119,
+          2120
+        ],
+        "overlap": 1
+      },
+      {
+        "t": 5.734,
+        "event": "move"
+      },
+      {
+        "t": 6.127,
+        "event": "settled",
+        "drag_ms": 275,
+        "settle_ms": 118,
+        "frame": 85
+      },
+      {
+        "t": 6.19,
+        "event": "observe",
+        "leg": 2,
+        "turn": 4
+      },
+      {
+        "t": 6.21,
+        "event": "read",
+        "ids": [
+          2119,
+          2120,
+          2121,
+          2122,
+          2123,
+          2124
+        ],
+        "overlap": 2
+      },
+      {
+        "t": 6.21,
+        "event": "answer",
+        "top": [
+          [
+            1560,
+            1106,
+            2121
+          ],
+          [
+            1820,
+            1108,
+            2121
+          ],
+          [
+            1960,
+            1106,
+            2123
+          ]
+        ],
+        "count": 48,
+        "gaps": 0
+      },
+      {
+        "t": 6.266,
+        "event": "end"
+      }
+    ]
+  },
+  "zopt73": {
+    "result": {
+      "seconds": 6.319,
+      "read_count": 48,
+      "gaps": 0,
+      "top": [
+        [
+          1780,
+          1107,
+          2118
+        ],
+        [
+          1840,
+          1109,
+          2118
+        ],
+        [
+          1960,
+          1112,
+          2118
+        ]
+      ],
+      "drag_ms": 2140,
+      "settle_ms": 1001,
+      "observe": 0.248,
+      "settled": 0.626,
+      "read": 0.913,
+      "move": 3.145
+    },
+    "events": [
+      {
+        "t": 0.799,
+        "event": "observe",
+        "leg": 1,
+        "turn": 0
+      },
+      {
+        "t": 0.82,
+        "event": "read",
+        "ids": [
+          1101,
+          1102,
+          1103,
+          1104,
+          1105,
+          1106
+        ],
+        "overlap": 0
+      },
+      {
+        "t": 0.866,
+        "event": "move"
+      },
+      {
+        "t": 1.236,
+        "event": "settled",
+        "drag_ms": 253,
+        "settle_ms": 116,
+        "frame": 15
+      },
+      {
+        "t": 1.315,
+        "event": "observe",
+        "leg": 1,
+        "turn": 1
+      },
+      {
+        "t": 1.341,
+        "event": "read",
+        "ids": [
+          1106,
+          1107,
+          1108,
+          1109,
+          1110,
+          1111
+        ],
+        "overlap": 1
+      },
+      {
+        "t": 1.405,
+        "event": "move"
+      },
+      {
+        "t": 1.778,
+        "event": "settled",
+        "drag_ms": 273,
+        "settle_ms": 99,
+        "frame": 24
+      },
+      {
+        "t": 1.854,
+        "event": "observe",
+        "leg": 1,
+        "turn": 2
+      },
+      {
+        "t": 1.879,
+        "event": "read",
+        "ids": [
+          1110,
+          1111,
+          1112,
+          1113,
+          1114,
+          1115
+        ],
+        "overlap": 2
+      },
+      {
+        "t": 1.944,
+        "event": "move"
+      },
+      {
+        "t": 2.349,
+        "event": "settled",
+        "drag_ms": 263,
+        "settle_ms": 141,
+        "frame": 34
+      },
+      {
+        "t": 2.43,
+        "event": "observe",
+        "leg": 1,
+        "turn": 3
+      },
+      {
+        "t": 2.452,
+        "event": "read",
+        "ids": [
+          1115,
+          1116,
+          1117,
+          1118,
+          1119,
+          1120
+        ],
+        "overlap": 1
+      },
+      {
+        "t": 2.525,
+        "event": "move"
+      },
+      {
+        "t": 2.92,
+        "event": "settled",
+        "drag_ms": 276,
+        "settle_ms": 119,
+        "frame": 41
+      },
+      {
+        "t": 3.006,
+        "event": "observe",
+        "leg": 1,
+        "turn": 4
+      },
+      {
+        "t": 3.032,
+        "event": "read",
+        "ids": [
+          1119,
+          1120,
+          1121,
+          1122,
+          1123,
+          1124
+        ],
+        "overlap": 2
+      },
+      {
+        "t": 3.092,
+        "event": "return_tab"
+      },
+      {
+        "t": 3.61,
+        "event": "observe",
+        "leg": 2,
+        "turn": 0
+      },
+      {
+        "t": 3.634,
+        "event": "read",
+        "ids": [
+          2101,
+          2102,
+          2103,
+          2104,
+          2105,
+          2106
+        ],
+        "overlap": 0
+      },
+      {
+        "t": 3.694,
+        "event": "move"
+      },
+      {
+        "t": 4.111,
+        "event": "settled",
+        "drag_ms": 277,
+        "settle_ms": 140,
+        "frame": 57
+      },
+      {
+        "t": 4.17,
+        "event": "observe",
+        "leg": 2,
+        "turn": 1
+      },
+      {
+        "t": 4.19,
+        "event": "read",
+        "ids": [
+          2106,
+          2107,
+          2108,
+          2109,
+          2110,
+          2111
+        ],
+        "overlap": 1
+      },
+      {
+        "t": 4.597,
+        "event": "move"
+      },
+      {
+        "t": 4.988,
+        "event": "settled",
+        "drag_ms": 265,
+        "settle_ms": 125,
+        "frame": 68
+      },
+      {
+        "t": 5.074,
+        "event": "observe",
+        "leg": 2,
+        "turn": 2
+      },
+      {
+        "t": 5.105,
+        "event": "read",
+        "ids": [
+          2110,
+          2111,
+          2112,
+          2113,
+          2114,
+          2115
+        ],
+        "overlap": 2
+      },
+      {
+        "t": 5.168,
+        "event": "move"
+      },
+      {
+        "t": 5.579,
+        "event": "settled",
+        "drag_ms": 272,
+        "settle_ms": 139,
+        "frame": 77
+      },
+      {
+        "t": 5.66,
+        "event": "observe",
+        "leg": 2,
+        "turn": 3
+      },
+      {
+        "t": 5.688,
+        "event": "read",
+        "ids": [
+          2115,
+          2116,
+          2117,
+          2118,
+          2119,
+          2120
+        ],
+        "overlap": 1
+      },
+      {
+        "t": 5.763,
+        "event": "move"
+      },
+      {
+        "t": 6.146,
+        "event": "settled",
+        "drag_ms": 261,
+        "settle_ms": 122,
+        "frame": 85
+      },
+      {
+        "t": 6.224,
+        "event": "observe",
+        "leg": 2,
+        "turn": 4
+      },
+      {
+        "t": 6.249,
+        "event": "read",
+        "ids": [
+          2119,
+          2120,
+          2121,
+          2122,
+          2123,
+          2124
+        ],
+        "overlap": 2
+      },
+      {
+        "t": 6.249,
+        "event": "answer",
+        "top": [
+          [
+            1780,
+            1107,
+            2118
+          ],
+          [
+            1840,
+            1109,
+            2118
+          ],
+          [
+            1960,
+            1112,
+            2118
+          ]
+        ],
+        "count": 48,
+        "gaps": 0
+      },
+      {
+        "t": 6.319,
+        "event": "end"
+      }
+    ]
+  },
+  "zopt91": {
+    "result": {
+      "seconds": 5.788,
+      "read_count": 48,
+      "gaps": 0,
+      "top": [
+        [
+          1900,
+          1117,
+          2116
+        ],
+        [
+          1940,
+          1117,
+          2118
+        ],
+        [
+          1960,
+          1120,
+          2117
+        ]
+      ],
+      "drag_ms": 2129,
+      "settle_ms": 1024,
+      "observe": 0.244,
+      "settled": 0.625,
+      "read": 0.565,
+      "move": 3.155
+    },
+    "events": [
+      {
+        "t": 0.844,
+        "event": "observe",
+        "leg": 1,
+        "turn": 0
+      },
+      {
+        "t": 0.865,
+        "event": "read",
+        "ids": [
+          1101,
+          1102,
+          1103,
+          1104,
+          1105,
+          1106
+        ],
+        "overlap": 0
+      },
+      {
+        "t": 0.915,
+        "event": "move"
+      },
+      {
+        "t": 1.33,
+        "event": "settled",
+        "drag_ms": 281,
+        "settle_ms": 133,
+        "frame": 15
+      },
+      {
+        "t": 1.412,
+        "event": "observe",
+        "leg": 1,
+        "turn": 1
+      },
+      {
+        "t": 1.44,
+        "event": "read",
+        "ids": [
+          1106,
+          1107,
+          1108,
+          1109,
+          1110,
+          1111
+        ],
+        "overlap": 1
+      },
+      {
+        "t": 1.507,
+        "event": "move"
+      },
+      {
+        "t": 1.928,
+        "event": "settled",
+        "drag_ms": 278,
+        "settle_ms": 143,
+        "frame": 24
+      },
+      {
+        "t": 1.998,
+        "event": "observe",
+        "leg": 1,
+        "turn": 2
+      },
+      {
+        "t": 2.026,
+        "event": "read",
+        "ids": [
+          1110,
+          1111,
+          1112,
+          1113,
+          1114,
+          1115
+        ],
+        "overlap": 2
+      },
+      {
+        "t": 2.098,
+        "event": "move"
+      },
+      {
+        "t": 2.465,
+        "event": "settled",
+        "drag_ms": 257,
+        "settle_ms": 110,
+        "frame": 33
+      },
+      {
+        "t": 2.551,
+        "event": "observe",
+        "leg": 1,
+        "turn": 3
+      },
+      {
+        "t": 2.578,
+        "event": "read",
+        "ids": [
+          1115,
+          1116,
+          1117,
+          1118,
+          1119,
+          1120
+        ],
+        "overlap": 1
+      },
+      {
+        "t": 2.649,
+        "event": "move"
+      },
+      {
+        "t": 3.06,
+        "event": "settled",
+        "drag_ms": 282,
+        "settle_ms": 129,
+        "frame": 42
+      },
+      {
+        "t": 3.14,
+        "event": "observe",
+        "leg": 1,
+        "turn": 4
+      },
+      {
+        "t": 3.165,
+        "event": "read",
+        "ids": [
+          1119,
+          1120,
+          1121,
+          1122,
+          1123,
+          1124
+        ],
+        "overlap": 2
+      },
+      {
+        "t": 3.237,
+        "event": "return_tab"
+      },
+      {
+        "t": 3.448,
+        "event": "tab_ready"
+      },
+      {
+        "t": 3.504,
+        "event": "observe",
+        "leg": 2,
+        "turn": 0
+      },
+      {
+        "t": 3.52,
+        "event": "read",
+        "ids": [
+          2101,
+          2102,
+          2103,
+          2104,
+          2105,
+          2106
+        ],
+        "overlap": 0
+      },
+      {
+        "t": 3.575,
+        "event": "move"
+      },
+      {
+        "t": 3.942,
+        "event": "settled",
+        "drag_ms": 252,
+        "settle_ms": 115,
+        "frame": 54
+      },
+      {
+        "t": 4.03,
+        "event": "observe",
+        "leg": 2,
+        "turn": 1
+      },
+      {
+        "t": 4.054,
+        "event": "read",
+        "ids": [
+          2106,
+          2107,
+          2108,
+          2109,
+          2110,
+          2111
+        ],
+        "overlap": 1
+      },
+      {
+        "t": 4.122,
+        "event": "move"
+      },
+      {
+        "t": 4.491,
+        "event": "settled",
+        "drag_ms": 251,
+        "settle_ms": 117,
+        "frame": 61
+      },
+      {
+        "t": 4.559,
+        "event": "observe",
+        "leg": 2,
+        "turn": 2
+      },
+      {
+        "t": 4.58,
+        "event": "read",
+        "ids": [
+          2110,
+          2111,
+          2112,
+          2113,
+          2114,
+          2115
+        ],
+        "overlap": 2
+      },
+      {
+        "t": 4.64,
+        "event": "move"
+      },
+      {
+        "t": 5.053,
+        "event": "settled",
+        "drag_ms": 262,
+        "settle_ms": 151,
+        "frame": 69
+      },
+      {
+        "t": 5.12,
+        "event": "observe",
+        "leg": 2,
+        "turn": 3
+      },
+      {
+        "t": 5.146,
+        "event": "read",
+        "ids": [
+          2115,
+          2116,
+          2117,
+          2118,
+          2119,
+          2120
+        ],
+        "overlap": 1
+      },
+      {
+        "t": 5.196,
+        "event": "move"
+      },
+      {
+        "t": 5.588,
+        "event": "settled",
+        "drag_ms": 266,
+        "settle_ms": 126,
+        "frame": 76
+      },
+      {
+        "t": 5.672,
+        "event": "observe",
+        "leg": 2,
+        "turn": 4
+      },
+      {
+        "t": 5.7,
+        "event": "read",
+        "ids": [
+          2119,
+          2120,
+          2121,
+          2122,
+          2123,
+          2124
+        ],
+        "overlap": 2
+      },
+      {
+        "t": 5.7,
+        "event": "answer",
+        "top": [
+          [
+            1900,
+            1117,
+            2116
+          ],
+          [
+            1940,
+            1117,
+            2118
+          ],
+          [
+            1960,
+            1120,
+            2117
+          ]
+        ],
+        "count": 48,
+        "gaps": 0
+      },
+      {
+        "t": 5.788,
+        "event": "end"
+      }
+    ]
+  },
+  "ready42": {
+    "result": {
+      "seconds": 5.699,
+      "read_count": 48,
+      "gaps": 0,
+      "top": [
+        [
+          1560,
+          1106,
+          2121
+        ],
+        [
+          1820,
+          1108,
+          2121
+        ],
+        [
+          1960,
+          1106,
+          2123
+        ]
+      ],
+      "drag_ms": 2164,
+      "settle_ms": 1002,
+      "observe": 0.224,
+      "settled": 0.623,
+      "read": 0.534,
+      "move": 3.169
+    },
+    "events": [
+      {
+        "t": 0.806,
+        "event": "observe",
+        "leg": 1,
+        "turn": 0
+      },
+      {
+        "t": 0.826,
+        "event": "read",
+        "ids": [
+          1101,
+          1102,
+          1103,
+          1104,
+          1105,
+          1106
+        ],
+        "overlap": 0
+      },
+      {
+        "t": 0.878,
+        "event": "move"
+      },
+      {
+        "t": 1.261,
+        "event": "settled",
+        "drag_ms": 273,
+        "settle_ms": 110,
+        "frame": 15
+      },
+      {
+        "t": 1.339,
+        "event": "observe",
+        "leg": 1,
+        "turn": 1
+      },
+      {
+        "t": 1.366,
+        "event": "read",
+        "ids": [
+          1106,
+          1107,
+          1108,
+          1109,
+          1110,
+          1111
+        ],
+        "overlap": 1
+      },
+      {
+        "t": 1.436,
+        "event": "move"
+      },
+      {
+        "t": 1.845,
+        "event": "settled",
+        "drag_ms": 271,
+        "settle_ms": 137,
+        "frame": 23
+      },
+      {
+        "t": 1.928,
+        "event": "observe",
+        "leg": 1,
+        "turn": 2
+      },
+      {
+        "t": 1.952,
+        "event": "read",
+        "ids": [
+          1110,
+          1111,
+          1112,
+          1113,
+          1114,
+          1115
+        ],
+        "overlap": 2
+      },
+      {
+        "t": 2.026,
+        "event": "move"
+      },
+      {
+        "t": 2.442,
+        "event": "settled",
+        "drag_ms": 278,
+        "settle_ms": 137,
+        "frame": 32
+      },
+      {
+        "t": 2.518,
+        "event": "observe",
+        "leg": 1,
+        "turn": 3
+      },
+      {
+        "t": 2.54,
+        "event": "read",
+        "ids": [
+          1115,
+          1116,
+          1117,
+          1118,
+          1119,
+          1120
+        ],
+        "overlap": 1
+      },
+      {
+        "t": 2.589,
+        "event": "move"
+      },
+      {
+        "t": 2.957,
+        "event": "settled",
+        "drag_ms": 268,
+        "settle_ms": 100,
+        "frame": 41
+      },
+      {
+        "t": 3.047,
+        "event": "observe",
+        "leg": 1,
+        "turn": 4
+      },
+      {
+        "t": 3.075,
+        "event": "read",
+        "ids": [
+          1119,
+          1120,
+          1121,
+          1122,
+          1123,
+          1124
+        ],
+        "overlap": 2
+      },
+      {
+        "t": 3.141,
+        "event": "return_tab"
+      },
+      {
+        "t": 3.332,
+        "event": "tab_ready"
+      },
+      {
+        "t": 3.395,
+        "event": "observe",
+        "leg": 2,
+        "turn": 0
+      },
+      {
+        "t": 3.413,
+        "event": "read",
+        "ids": [
+          2101,
+          2102,
+          2103,
+          2104,
+          2105,
+          2106
+        ],
+        "overlap": 0
+      },
+      {
+        "t": 3.466,
+        "event": "move"
+      },
+      {
+        "t": 3.866,
+        "event": "settled",
+        "drag_ms": 272,
+        "settle_ms": 128,
+        "frame": 55
+      },
+      {
+        "t": 3.933,
+        "event": "observe",
+        "leg": 2,
+        "turn": 1
+      },
+      {
+        "t": 3.95,
+        "event": "read",
+        "ids": [
+          2106,
+          2107,
+          2108,
+          2109,
+          2110,
+          2111
+        ],
+        "overlap": 1
+      },
+      {
+        "t": 4.003,
+        "event": "move"
+      },
+      {
+        "t": 4.388,
+        "event": "settled",
+        "drag_ms": 258,
+        "settle_ms": 127,
+        "frame": 62
+      },
+      {
+        "t": 4.461,
+        "event": "observe",
+        "leg": 2,
+        "turn": 2
+      },
+      {
+        "t": 4.485,
+        "event": "read",
+        "ids": [
+          2110,
+          2111,
+          2112,
+          2113,
+          2114,
+          2115
+        ],
+        "overlap": 2
+      },
+      {
+        "t": 4.547,
+        "event": "move"
+      },
+      {
+        "t": 4.964,
+        "event": "settled",
+        "drag_ms": 273,
+        "settle_ms": 144,
+        "frame": 71
+      },
+      {
+        "t": 5.047,
+        "event": "observe",
+        "leg": 2,
+        "turn": 3
+      },
+      {
+        "t": 5.069,
+        "event": "read",
+        "ids": [
+          2115,
+          2116,
+          2117,
+          2118,
+          2119,
+          2120
+        ],
+        "overlap": 1
+      },
+      {
+        "t": 5.123,
+        "event": "move"
+      },
+      {
+        "t": 5.514,
+        "event": "settled",
+        "drag_ms": 271,
+        "settle_ms": 119,
+        "frame": 80
+      },
+      {
+        "t": 5.587,
+        "event": "observe",
+        "leg": 2,
+        "turn": 4
+      },
+      {
+        "t": 5.609,
+        "event": "read",
+        "ids": [
+          2119,
+          2120,
+          2121,
+          2122,
+          2123,
+          2124
+        ],
+        "overlap": 2
+      },
+      {
+        "t": 5.61,
+        "event": "answer",
+        "top": [
+          [
+            1560,
+            1106,
+            2121
+          ],
+          [
+            1820,
+            1108,
+            2121
+          ],
+          [
+            1960,
+            1106,
+            2123
+          ]
+        ],
+        "count": 48,
+        "gaps": 0
+      },
+      {
+        "t": 5.699,
+        "event": "end"
+      }
+    ]
+  },
+  "ready73": {
+    "result": {
+      "seconds": 6.237,
+      "read_count": 48,
+      "gaps": 0,
+      "top": [
+        [
+          1780,
+          1107,
+          2118
+        ],
+        [
+          1840,
+          1109,
+          2118
+        ],
+        [
+          1960,
+          1112,
+          2118
+        ]
+      ],
+      "drag_ms": 2172,
+      "settle_ms": 1044,
+      "observe": 0.216,
+      "settled": 0.591,
+      "read": 1.039,
+      "move": 3.217
+    },
+    "events": [
+      {
+        "t": 0.836,
+        "event": "observe",
+        "leg": 1,
+        "turn": 0
+      },
+      {
+        "t": 0.859,
+        "event": "read",
+        "ids": [
+          1101,
+          1102,
+          1103,
+          1104,
+          1105,
+          1106
+        ],
+        "overlap": 0
+      },
+      {
+        "t": 0.914,
+        "event": "move"
+      },
+      {
+        "t": 1.292,
+        "event": "settled",
+        "drag_ms": 278,
+        "settle_ms": 99,
+        "frame": 16
+      },
+      {
+        "t": 1.378,
+        "event": "observe",
+        "leg": 1,
+        "turn": 1
+      },
+      {
+        "t": 1.407,
+        "event": "read",
+        "ids": [
+          1106,
+          1107,
+          1108,
+          1109,
+          1110,
+          1111
+        ],
+        "overlap": 1
+      },
+      {
+        "t": 1.489,
+        "event": "move"
+      },
+      {
+        "t": 1.902,
+        "event": "settled",
+        "drag_ms": 274,
+        "settle_ms": 139,
+        "frame": 26
+      },
+      {
+        "t": 1.97,
+        "event": "observe",
+        "leg": 1,
+        "turn": 2
+      },
+      {
+        "t": 1.995,
+        "event": "read",
+        "ids": [
+          1110,
+          1111,
+          1112,
+          1113,
+          1114,
+          1115
+        ],
+        "overlap": 2
+      },
+      {
+        "t": 2.054,
+        "event": "move"
+      },
+      {
+        "t": 2.461,
+        "event": "settled",
+        "drag_ms": 259,
+        "settle_ms": 148,
+        "frame": 34
+      },
+      {
+        "t": 2.542,
+        "event": "observe",
+        "leg": 1,
+        "turn": 3
+      },
+      {
+        "t": 2.566,
+        "event": "read",
+        "ids": [
+          1115,
+          1116,
+          1117,
+          1118,
+          1119,
+          1120
+        ],
+        "overlap": 1
+      },
+      {
+        "t": 2.634,
+        "event": "move"
+      },
+      {
+        "t": 3.052,
+        "event": "settled",
+        "drag_ms": 268,
+        "settle_ms": 151,
+        "frame": 42
+      },
+      {
+        "t": 3.131,
+        "event": "observe",
+        "leg": 1,
+        "turn": 4
+      },
+      {
+        "t": 3.155,
+        "event": "read",
+        "ids": [
+          1119,
+          1120,
+          1121,
+          1122,
+          1123,
+          1124
+        ],
+        "overlap": 2
+      },
+      {
+        "t": 3.223,
+        "event": "return_tab"
+      },
+      {
+        "t": 3.437,
+        "event": "tab_ready"
+      },
+      {
+        "t": 3.495,
+        "event": "observe",
+        "leg": 2,
+        "turn": 0
+      },
+      {
+        "t": 3.516,
+        "event": "read",
+        "ids": [
+          2101,
+          2102,
+          2103,
+          2104,
+          2105,
+          2106
+        ],
+        "overlap": 0
+      },
+      {
+        "t": 3.574,
+        "event": "move"
+      },
+      {
+        "t": 3.975,
+        "event": "settled",
+        "drag_ms": 283,
+        "settle_ms": 118,
+        "frame": 55
+      },
+      {
+        "t": 4.054,
+        "event": "observe",
+        "leg": 2,
+        "turn": 1
+      },
+      {
+        "t": 4.08,
+        "event": "read",
+        "ids": [
+          2106,
+          2107,
+          2108,
+          2109,
+          2110,
+          2111
+        ],
+        "overlap": 1
+      },
+      {
+        "t": 4.604,
+        "event": "move"
+      },
+      {
+        "t": 5.005,
+        "event": "settled",
+        "drag_ms": 272,
+        "settle_ms": 128,
+        "frame": 69
+      },
+      {
+        "t": 5.071,
+        "event": "observe",
+        "leg": 2,
+        "turn": 2
+      },
+      {
+        "t": 5.082,
+        "event": "read",
+        "ids": [
+          2110,
+          2111,
+          2112,
+          2113,
+          2114,
+          2115
+        ],
+        "overlap": 2
+      },
+      {
+        "t": 5.142,
+        "event": "move"
+      },
+      {
+        "t": 5.541,
+        "event": "settled",
+        "drag_ms": 264,
+        "settle_ms": 135,
+        "frame": 78
+      },
+      {
+        "t": 5.604,
+        "event": "observe",
+        "leg": 2,
+        "turn": 3
+      },
+      {
+        "t": 5.62,
+        "event": "read",
+        "ids": [
+          2115,
+          2116,
+          2117,
+          2118,
+          2119,
+          2120
+        ],
+        "overlap": 1
+      },
+      {
+        "t": 5.685,
+        "event": "move"
+      },
+      {
+        "t": 6.085,
+        "event": "settled",
+        "drag_ms": 274,
+        "settle_ms": 126,
+        "frame": 85
+      },
+      {
+        "t": 6.154,
+        "event": "observe",
+        "leg": 2,
+        "turn": 4
+      },
+      {
+        "t": 6.171,
+        "event": "read",
+        "ids": [
+          2119,
+          2120,
+          2121,
+          2122,
+          2123,
+          2124
+        ],
+        "overlap": 2
+      },
+      {
+        "t": 6.171,
+        "event": "answer",
+        "top": [
+          [
+            1780,
+            1107,
+            2118
+          ],
+          [
+            1840,
+            1109,
+            2118
+          ],
+          [
+            1960,
+            1112,
+            2118
+          ]
+        ],
+        "count": 48,
+        "gaps": 0
+      },
+      {
+        "t": 6.237,
+        "event": "end"
+      }
+    ]
+  },
+  "ready91": {
+    "result": {
+      "seconds": 5.821,
+      "read_count": 48,
+      "gaps": 0,
+      "top": [
+        [
+          1900,
+          1117,
+          2116
+        ],
+        [
+          1940,
+          1117,
+          2118
+        ],
+        [
+          1960,
+          1120,
+          2117
+        ]
+      ],
+      "drag_ms": 2191,
+      "settle_ms": 972,
+      "observe": 0.25,
+      "settled": 0.643,
+      "read": 0.613,
+      "move": 3.167
+    },
+    "events": [
+      {
+        "t": 0.824,
+        "event": "observe",
+        "leg": 1,
+        "turn": 0
+      },
+      {
+        "t": 0.842,
+        "event": "read",
+        "ids": [
+          1101,
+          1102,
+          1103,
+          1104,
+          1105,
+          1106
+        ],
+        "overlap": 0
+      },
+      {
+        "t": 0.901,
+        "event": "move"
+      },
+      {
+        "t": 1.288,
+        "event": "settled",
+        "drag_ms": 275,
+        "settle_ms": 111,
+        "frame": 15
+      },
+      {
+        "t": 1.37,
+        "event": "observe",
+        "leg": 1,
+        "turn": 1
+      },
+      {
+        "t": 1.397,
+        "event": "read",
+        "ids": [
+          1106,
+          1107,
+          1108,
+          1109,
+          1110,
+          1111
+        ],
+        "overlap": 1
+      },
+      {
+        "t": 1.465,
+        "event": "move"
+      },
+      {
+        "t": 1.852,
+        "event": "settled",
+        "drag_ms": 272,
+        "settle_ms": 114,
+        "frame": 24
+      },
+      {
+        "t": 1.932,
+        "event": "observe",
+        "leg": 1,
+        "turn": 2
+      },
+      {
+        "t": 1.954,
+        "event": "read",
+        "ids": [
+          1110,
+          1111,
+          1112,
+          1113,
+          1114,
+          1115
+        ],
+        "overlap": 2
+      },
+      {
+        "t": 2.027,
+        "event": "move"
+      },
+      {
+        "t": 2.444,
+        "event": "settled",
+        "drag_ms": 281,
+        "settle_ms": 135,
+        "frame": 33
+      },
+      {
+        "t": 2.525,
+        "event": "observe",
+        "leg": 1,
+        "turn": 3
+      },
+      {
+        "t": 2.555,
+        "event": "read",
+        "ids": [
+          1115,
+          1116,
+          1117,
+          1118,
+          1119,
+          1120
+        ],
+        "overlap": 1
+      },
+      {
+        "t": 2.635,
+        "event": "move"
+      },
+      {
+        "t": 3.032,
+        "event": "settled",
+        "drag_ms": 269,
+        "settle_ms": 128,
+        "frame": 41
+      },
+      {
+        "t": 3.108,
+        "event": "observe",
+        "leg": 1,
+        "turn": 4
+      },
+      {
+        "t": 3.135,
+        "event": "read",
+        "ids": [
+          1119,
+          1120,
+          1121,
+          1122,
+          1123,
+          1124
+        ],
+        "overlap": 2
+      },
+      {
+        "t": 3.205,
+        "event": "return_tab"
+      },
+      {
+        "t": 3.395,
+        "event": "tab_ready"
+      },
+      {
+        "t": 3.461,
+        "event": "observe",
+        "leg": 2,
+        "turn": 0
+      },
+      {
+        "t": 3.484,
+        "event": "read",
+        "ids": [
+          2101,
+          2102,
+          2103,
+          2104,
+          2105,
+          2106
+        ],
+        "overlap": 0
+      },
+      {
+        "t": 3.541,
+        "event": "move"
+      },
+      {
+        "t": 3.917,
+        "event": "settled",
+        "drag_ms": 273,
+        "settle_ms": 102,
+        "frame": 55
+      },
+      {
+        "t": 3.994,
+        "event": "observe",
+        "leg": 2,
+        "turn": 1
+      },
+      {
+        "t": 4.018,
+        "event": "read",
+        "ids": [
+          2106,
+          2107,
+          2108,
+          2109,
+          2110,
+          2111
+        ],
+        "overlap": 1
+      },
+      {
+        "t": 4.085,
+        "event": "move"
+      },
+      {
+        "t": 4.466,
+        "event": "settled",
+        "drag_ms": 261,
+        "settle_ms": 119,
+        "frame": 61
+      },
+      {
+        "t": 4.544,
+        "event": "observe",
+        "leg": 2,
+        "turn": 2
+      },
+      {
+        "t": 4.567,
+        "event": "read",
+        "ids": [
+          2110,
+          2111,
+          2112,
+          2113,
+          2114,
+          2115
+        ],
+        "overlap": 2
+      },
+      {
+        "t": 4.637,
+        "event": "move"
+      },
+      {
+        "t": 5.063,
+        "event": "settled",
+        "drag_ms": 288,
+        "settle_ms": 139,
+        "frame": 70
+      },
+      {
+        "t": 5.154,
+        "event": "observe",
+        "leg": 2,
+        "turn": 3
+      },
+      {
+        "t": 5.181,
+        "event": "read",
+        "ids": [
+          2115,
+          2116,
+          2117,
+          2118,
+          2119,
+          2120
+        ],
+        "overlap": 1
+      },
+      {
+        "t": 5.25,
+        "event": "move"
+      },
+      {
+        "t": 5.646,
+        "event": "settled",
+        "drag_ms": 272,
+        "settle_ms": 124,
+        "frame": 79
+      },
+      {
+        "t": 5.724,
+        "event": "observe",
+        "leg": 2,
+        "turn": 4
+      },
+      {
+        "t": 5.753,
+        "event": "read",
+        "ids": [
+          2119,
+          2120,
+          2121,
+          2122,
+          2123,
+          2124
+        ],
+        "overlap": 2
+      },
+      {
+        "t": 5.753,
+        "event": "answer",
+        "top": [
+          [
+            1900,
+            1117,
+            2116
+          ],
+          [
+            1940,
+            1117,
+            2118
+          ],
+          [
+            1960,
+            1120,
+            2117
+          ]
+        ],
+        "count": 48,
+        "gaps": 0
+      },
+      {
+        "t": 5.821,
+        "event": "end"
+      }
+    ]
+  },
+  "retry91": {
+    "result": {
+      "seconds": 7.236,
+      "read_count": 48,
+      "gaps": 0,
+      "top": [
+        [
+          1900,
+          1117,
+          2116
+        ],
+        [
+          1940,
+          1117,
+          2118
+        ],
+        [
+          1960,
+          1120,
+          2117
+        ]
+      ],
+      "drag_ms": 2137,
+      "settle_ms": 1061,
+      "observe": 0.22,
+      "settled": 0.672,
+      "read": 0.782,
+      "move": 3.199
+    },
+    "events": [
+      {
+        "t": 0.736,
+        "event": "loaded"
+      },
+      {
+        "t": 1.494,
+        "event": "observe",
+        "leg": 1,
+        "turn": 0
+      },
+      {
+        "t": 1.514,
+        "event": "read",
+        "ids": [
+          1101,
+          1102,
+          1103,
+          1104,
+          1105,
+          1106
+        ],
+        "overlap": 0
+      },
+      {
+        "t": 1.572,
+        "event": "move"
+      },
+      {
+        "t": 1.943,
+        "event": "settled",
+        "drag_ms": 265,
+        "settle_ms": 106,
+        "frame": 10
+      },
+      {
+        "t": 2.031,
+        "event": "observe",
+        "leg": 1,
+        "turn": 1
+      },
+      {
+        "t": 2.046,
+        "event": "read",
+        "ids": [
+          1106,
+          1107,
+          1108,
+          1109,
+          1110,
+          1111
+        ],
+        "overlap": 1
+      },
+      {
+        "t": 2.112,
+        "event": "move"
+      },
+      {
+        "t": 2.522,
+        "event": "settled",
+        "drag_ms": 263,
+        "settle_ms": 147,
+        "frame": 19
+      },
+      {
+        "t": 2.607,
+        "event": "observe",
+        "leg": 1,
+        "turn": 2
+      },
+      {
+        "t": 2.632,
+        "event": "read",
+        "ids": [
+          1110,
+          1111,
+          1112,
+          1113,
+          1114,
+          1115
+        ],
+        "overlap": 2
+      },
+      {
+        "t": 2.704,
+        "event": "move"
+      },
+      {
+        "t": 3.124,
+        "event": "settled",
+        "drag_ms": 281,
+        "settle_ms": 139,
+        "frame": 29
+      },
+      {
+        "t": 3.206,
+        "event": "observe",
+        "leg": 1,
+        "turn": 3
+      },
+      {
+        "t": 3.229,
+        "event": "read",
+        "ids": [
+          1115,
+          1116,
+          1117,
+          1118,
+          1119,
+          1120
+        ],
+        "overlap": 1
+      },
+      {
+        "t": 3.289,
+        "event": "move"
+      },
+      {
+        "t": 3.683,
+        "event": "settled",
+        "drag_ms": 260,
+        "settle_ms": 134,
+        "frame": 37
+      },
+      {
+        "t": 3.767,
+        "event": "observe",
+        "leg": 1,
+        "turn": 4
+      },
+      {
+        "t": 3.792,
+        "event": "read",
+        "ids": [
+          1119,
+          1120,
+          1121,
+          1122,
+          1123,
+          1124
+        ],
+        "overlap": 2
+      },
+      {
+        "t": 3.941,
+        "event": "decision",
+        "action": "R"
+      },
+      {
+        "t": 3.999,
+        "event": "return_tab"
+      },
+      {
+        "t": 4.674,
+        "event": "tab_ready"
+      },
+      {
+        "t": 4.744,
+        "event": "observe",
+        "leg": 2,
+        "turn": 0
+      },
+      {
+        "t": 4.763,
+        "event": "read",
+        "ids": [
+          2101,
+          2102,
+          2103,
+          2104,
+          2105,
+          2106
+        ],
+        "overlap": 0
+      },
+      {
+        "t": 4.816,
+        "event": "move"
+      },
+      {
+        "t": 5.23,
+        "event": "settled",
+        "drag_ms": 275,
+        "settle_ms": 139,
+        "frame": 55
+      },
+      {
+        "t": 5.318,
+        "event": "observe",
+        "leg": 2,
+        "turn": 1
+      },
+      {
+        "t": 5.344,
+        "event": "read",
+        "ids": [
+          2106,
+          2107,
+          2108,
+          2109,
+          2110,
+          2111
+        ],
+        "overlap": 1
+      },
+      {
+        "t": 5.414,
+        "event": "move"
+      },
+      {
+        "t": 5.839,
+        "event": "settled",
+        "drag_ms": 277,
+        "settle_ms": 147,
+        "frame": 65
+      },
+      {
+        "t": 5.923,
+        "event": "observe",
+        "leg": 2,
+        "turn": 2
+      },
+      {
+        "t": 5.947,
+        "event": "read",
+        "ids": [
+          2110,
+          2111,
+          2112,
+          2113,
+          2114,
+          2115
+        ],
+        "overlap": 2
+      },
+      {
+        "t": 6.024,
+        "event": "move"
+      },
+      {
+        "t": 6.397,
+        "event": "settled",
+        "drag_ms": 244,
+        "settle_ms": 129,
+        "frame": 74
+      },
+      {
+        "t": 6.481,
+        "event": "observe",
+        "leg": 2,
+        "turn": 3
+      },
+      {
+        "t": 6.502,
+        "event": "read",
+        "ids": [
+          2115,
+          2116,
+          2117,
+          2118,
+          2119,
+          2120
+        ],
+        "overlap": 1
+      },
+      {
+        "t": 6.55,
+        "event": "move"
+      },
+      {
+        "t": 6.942,
+        "event": "settled",
+        "drag_ms": 272,
+        "settle_ms": 120,
+        "frame": 82
+      },
+      {
+        "t": 7.019,
+        "event": "observe",
+        "leg": 2,
+        "turn": 4
+      },
+      {
+        "t": 7.041,
+        "event": "read",
+        "ids": [
+          2119,
+          2120,
+          2121,
+          2122,
+          2123,
+          2124
+        ],
+        "overlap": 2
+      },
+      {
+        "t": 7.17,
+        "event": "decision",
+        "action": "F"
+      },
+      {
+        "t": 7.17,
+        "event": "answer",
+        "top": [
+          [
+            1900,
+            1117,
+            2116
+          ],
+          [
+            1940,
+            1117,
+            2118
+          ],
+          [
+            1960,
+            1120,
+            2117
+          ]
+        ],
+        "count": 48,
+        "gaps": 0
+      },
+      {
+        "t": 7.236,
+        "event": "end"
+      }
+    ]
+  },
+  "zhybrid91": {
+    "error": "wrong tab or row",
+    "events": [
+      {
+        "t": 0.73,
+        "event": "loaded"
+      },
+      {
+        "t": 1.517,
+        "event": "observe",
+        "leg": 1,
+        "turn": 0
+      },
+      {
+        "t": 1.539,
+        "event": "read",
+        "ids": [
+          1101,
+          1102,
+          1103,
+          1104,
+          1105,
+          1106
+        ],
+        "overlap": 0
+      },
+      {
+        "t": 1.595,
+        "event": "move"
+      },
+      {
+        "t": 2.01,
+        "event": "settled",
+        "drag_ms": 274,
+        "settle_ms": 141,
+        "frame": 10
+      },
+      {
+        "t": 2.089,
+        "event": "observe",
+        "leg": 1,
+        "turn": 1
+      },
+      {
+        "t": 2.115,
+        "event": "read",
+        "ids": [
+          1106,
+          1107,
+          1108,
+          1109,
+          1110,
+          1111
+        ],
+        "overlap": 1
+      },
+      {
+        "t": 2.183,
+        "event": "move"
+      },
+      {
+        "t": 2.543,
+        "event": "settled",
+        "drag_ms": 259,
+        "settle_ms": 100,
+        "frame": 18
+      },
+      {
+        "t": 2.63,
+        "event": "observe",
+        "leg": 1,
+        "turn": 2
+      },
+      {
+        "t": 2.652,
+        "event": "read",
+        "ids": [
+          1110,
+          1111,
+          1112,
+          1113,
+          1114,
+          1115
+        ],
+        "overlap": 2
+      },
+      {
+        "t": 2.728,
+        "event": "move"
+      },
+      {
+        "t": 3.135,
+        "event": "settled",
+        "drag_ms": 273,
+        "settle_ms": 134,
+        "frame": 27
+      },
+      {
+        "t": 3.222,
+        "event": "observe",
+        "leg": 1,
+        "turn": 3
+      },
+      {
+        "t": 3.247,
+        "event": "read",
+        "ids": [
+          1115,
+          1116,
+          1117,
+          1118,
+          1119,
+          1120
+        ],
+        "overlap": 1
+      },
+      {
+        "t": 3.325,
+        "event": "move"
+      },
+      {
+        "t": 3.689,
+        "event": "settled",
+        "drag_ms": 265,
+        "settle_ms": 99,
+        "frame": 36
+      },
+      {
+        "t": 3.765,
+        "event": "observe",
+        "leg": 1,
+        "turn": 4
+      },
+      {
+        "t": 3.788,
+        "event": "read",
+        "ids": [
+          1119,
+          1120,
+          1121,
+          1122,
+          1123,
+          1124
+        ],
+        "overlap": 2
+      },
+      {
+        "t": 3.936,
+        "event": "decision",
+        "action": "R"
+      },
+      {
+        "t": 3.998,
+        "event": "return_tab"
+      },
+      {
+        "t": 4.526,
+        "event": "observe",
+        "leg": 2,
+        "turn": 0
+      }
+    ]
+  }
+}

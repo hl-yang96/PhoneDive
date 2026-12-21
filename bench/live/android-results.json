@@ -1,0 +1,3122 @@
+[
+  {
+    "mode": "duplex",
+    "closed": true,
+    "elapsed_s": 20.779,
+    "first_dispatch_s": 4.0386,
+    "dispatches": 3,
+    "long_gaps": {
+      "n": 2,
+      "median_ms": 4227,
+      "total_s": 8.454
+    },
+    "observations": 5,
+    "cancelled": 2,
+    "rejected": 0,
+    "readback_fails": 0,
+    "observe_to_first_token": {
+      "n": 4,
+      "median_ms": 3673,
+      "total_s": 14.85
+    },
+    "ready_to_applied": {
+      "n": 3,
+      "median_ms": 78,
+      "total_s": 0.656
+    },
+    "applied_to_feedback": {
+      "n": 3,
+      "median_ms": 234,
+      "total_s": 0.699
+    },
+    "residual_note_wait": {
+      "n": 0,
+      "median_ms": null,
+      "total_s": 0
+    },
+    "verified_returns": 0,
+    "parent_mismatch": 0,
+    "wait_commands": 0,
+    "loading_wait": {
+      "n": 0,
+      "median_ms": null,
+      "total_s": 0
+    },
+    "loading_resolved": 0,
+    "page_actions": 0,
+    "refresh": {
+      "n": 0,
+      "median_ms": null,
+      "total_s": 0
+    },
+    "refresh_timeouts": 0,
+    "calculations": 0,
+    "resume_reserved": 0,
+    "resume_applied": 0,
+    "resume_miss": 0,
+    "revisit_hints": 0,
+    "hedge_requests": 0,
+    "hedge_backup_wins": 0,
+    "synthesis": false,
+    "unfinished_reviews": 0,
+    "draft_generation": {
+      "n": 0,
+      "median_ms": null,
+      "total_s": 0
+    },
+    "review_latency": {
+      "n": 0,
+      "median_ms": null,
+      "total_s": 0
+    },
+    "review_missing": 0,
+    "evidence_images": [],
+    "answer_stream": {
+      "n": 0,
+      "median_ms": null,
+      "total_s": 0
+    },
+    "trial": "x1",
+    "review": {
+      "points": 0,
+      "possible": 40,
+      "success": false,
+      "protocol_match": false,
+      "backend": null,
+      "refresh_idle": false,
+      "case": "used",
+      "mode": "duplex",
+      "seconds": 20.7795
+    },
+    "reset": true
+  },
+  {
+    "mode": "duplex",
+    "closed": true,
+    "elapsed_s": 83.288,
+    "first_dispatch_s": 2.7111,
+    "dispatches": 17,
+    "long_gaps": {
+      "n": 16,
+      "median_ms": 3954,
+      "total_s": 68.239
+    },
+    "observations": 22,
+    "cancelled": 4,
+    "rejected": 0,
+    "readback_fails": 0,
+    "observe_to_first_token": {
+      "n": 18,
+      "median_ms": 2324,
+      "total_s": 43.902
+    },
+    "ready_to_applied": {
+      "n": 17,
+      "median_ms": 1113,
+      "total_s": 15.72
+    },
+    "applied_to_feedback": {
+      "n": 17,
+      "median_ms": 91,
+      "total_s": 2.323
+    },
+    "residual_note_wait": {
+      "n": 0,
+      "median_ms": null,
+      "total_s": 0
+    },
+    "verified_returns": 0,
+    "parent_mismatch": 0,
+    "wait_commands": 0,
+    "loading_wait": {
+      "n": 0,
+      "median_ms": null,
+      "total_s": 0
+    },
+    "loading_resolved": 0,
+    "page_actions": 9,
+    "refresh": {
+      "n": 0,
+      "median_ms": null,
+      "total_s": 0
+    },
+    "refresh_timeouts": 0,
+    "calculations": 0,
+    "resume_reserved": 0,
+    "resume_applied": 0,
+    "resume_miss": 0,
+    "revisit_hints": 0,
+    "hedge_requests": 0,
+    "hedge_backup_wins": 0,
+    "synthesis": false,
+    "unfinished_reviews": 0,
+    "draft_generation": {
+      "n": 0,
+      "median_ms": null,
+      "total_s": 0
+    },
+    "review_latency": {
+      "n": 0,
+      "median_ms": null,
+      "total_s": 0
+    },
+    "review_missing": 0,
+    "evidence_images": [],
+    "answer_stream": {
+      "n": 0,
+      "median_ms": null,
+      "total_s": 0
+    },
+    "trial": "x2",
+    "review": {
+      "points": 0,
+      "possible": 40,
+      "success": false,
+      "protocol_match": false,
+      "backend": null,
+      "refresh_idle": false,
+      "case": "used",
+      "mode": "duplex",
+      "seconds": 83.28790000000001
+    },
+    "reset": true
+  },
+  {
+    "mode": "codex",
+    "closed": true,
+    "elapsed_s": 96.03,
+    "first_dispatch_s": 13.8634,
+    "dispatches": 7,
+    "long_gaps": {
+      "n": 6,
+      "median_ms": 11436,
+      "total_s": 64.221
+    },
+    "observations": 10,
+    "cancelled": 0,
+    "rejected": 2,
+    "readback_fails": 0,
+    "observe_to_first_token": {
+      "n": 0,
+      "median_ms": null,
+      "total_s": 0
+    },
+    "ready_to_applied": {
+      "n": 0,
+      "median_ms": null,
+      "total_s": 0
+    },
+    "applied_to_feedback": {
+      "n": 0,
+      "median_ms": null,
+      "total_s": 0
+    },
+    "residual_note_wait": {
+      "n": 0,
+      "median_ms": null,
+      "total_s": 0
+    },
+    "verified_returns": 0,
+    "parent_mismatch": 0,
+    "wait_commands": 1,
+    "loading_wait": {
+      "n": 0,
+      "median_ms": null,
+      "total_s": 0
+    },
+    "loading_resolved": 0,
+    "page_actions": 1,
+    "refresh": {
+      "n": 0,
+      "median_ms": null,
+      "total_s": 0
+    },
+    "refresh_timeouts": 0,
+    "calculations": 0,
+    "resume_reserved": 0,
+    "resume_applied": 0,
+    "resume_miss": 0,
+    "revisit_hints": 0,
+    "hedge_requests": 0,
+    "hedge_backup_wins": 0,
+    "synthesis": false,
+    "unfinished_reviews": 0,
+    "draft_generation": {
+      "n": 0,
+      "median_ms": null,
+      "total_s": 0
+    },
+    "review_latency": {
+      "n": 0,
+      "median_ms": null,
+      "total_s": 0
+    },
+    "review_missing": 0,
+    "evidence_images": [],
+    "answer_stream": {
+      "n": 0,
+      "median_ms": null,
+      "total_s": 0
+    },
+    "trial": "x3",
+    "review": {
+      "points": 0,
+      "possible": 40,
+      "success": false,
+      "protocol_match": true,
+      "backend": "adb",
+      "refresh_idle": false,
+      "case": "used",
+      "mode": "codex",
+      "seconds": 96.0302
+    },
+    "reset": true
+  },
+  {
+    "mode": "duplex",
+    "closed": true,
+    "elapsed_s": 14.777,
+    "first_dispatch_s": 9.6576,
+    "dispatches": 2,
+    "long_gaps": {
+      "n": 1,
+      "median_ms": 4979,
+      "total_s": 4.979
+    },
+    "observations": 2,
+    "cancelled": 0,
+    "rejected": 0,
+    "readback_fails": 0,
+    "observe_to_first_token": {
+      "n": 2,
+      "median_ms": 6236,
+      "total_s": 12.473
+    },
+    "ready_to_applied": {
+      "n": 2,
+      "median_ms": 898,
+      "total_s": 1.797
+    },
+    "applied_to_feedback": {
+      "n": 1,
+      "median_ms": 195,
+      "total_s": 0.195
+    },
+    "residual_note_wait": {
+      "n": 0,
+      "median_ms": null,
+      "total_s": 0
+    },
+    "verified_returns": 0,
+    "parent_mismatch": 0,
+    "wait_commands": 0,
+    "loading_wait": {
+      "n": 0,
+      "median_ms": null,
+      "total_s": 0
+    },
+    "loading_resolved": 0,
+    "page_actions": 0,
+    "refresh": {
+      "n": 0,
+      "median_ms": null,
+      "total_s": 0
+    },
+    "refresh_timeouts": 0,
+    "calculations": 0,
+    "resume_reserved": 0,
+    "resume_applied": 0,
+    "resume_miss": 0,
+    "revisit_hints": 0,
+    "hedge_requests": 0,
+    "hedge_backup_wins": 0,
+    "synthesis": false,
+    "unfinished_reviews": 0,
+    "draft_generation": {
+      "n": 0,
+      "median_ms": null,
+      "total_s": 0
+    },
+    "review_latency": {
+      "n": 0,
+      "median_ms": null,
+      "total_s": 0
+    },
+    "review_missing": 0,
+    "evidence_images": [],
+    "answer_stream": {
+      "n": 0,
+      "median_ms": null,
+      "total_s": 0
+    },
+    "trial": "x4",
+    "review": {
+      "points": 0,
+      "possible": 40,
+      "success": false,
+      "protocol_match": true,
+      "backend": "adb",
+      "refresh_idle": false,
+      "case": "used",
+      "mode": "duplex",
+      "seconds": 14.777099999999999
+    },
+    "reset": true
+  },
+  {
+    "mode": "duplex",
+    "closed": true,
+    "elapsed_s": 98.107,
+    "first_dispatch_s": 2.7128,
+    "dispatches": 18,
+    "long_gaps": {
+      "n": 17,
+      "median_ms": 4524,
+      "total_s": 81.229
+    },
+    "observations": 26,
+    "cancelled": 7,
+    "rejected": 0,
+    "readback_fails": 0,
+    "observe_to_first_token": {
+      "n": 19,
+      "median_ms": 2232,
+      "total_s": 47.924
+    },
+    "ready_to_applied": {
+      "n": 18,
+      "median_ms": 1089,
+      "total_s": 22.658
+    },
+    "applied_to_feedback": {
+      "n": 18,
+      "median_ms": 185,
+      "total_s": 3.283
+    },
+    "residual_note_wait": {
+      "n": 8,
+      "median_ms": 402,
+      "total_s": 5.931
+    },
+    "verified_returns": 0,
+    "parent_mismatch": 0,
+    "wait_commands": 0,
+    "loading_wait": {
+      "n": 0,
+      "median_ms": null,
+      "total_s": 0
+    },
+    "loading_resolved": 0,
+    "page_actions": 5,
+    "refresh": {
+      "n": 0,
+      "median_ms": null,
+      "total_s": 0
+    },
+    "refresh_timeouts": 0,
+    "calculations": 0,
+    "resume_reserved": 0,
+    "resume_applied": 0,
+    "resume_miss": 0,
+    "revisit_hints": 0,
+    "hedge_requests": 0,
+    "hedge_backup_wins": 0,
+    "synthesis": false,
+    "unfinished_reviews": 0,
+    "draft_generation": {
+      "n": 0,
+      "median_ms": null,
+      "total_s": 0
+    },
+    "review_latency": {
+      "n": 0,
+      "median_ms": null,
+      "total_s": 0
+    },
+    "review_missing": 0,
+    "evidence_images": [],
+    "answer_stream": {
+      "n": 0,
+      "median_ms": null,
+      "total_s": 0
+    },
+    "trial": "x5",
+    "review": {
+      "points": 0,
+      "possible": 40,
+      "success": false,
+      "protocol_match": true,
+      "backend": "adb",
+      "refresh_idle": false,
+      "case": "used",
+      "mode": "duplex",
+      "seconds": 98.1071
+    },
+    "reset": true
+  },
+  {
+    "mode": "codex",
+    "closed": true,
+    "elapsed_s": 276.921,
+    "first_dispatch_s": 14.886,
+    "dispatches": 22,
+    "long_gaps": {
+      "n": 21,
+      "median_ms": 11103,
+      "total_s": 233.622
+    },
+    "observations": 28,
+    "cancelled": 0,
+    "rejected": 4,
+    "readback_fails": 0,
+    "observe_to_first_token": {
+      "n": 0,
+      "median_ms": null,
+      "total_s": 0
+    },
+    "ready_to_applied": {
+      "n": 0,
+      "median_ms": null,
+      "total_s": 0
+    },
+    "applied_to_feedback": {
+      "n": 0,
+      "median_ms": null,
+      "total_s": 0
+    },
+    "residual_note_wait": {
+      "n": 0,
+      "median_ms": null,
+      "total_s": 0
+    },
+    "verified_returns": 0,
+    "parent_mismatch": 0,
+    "wait_commands": 1,
+    "loading_wait": {
+      "n": 0,
+      "median_ms": null,
+      "total_s": 0
+    },
+    "loading_resolved": 0,
+    "page_actions": 7,
+    "refresh": {
+      "n": 0,
+      "median_ms": null,
+      "total_s": 0
+    },
+    "refresh_timeouts": 0,
+    "calculations": 0,
+    "resume_reserved": 0,
+    "resume_applied": 0,
+    "resume_miss": 0,
+    "revisit_hints": 0,
+    "hedge_requests": 0,
+    "hedge_backup_wins": 0,
+    "synthesis": false,
+    "unfinished_reviews": 0,
+    "draft_generation": {
+      "n": 0,
+      "median_ms": null,
+      "total_s": 0
+    },
+    "review_latency": {
+      "n": 0,
+      "median_ms": null,
+      "total_s": 0
+    },
+    "review_missing": 0,
+    "evidence_images": [],
+    "answer_stream": {
+      "n": 0,
+      "median_ms": null,
+      "total_s": 0
+    },
+    "trial": "x6",
+    "review": {
+      "points": 38,
+      "possible": 40,
+      "success": false,
+      "protocol_match": true,
+      "backend": "adb",
+      "refresh_idle": false,
+      "case": "used",
+      "mode": "codex",
+      "seconds": 276.9206
+    },
+    "reset": true
+  },
+  {
+    "mode": "duplex",
+    "closed": true,
+    "elapsed_s": 89.804,
+    "first_dispatch_s": 3.7703,
+    "dispatches": 16,
+    "long_gaps": {
+      "n": 15,
+      "median_ms": 4840,
+      "total_s": 84.969
+    },
+    "observations": 22,
+    "cancelled": 6,
+    "rejected": 0,
+    "readback_fails": 0,
+    "observe_to_first_token": {
+      "n": 16,
+      "median_ms": 2326,
+      "total_s": 53.309
+    },
+    "ready_to_applied": {
+      "n": 16,
+      "median_ms": 1069,
+      "total_s": 19.969
+    },
+    "applied_to_feedback": {
+      "n": 16,
+      "median_ms": 186,
+      "total_s": 2.712
+    },
+    "residual_note_wait": {
+      "n": 8,
+      "median_ms": 436,
+      "total_s": 7.478
+    },
+    "verified_returns": 0,
+    "parent_mismatch": 0,
+    "wait_commands": 0,
+    "loading_wait": {
+      "n": 0,
+      "median_ms": null,
+      "total_s": 0
+    },
+    "loading_resolved": 0,
+    "page_actions": 5,
+    "refresh": {
+      "n": 0,
+      "median_ms": null,
+      "total_s": 0
+    },
+    "refresh_timeouts": 0,
+    "calculations": 0,
+    "resume_reserved": 0,
+    "resume_applied": 0,
+    "resume_miss": 0,
+    "revisit_hints": 0,
+    "hedge_requests": 0,
+    "hedge_backup_wins": 0,
+    "synthesis": false,
+    "unfinished_reviews": 0,
+    "draft_generation": {
+      "n": 0,
+      "median_ms": null,
+      "total_s": 0
+    },
+    "review_latency": {
+      "n": 0,
+      "median_ms": null,
+      "total_s": 0
+    },
+    "review_missing": 0,
+    "evidence_images": [],
+    "answer_stream": {
+      "n": 0,
+      "median_ms": null,
+      "total_s": 0
+    },
+    "trial": "x7",
+    "review": {
+      "points": 0,
+      "possible": 40,
+      "success": false,
+      "protocol_match": true,
+      "backend": "adb",
+      "refresh_idle": false,
+      "case": "used",
+      "mode": "duplex",
+      "seconds": 89.8036
+    },
+    "reset": true
+  },
+  {
+    "mode": "duplex",
+    "closed": true,
+    "elapsed_s": 123.172,
+    "first_dispatch_s": 3.8053,
+    "dispatches": 22,
+    "long_gaps": {
+      "n": 21,
+      "median_ms": 4723,
+      "total_s": 97.431
+    },
+    "observations": 32,
+    "cancelled": 9,
+    "rejected": 0,
+    "readback_fails": 0,
+    "observe_to_first_token": {
+      "n": 23,
+      "median_ms": 2402,
+      "total_s": 56.897
+    },
+    "ready_to_applied": {
+      "n": 22,
+      "median_ms": 1072,
+      "total_s": 24.803
+    },
+    "applied_to_feedback": {
+      "n": 22,
+      "median_ms": 188,
+      "total_s": 4.117
+    },
+    "residual_note_wait": {
+      "n": 12,
+      "median_ms": 583,
+      "total_s": 11.084
+    },
+    "verified_returns": 0,
+    "parent_mismatch": 0,
+    "wait_commands": 0,
+    "loading_wait": {
+      "n": 0,
+      "median_ms": null,
+      "total_s": 0
+    },
+    "loading_resolved": 0,
+    "page_actions": 5,
+    "refresh": {
+      "n": 0,
+      "median_ms": null,
+      "total_s": 0
+    },
+    "refresh_timeouts": 0,
+    "calculations": 0,
+    "resume_reserved": 0,
+    "resume_applied": 0,
+    "resume_miss": 0,
+    "revisit_hints": 0,
+    "hedge_requests": 0,
+    "hedge_backup_wins": 0,
+    "synthesis": false,
+    "unfinished_reviews": 0,
+    "draft_generation": {
+      "n": 1,
+      "median_ms": 15928,
+      "total_s": 15.928
+    },
+    "review_latency": {
+      "n": 0,
+      "median_ms": null,
+      "total_s": 0
+    },
+    "review_missing": 0,
+    "evidence_images": [],
+    "answer_stream": {
+      "n": 1,
+      "median_ms": 16013,
+      "total_s": 16.013
+    },
+    "trial": "x8",
+    "review": {
+      "points": 37,
+      "possible": 40,
+      "success": false,
+      "protocol_match": true,
+      "backend": "adb",
+      "refresh_idle": false,
+      "case": "used",
+      "mode": "duplex",
+      "seconds": 123.1724
+    },
+    "reset": true
+  },
+  {
+    "mode": "duplex",
+    "closed": true,
+    "elapsed_s": 204.113,
+    "first_dispatch_s": 10.1648,
+    "dispatches": 42,
+    "long_gaps": {
+      "n": 41,
+      "median_ms": 3789,
+      "total_s": 179.734
+    },
+    "observations": 80,
+    "cancelled": 38,
+    "rejected": 5,
+    "readback_fails": 0,
+    "observe_to_first_token": {
+      "n": 48,
+      "median_ms": 2168,
+      "total_s": 109.434
+    },
+    "ready_to_applied": {
+      "n": 43,
+      "median_ms": 176,
+      "total_s": 28.041
+    },
+    "applied_to_feedback": {
+      "n": 43,
+      "median_ms": 187,
+      "total_s": 11.778
+    },
+    "residual_note_wait": {
+      "n": 12,
+      "median_ms": 420,
+      "total_s": 6.055
+    },
+    "verified_returns": 0,
+    "parent_mismatch": 0,
+    "wait_commands": 1,
+    "loading_wait": {
+      "n": 0,
+      "median_ms": null,
+      "total_s": 0
+    },
+    "loading_resolved": 0,
+    "page_actions": 8,
+    "refresh": {
+      "n": 0,
+      "median_ms": null,
+      "total_s": 0
+    },
+    "refresh_timeouts": 0,
+    "calculations": 0,
+    "resume_reserved": 0,
+    "resume_applied": 0,
+    "resume_miss": 0,
+    "revisit_hints": 0,
+    "hedge_requests": 0,
+    "hedge_backup_wins": 0,
+    "synthesis": false,
+    "unfinished_reviews": 0,
+    "draft_generation": {
+      "n": 0,
+      "median_ms": null,
+      "total_s": 0
+    },
+    "review_latency": {
+      "n": 0,
+      "median_ms": null,
+      "total_s": 0
+    },
+    "review_missing": 0,
+    "evidence_images": [],
+    "answer_stream": {
+      "n": 0,
+      "median_ms": null,
+      "total_s": 0
+    },
+    "trial": "tr1",
+    "review": {
+      "points": 0,
+      "possible": 45,
+      "success": false,
+      "protocol_match": true,
+      "backend": "adb",
+      "refresh_idle": false,
+      "case": "trip",
+      "mode": "duplex",
+      "seconds": 204.1128
+    },
+    "reset": false
+  },
+  {
+    "mode": "codex",
+    "closed": true,
+    "elapsed_s": 65.47,
+    "first_dispatch_s": null,
+    "dispatches": 0,
+    "long_gaps": {
+      "n": 0,
+      "median_ms": null,
+      "total_s": 0
+    },
+    "observations": 9,
+    "cancelled": 0,
+    "rejected": 7,
+    "readback_fails": 0,
+    "observe_to_first_token": {
+      "n": 0,
+      "median_ms": null,
+      "total_s": 0
+    },
+    "ready_to_applied": {
+      "n": 0,
+      "median_ms": null,
+      "total_s": 0
+    },
+    "applied_to_feedback": {
+      "n": 0,
+      "median_ms": null,
+      "total_s": 0
+    },
+    "residual_note_wait": {
+      "n": 0,
+      "median_ms": null,
+      "total_s": 0
+    },
+    "verified_returns": 0,
+    "parent_mismatch": 0,
+    "wait_commands": 1,
+    "loading_wait": {
+      "n": 0,
+      "median_ms": null,
+      "total_s": 0
+    },
+    "loading_resolved": 0,
+    "page_actions": 0,
+    "refresh": {
+      "n": 2,
+      "median_ms": 220,
+      "total_s": 0.44
+    },
+    "refresh_timeouts": 0,
+    "calculations": 0,
+    "resume_reserved": 0,
+    "resume_applied": 0,
+    "resume_miss": 0,
+    "revisit_hints": 0,
+    "hedge_requests": 0,
+    "hedge_backup_wins": 0,
+    "synthesis": false,
+    "unfinished_reviews": 0,
+    "draft_generation": {
+      "n": 0,
+      "median_ms": null,
+      "total_s": 0
+    },
+    "review_latency": {
+      "n": 0,
+      "median_ms": null,
+      "total_s": 0
+    },
+    "review_missing": 0,
+    "evidence_images": [],
+    "answer_stream": {
+      "n": 0,
+      "median_ms": null,
+      "total_s": 0
+    },
+    "trial": "tr2",
+    "review": {
+      "points": 0,
+      "possible": 45,
+      "success": false,
+      "protocol_match": true,
+      "backend": "adb",
+      "refresh_idle": true,
+      "case": "trip",
+      "mode": "codex",
+      "seconds": 65.46969999999999
+    },
+    "reset": true
+  },
+  {
+    "mode": "codex",
+    "closed": true,
+    "elapsed_s": 131.416,
+    "first_dispatch_s": 13.097,
+    "dispatches": 12,
+    "long_gaps": {
+      "n": 11,
+      "median_ms": 10401,
+      "total_s": 108.701
+    },
+    "observations": 21,
+    "cancelled": 0,
+    "rejected": 4,
+    "readback_fails": 0,
+    "observe_to_first_token": {
+      "n": 0,
+      "median_ms": null,
+      "total_s": 0
+    },
+    "ready_to_applied": {
+      "n": 0,
+      "median_ms": null,
+      "total_s": 0
+    },
+    "applied_to_feedback": {
+      "n": 0,
+      "median_ms": null,
+      "total_s": 0
+    },
+    "residual_note_wait": {
+      "n": 0,
+      "median_ms": null,
+      "total_s": 0
+    },
+    "verified_returns": 0,
+    "parent_mismatch": 0,
+    "wait_commands": 5,
+    "loading_wait": {
+      "n": 0,
+      "median_ms": null,
+      "total_s": 0
+    },
+    "loading_resolved": 0,
+    "page_actions": 0,
+    "refresh": {
+      "n": 6,
+      "median_ms": 202,
+      "total_s": 1.234
+    },
+    "refresh_timeouts": 0,
+    "calculations": 0,
+    "resume_reserved": 0,
+    "resume_applied": 0,
+    "resume_miss": 0,
+    "revisit_hints": 0,
+    "hedge_requests": 0,
+    "hedge_backup_wins": 0,
+    "synthesis": false,
+    "unfinished_reviews": 0,
+    "draft_generation": {
+      "n": 0,
+      "median_ms": null,
+      "total_s": 0
+    },
+    "review_latency": {
+      "n": 0,
+      "median_ms": null,
+      "total_s": 0
+    },
+    "review_missing": 0,
+    "evidence_images": [],
+    "answer_stream": {
+      "n": 0,
+      "median_ms": null,
+      "total_s": 0
+    },
+    "trial": "tr3",
+    "review": {
+      "points": 0,
+      "possible": 45,
+      "success": false,
+      "protocol_match": true,
+      "backend": "adb",
+      "refresh_idle": true,
+      "case": "trip",
+      "mode": "codex",
+      "seconds": 131.41570000000002
+    },
+    "reset": true
+  },
+  {
+    "mode": "duplex",
+    "closed": true,
+    "elapsed_s": 35.595,
+    "first_dispatch_s": 4.3495,
+    "dispatches": 2,
+    "long_gaps": {
+      "n": 1,
+      "median_ms": 9002,
+      "total_s": 9.002
+    },
+    "observations": 5,
+    "cancelled": 2,
+    "rejected": 0,
+    "readback_fails": 0,
+    "observe_to_first_token": {
+      "n": 2,
+      "median_ms": 4374,
+      "total_s": 8.749
+    },
+    "ready_to_applied": {
+      "n": 2,
+      "median_ms": 73,
+      "total_s": 0.146
+    },
+    "applied_to_feedback": {
+      "n": 2,
+      "median_ms": 249,
+      "total_s": 0.498
+    },
+    "residual_note_wait": {
+      "n": 0,
+      "median_ms": null,
+      "total_s": 0
+    },
+    "verified_returns": 0,
+    "parent_mismatch": 0,
+    "wait_commands": 0,
+    "loading_wait": {
+      "n": 0,
+      "median_ms": null,
+      "total_s": 0
+    },
+    "loading_resolved": 0,
+    "page_actions": 0,
+    "refresh": {
+      "n": 0,
+      "median_ms": null,
+      "total_s": 0
+    },
+    "refresh_timeouts": 0,
+    "calculations": 0,
+    "resume_reserved": 0,
+    "resume_applied": 0,
+    "resume_miss": 0,
+    "revisit_hints": 0,
+    "hedge_requests": 0,
+    "hedge_backup_wins": 0,
+    "synthesis": false,
+    "unfinished_reviews": 0,
+    "draft_generation": {
+      "n": 0,
+      "median_ms": null,
+      "total_s": 0
+    },
+    "review_latency": {
+      "n": 0,
+      "median_ms": null,
+      "total_s": 0
+    },
+    "review_missing": 0,
+    "evidence_images": [],
+    "answer_stream": {
+      "n": 0,
+      "median_ms": null,
+      "total_s": 0
+    },
+    "trial": "tr4",
+    "review": {
+      "points": 0,
+      "possible": 45,
+      "success": false,
+      "protocol_match": true,
+      "backend": "adb",
+      "refresh_idle": true,
+      "case": "trip",
+      "mode": "duplex",
+      "seconds": 35.595099999999995
+    },
+    "reset": true
+  },
+  {
+    "mode": "duplex",
+    "closed": true,
+    "elapsed_s": 34.37,
+    "first_dispatch_s": 2.6096,
+    "dispatches": 7,
+    "long_gaps": {
+      "n": 6,
+      "median_ms": 3864,
+      "total_s": 25.377
+    },
+    "observations": 16,
+    "cancelled": 8,
+    "rejected": 0,
+    "readback_fails": 0,
+    "observe_to_first_token": {
+      "n": 8,
+      "median_ms": 1911,
+      "total_s": 16.338
+    },
+    "ready_to_applied": {
+      "n": 7,
+      "median_ms": 190,
+      "total_s": 1.415
+    },
+    "applied_to_feedback": {
+      "n": 7,
+      "median_ms": 240,
+      "total_s": 1.942
+    },
+    "residual_note_wait": {
+      "n": 1,
+      "median_ms": 623,
+      "total_s": 0.623
+    },
+    "verified_returns": 0,
+    "parent_mismatch": 0,
+    "wait_commands": 0,
+    "loading_wait": {
+      "n": 0,
+      "median_ms": null,
+      "total_s": 0
+    },
+    "loading_resolved": 0,
+    "page_actions": 0,
+    "refresh": {
+      "n": 4,
+      "median_ms": 208,
+      "total_s": 0.813
+    },
+    "refresh_timeouts": 0,
+    "calculations": 0,
+    "resume_reserved": 0,
+    "resume_applied": 0,
+    "resume_miss": 0,
+    "revisit_hints": 0,
+    "hedge_requests": 0,
+    "hedge_backup_wins": 0,
+    "synthesis": false,
+    "unfinished_reviews": 0,
+    "draft_generation": {
+      "n": 1,
+      "median_ms": 2685,
+      "total_s": 2.685
+    },
+    "review_latency": {
+      "n": 0,
+      "median_ms": null,
+      "total_s": 0
+    },
+    "review_missing": 0,
+    "evidence_images": [],
+    "answer_stream": {
+      "n": 1,
+      "median_ms": 3033,
+      "total_s": 3.033
+    },
+    "trial": "tr5",
+    "review": {
+      "points": 0,
+      "possible": 45,
+      "success": false,
+      "protocol_match": true,
+      "backend": "adb",
+      "refresh_idle": true,
+      "case": "trip",
+      "mode": "duplex",
+      "seconds": 34.3704
+    },
+    "reset": true
+  },
+  {
+    "mode": "duplex",
+    "closed": true,
+    "elapsed_s": 129.13,
+    "first_dispatch_s": 2.0729,
+    "dispatches": 36,
+    "long_gaps": {
+      "n": 35,
+      "median_ms": 2883,
+      "total_s": 114.776
+    },
+    "observations": 74,
+    "cancelled": 37,
+    "rejected": 4,
+    "readback_fails": 0,
+    "observe_to_first_token": {
+      "n": 42,
+      "median_ms": 1519,
+      "total_s": 69.53
+    },
+    "ready_to_applied": {
+      "n": 37,
+      "median_ms": 89,
+      "total_s": 9.121
+    },
+    "applied_to_feedback": {
+      "n": 37,
+      "median_ms": 216,
+      "total_s": 8.611
+    },
+    "residual_note_wait": {
+      "n": 7,
+      "median_ms": 721,
+      "total_s": 4.421
+    },
+    "verified_returns": 0,
+    "parent_mismatch": 0,
+    "wait_commands": 1,
+    "loading_wait": {
+      "n": 0,
+      "median_ms": null,
+      "total_s": 0
+    },
+    "loading_resolved": 0,
+    "page_actions": 2,
+    "refresh": {
+      "n": 9,
+      "median_ms": 221,
+      "total_s": 1.903
+    },
+    "refresh_timeouts": 0,
+    "calculations": 0,
+    "resume_reserved": 0,
+    "resume_applied": 0,
+    "resume_miss": 0,
+    "revisit_hints": 1,
+    "hedge_requests": 0,
+    "hedge_backup_wins": 0,
+    "synthesis": false,
+    "unfinished_reviews": 0,
+    "draft_generation": {
+      "n": 0,
+      "median_ms": null,
+      "total_s": 0
+    },
+    "review_latency": {
+      "n": 0,
+      "median_ms": null,
+      "total_s": 0
+    },
+    "review_missing": 0,
+    "evidence_images": [],
+    "answer_stream": {
+      "n": 0,
+      "median_ms": null,
+      "total_s": 0
+    },
+    "trial": "tr6",
+    "review": {
+      "points": 0,
+      "possible": 45,
+      "success": false,
+      "protocol_match": true,
+      "backend": "adb",
+      "refresh_idle": true,
+      "case": "trip",
+      "mode": "duplex",
+      "seconds": 129.1301
+    },
+    "reset": false
+  },
+  {
+    "mode": "duplex",
+    "closed": true,
+    "elapsed_s": 267.989,
+    "first_dispatch_s": 2.277,
+    "dispatches": 56,
+    "long_gaps": {
+      "n": 53,
+      "median_ms": 3075,
+      "total_s": 224.63
+    },
+    "observations": 120,
+    "cancelled": 49,
+    "rejected": 16,
+    "readback_fails": 0,
+    "observe_to_first_token": {
+      "n": 72,
+      "median_ms": 1671,
+      "total_s": 123.549
+    },
+    "ready_to_applied": {
+      "n": 57,
+      "median_ms": 84,
+      "total_s": 18.635
+    },
+    "applied_to_feedback": {
+      "n": 57,
+      "median_ms": 212,
+      "total_s": 13.159
+    },
+    "residual_note_wait": {
+      "n": 15,
+      "median_ms": 228,
+      "total_s": 7.112
+    },
+    "verified_returns": 0,
+    "parent_mismatch": 0,
+    "wait_commands": 1,
+    "loading_wait": {
+      "n": 0,
+      "median_ms": null,
+      "total_s": 0
+    },
+    "loading_resolved": 0,
+    "page_actions": 4,
+    "refresh": {
+      "n": 10,
+      "median_ms": 206,
+      "total_s": 2.073
+    },
+    "refresh_timeouts": 0,
+    "calculations": 1,
+    "resume_reserved": 0,
+    "resume_applied": 0,
+    "resume_miss": 0,
+    "revisit_hints": 1,
+    "hedge_requests": 0,
+    "hedge_backup_wins": 0,
+    "synthesis": false,
+    "unfinished_reviews": 0,
+    "draft_generation": {
+      "n": 2,
+      "median_ms": 14527,
+      "total_s": 29.054
+    },
+    "review_latency": {
+      "n": 2,
+      "median_ms": 2105,
+      "total_s": 4.21
+    },
+    "review_missing": 1,
+    "evidence_images": [],
+    "answer_stream": {
+      "n": 1,
+      "median_ms": 16478,
+      "total_s": 16.478
+    },
+    "trial": "tr7",
+    "review": {
+      "points": 43,
+      "possible": 45,
+      "success": false,
+      "protocol_match": true,
+      "backend": "adb",
+      "refresh_idle": true,
+      "case": "trip",
+      "mode": "duplex",
+      "seconds": 267.98859999999996
+    },
+    "reset": false
+  },
+  {
+    "mode": "codex",
+    "closed": true,
+    "elapsed_s": 293.591,
+    "first_dispatch_s": 13.0768,
+    "dispatches": 36,
+    "long_gaps": {
+      "n": 35,
+      "median_ms": 7645,
+      "total_s": 240.716
+    },
+    "observations": 53,
+    "cancelled": 0,
+    "rejected": 0,
+    "readback_fails": 0,
+    "observe_to_first_token": {
+      "n": 0,
+      "median_ms": null,
+      "total_s": 0
+    },
+    "ready_to_applied": {
+      "n": 0,
+      "median_ms": null,
+      "total_s": 0
+    },
+    "applied_to_feedback": {
+      "n": 0,
+      "median_ms": null,
+      "total_s": 0
+    },
+    "residual_note_wait": {
+      "n": 0,
+      "median_ms": null,
+      "total_s": 0
+    },
+    "verified_returns": 0,
+    "parent_mismatch": 0,
+    "wait_commands": 16,
+    "loading_wait": {
+      "n": 0,
+      "median_ms": null,
+      "total_s": 0
+    },
+    "loading_resolved": 0,
+    "page_actions": 6,
+    "refresh": {
+      "n": 19,
+      "median_ms": 229,
+      "total_s": 4.503
+    },
+    "refresh_timeouts": 0,
+    "calculations": 6,
+    "resume_reserved": 0,
+    "resume_applied": 0,
+    "resume_miss": 0,
+    "revisit_hints": 0,
+    "hedge_requests": 0,
+    "hedge_backup_wins": 0,
+    "synthesis": false,
+    "unfinished_reviews": 0,
+    "draft_generation": {
+      "n": 0,
+      "median_ms": null,
+      "total_s": 0
+    },
+    "review_latency": {
+      "n": 0,
+      "median_ms": null,
+      "total_s": 0
+    },
+    "review_missing": 0,
+    "evidence_images": [],
+    "answer_stream": {
+      "n": 0,
+      "median_ms": null,
+      "total_s": 0
+    },
+    "trial": "m1",
+    "review": {
+      "points": 52,
+      "possible": 52,
+      "success": true,
+      "protocol_match": true,
+      "backend": "adb",
+      "refresh_idle": true,
+      "case": "double_feature",
+      "mode": "codex",
+      "seconds": 293.5911
+    },
+    "reset": true
+  },
+  {
+    "mode": "duplex",
+    "closed": true,
+    "elapsed_s": 126.415,
+    "first_dispatch_s": 3.7288,
+    "dispatches": 36,
+    "long_gaps": {
+      "n": 35,
+      "median_ms": 2313,
+      "total_s": 87.665
+    },
+    "observations": 46,
+    "cancelled": 4,
+    "rejected": 0,
+    "readback_fails": 0,
+    "observe_to_first_token": {
+      "n": 42,
+      "median_ms": 1201,
+      "total_s": 56.114
+    },
+    "ready_to_applied": {
+      "n": 36,
+      "median_ms": 192,
+      "total_s": 13.151
+    },
+    "applied_to_feedback": {
+      "n": 36,
+      "median_ms": 247,
+      "total_s": 12.349
+    },
+    "residual_note_wait": {
+      "n": 20,
+      "median_ms": 0,
+      "total_s": 4.04
+    },
+    "verified_returns": 0,
+    "parent_mismatch": 0,
+    "wait_commands": 0,
+    "loading_wait": {
+      "n": 8,
+      "median_ms": 430,
+      "total_s": 3.201
+    },
+    "loading_resolved": 8,
+    "page_actions": 6,
+    "refresh": {
+      "n": 10,
+      "median_ms": 248,
+      "total_s": 2.469
+    },
+    "refresh_timeouts": 0,
+    "calculations": 3,
+    "resume_reserved": 0,
+    "resume_applied": 0,
+    "resume_miss": 0,
+    "revisit_hints": 0,
+    "hedge_requests": 0,
+    "hedge_backup_wins": 0,
+    "synthesis": false,
+    "unfinished_reviews": 0,
+    "draft_generation": {
+      "n": 3,
+      "median_ms": 5734,
+      "total_s": 17.85
+    },
+    "review_latency": {
+      "n": 3,
+      "median_ms": 1682,
+      "total_s": 5.155
+    },
+    "review_missing": 3,
+    "evidence_images": [],
+    "answer_stream": {
+      "n": 0,
+      "median_ms": null,
+      "total_s": 0
+    },
+    "trial": "m2",
+    "review": {
+      "points": 0,
+      "possible": 52,
+      "success": false,
+      "protocol_match": true,
+      "backend": "adb",
+      "refresh_idle": true,
+      "case": "double_feature",
+      "mode": "duplex",
+      "seconds": 126.41510000000001
+    },
+    "reset": true
+  },
+  {
+    "mode": "duplex",
+    "closed": true,
+    "elapsed_s": 186.954,
+    "first_dispatch_s": 2.4703,
+    "dispatches": 37,
+    "long_gaps": {
+      "n": 36,
+      "median_ms": 3389,
+      "total_s": 132.69
+    },
+    "observations": 46,
+    "cancelled": 4,
+    "rejected": 0,
+    "readback_fails": 0,
+    "observe_to_first_token": {
+      "n": 42,
+      "median_ms": 2219,
+      "total_s": 104.364
+    },
+    "ready_to_applied": {
+      "n": 37,
+      "median_ms": 215,
+      "total_s": 15.316
+    },
+    "applied_to_feedback": {
+      "n": 37,
+      "median_ms": 280,
+      "total_s": 12.525
+    },
+    "residual_note_wait": {
+      "n": 8,
+      "median_ms": 0,
+      "total_s": 0.26
+    },
+    "verified_returns": 0,
+    "parent_mismatch": 0,
+    "wait_commands": 0,
+    "loading_wait": {
+      "n": 8,
+      "median_ms": 450,
+      "total_s": 3.776
+    },
+    "loading_resolved": 8,
+    "page_actions": 6,
+    "refresh": {
+      "n": 14,
+      "median_ms": 245,
+      "total_s": 3.589
+    },
+    "refresh_timeouts": 0,
+    "calculations": 2,
+    "resume_reserved": 0,
+    "resume_applied": 0,
+    "resume_miss": 0,
+    "revisit_hints": 0,
+    "hedge_requests": 0,
+    "hedge_backup_wins": 0,
+    "synthesis": false,
+    "unfinished_reviews": 0,
+    "draft_generation": {
+      "n": 2,
+      "median_ms": 7622,
+      "total_s": 15.244
+    },
+    "review_latency": {
+      "n": 2,
+      "median_ms": 7687,
+      "total_s": 15.373
+    },
+    "review_missing": 1,
+    "evidence_images": [
+      16,
+      16
+    ],
+    "answer_stream": {
+      "n": 1,
+      "median_ms": 13777,
+      "total_s": 13.777
+    },
+    "trial": "m3",
+    "review": {
+      "points": 51,
+      "possible": 52,
+      "success": false,
+      "protocol_match": true,
+      "backend": "adb",
+      "refresh_idle": true,
+      "case": "double_feature",
+      "mode": "duplex",
+      "seconds": 186.9537
+    },
+    "reset": true
+  },
+  {
+    "mode": "duplex",
+    "closed": true,
+    "elapsed_s": 167.087,
+    "first_dispatch_s": 2.7433,
+    "dispatches": 37,
+    "long_gaps": {
+      "n": 36,
+      "median_ms": 3073,
+      "total_s": 119.51
+    },
+    "observations": 47,
+    "cancelled": 5,
+    "rejected": 0,
+    "readback_fails": 0,
+    "observe_to_first_token": {
+      "n": 42,
+      "median_ms": 1992,
+      "total_s": 93.954
+    },
+    "ready_to_applied": {
+      "n": 37,
+      "median_ms": 220,
+      "total_s": 15.672
+    },
+    "applied_to_feedback": {
+      "n": 37,
+      "median_ms": 243,
+      "total_s": 12.836
+    },
+    "residual_note_wait": {
+      "n": 8,
+      "median_ms": 0,
+      "total_s": 0.275
+    },
+    "verified_returns": 0,
+    "parent_mismatch": 7,
+    "wait_commands": 0,
+    "loading_wait": {
+      "n": 9,
+      "median_ms": 396,
+      "total_s": 3.331
+    },
+    "loading_resolved": 9,
+    "page_actions": 6,
+    "refresh": {
+      "n": 15,
+      "median_ms": 237,
+      "total_s": 3.701
+    },
+    "refresh_timeouts": 0,
+    "calculations": 3,
+    "resume_reserved": 0,
+    "resume_applied": 0,
+    "resume_miss": 0,
+    "revisit_hints": 0,
+    "hedge_requests": 0,
+    "hedge_backup_wins": 0,
+    "synthesis": false,
+    "unfinished_reviews": 0,
+    "draft_generation": {
+      "n": 2,
+      "median_ms": 8582,
+      "total_s": 17.164
+    },
+    "review_latency": {
+      "n": 2,
+      "median_ms": 6121,
+      "total_s": 12.242
+    },
+    "review_missing": 1,
+    "evidence_images": [
+      16,
+      16
+    ],
+    "answer_stream": {
+      "n": 1,
+      "median_ms": 13721,
+      "total_s": 13.721
+    },
+    "trial": "m4",
+    "review": {
+      "points": 52,
+      "possible": 52,
+      "success": true,
+      "protocol_match": true,
+      "backend": "adb",
+      "refresh_idle": true,
+      "case": "double_feature",
+      "mode": "duplex",
+      "seconds": 167.0865
+    },
+    "reset": true
+  },
+  {
+    "mode": "duplex",
+    "closed": true,
+    "elapsed_s": 133.918,
+    "first_dispatch_s": 3.1942,
+    "dispatches": 37,
+    "long_gaps": {
+      "n": 33,
+      "median_ms": 2453,
+      "total_s": 80.375
+    },
+    "observations": 42,
+    "cancelled": 4,
+    "rejected": 0,
+    "readback_fails": 0,
+    "observe_to_first_token": {
+      "n": 38,
+      "median_ms": 1346,
+      "total_s": 57.366
+    },
+    "ready_to_applied": {
+      "n": 33,
+      "median_ms": 180,
+      "total_s": 11.379
+    },
+    "applied_to_feedback": {
+      "n": 37,
+      "median_ms": 233,
+      "total_s": 12.303
+    },
+    "residual_note_wait": {
+      "n": 8,
+      "median_ms": 0,
+      "total_s": 0.0
+    },
+    "verified_returns": 4,
+    "parent_mismatch": 3,
+    "wait_commands": 0,
+    "loading_wait": {
+      "n": 9,
+      "median_ms": 316,
+      "total_s": 2.72
+    },
+    "loading_resolved": 9,
+    "page_actions": 6,
+    "refresh": {
+      "n": 5,
+      "median_ms": 252,
+      "total_s": 1.254
+    },
+    "refresh_timeouts": 0,
+    "calculations": 2,
+    "resume_reserved": 0,
+    "resume_applied": 0,
+    "resume_miss": 0,
+    "revisit_hints": 0,
+    "hedge_requests": 0,
+    "hedge_backup_wins": 0,
+    "synthesis": false,
+    "unfinished_reviews": 1,
+    "draft_generation": {
+      "n": 3,
+      "median_ms": 5640,
+      "total_s": 16.899
+    },
+    "review_latency": {
+      "n": 2,
+      "median_ms": 6509,
+      "total_s": 13.018
+    },
+    "review_missing": 2,
+    "evidence_images": [
+      16,
+      16,
+      16
+    ],
+    "answer_stream": {
+      "n": 0,
+      "median_ms": null,
+      "total_s": 0
+    },
+    "trial": "m5",
+    "review": {
+      "points": 0,
+      "possible": 52,
+      "success": false,
+      "protocol_match": true,
+      "backend": "adb",
+      "refresh_idle": true,
+      "case": "double_feature",
+      "mode": "duplex",
+      "seconds": 133.9179
+    },
+    "reset": true
+  },
+  {
+    "mode": "duplex",
+    "closed": true,
+    "elapsed_s": 143.218,
+    "first_dispatch_s": 2.4673,
+    "dispatches": 36,
+    "long_gaps": {
+      "n": 32,
+      "median_ms": 2488,
+      "total_s": 122.97
+    },
+    "observations": 39,
+    "cancelled": 7,
+    "rejected": 0,
+    "readback_fails": 0,
+    "observe_to_first_token": {
+      "n": 32,
+      "median_ms": 1393,
+      "total_s": 92.557
+    },
+    "ready_to_applied": {
+      "n": 31,
+      "median_ms": 205,
+      "total_s": 12.788
+    },
+    "applied_to_feedback": {
+      "n": 36,
+      "median_ms": 206,
+      "total_s": 10.301
+    },
+    "residual_note_wait": {
+      "n": 7,
+      "median_ms": 0,
+      "total_s": 0.006
+    },
+    "verified_returns": 5,
+    "parent_mismatch": 2,
+    "wait_commands": 0,
+    "loading_wait": {
+      "n": 8,
+      "median_ms": 382,
+      "total_s": 3.034
+    },
+    "loading_resolved": 8,
+    "page_actions": 6,
+    "refresh": {
+      "n": 7,
+      "median_ms": 244,
+      "total_s": 1.676
+    },
+    "refresh_timeouts": 0,
+    "calculations": 0,
+    "resume_reserved": 0,
+    "resume_applied": 0,
+    "resume_miss": 0,
+    "revisit_hints": 0,
+    "hedge_requests": 0,
+    "hedge_backup_wins": 0,
+    "synthesis": true,
+    "unfinished_reviews": 1,
+    "draft_generation": {
+      "n": 1,
+      "median_ms": 43,
+      "total_s": 0.043
+    },
+    "review_latency": {
+      "n": 0,
+      "median_ms": null,
+      "total_s": 0
+    },
+    "review_missing": 0,
+    "evidence_images": [
+      16
+    ],
+    "answer_stream": {
+      "n": 0,
+      "median_ms": null,
+      "total_s": 0
+    },
+    "trial": "m6",
+    "review": {
+      "points": 0,
+      "possible": 52,
+      "success": false,
+      "protocol_match": true,
+      "backend": "adb",
+      "refresh_idle": true,
+      "case": "double_feature",
+      "mode": "duplex",
+      "seconds": 143.2183
+    },
+    "reset": true
+  },
+  {
+    "mode": "duplex",
+    "closed": true,
+    "elapsed_s": 3.807,
+    "first_dispatch_s": 3.6149,
+    "dispatches": 1,
+    "long_gaps": {
+      "n": 0,
+      "median_ms": null,
+      "total_s": 0
+    },
+    "observations": 1,
+    "cancelled": 0,
+    "rejected": 0,
+    "readback_fails": 0,
+    "observe_to_first_token": {
+      "n": 1,
+      "median_ms": 3003,
+      "total_s": 3.003
+    },
+    "ready_to_applied": {
+      "n": 1,
+      "median_ms": 354,
+      "total_s": 0.354
+    },
+    "applied_to_feedback": {
+      "n": 1,
+      "median_ms": 191,
+      "total_s": 0.191
+    },
+    "residual_note_wait": {
+      "n": 0,
+      "median_ms": null,
+      "total_s": 0
+    },
+    "verified_returns": 0,
+    "parent_mismatch": 0,
+    "wait_commands": 0,
+    "loading_wait": {
+      "n": 0,
+      "median_ms": null,
+      "total_s": 0
+    },
+    "loading_resolved": 0,
+    "page_actions": 0,
+    "refresh": {
+      "n": 1,
+      "median_ms": 201,
+      "total_s": 0.201
+    },
+    "refresh_timeouts": 0,
+    "calculations": 0,
+    "resume_reserved": 0,
+    "resume_applied": 0,
+    "resume_miss": 0,
+    "revisit_hints": 0,
+    "hedge_requests": 1,
+    "hedge_backup_wins": 0,
+    "synthesis": true,
+    "unfinished_reviews": 0,
+    "draft_generation": {
+      "n": 0,
+      "median_ms": null,
+      "total_s": 0
+    },
+    "review_latency": {
+      "n": 0,
+      "median_ms": null,
+      "total_s": 0
+    },
+    "review_missing": 0,
+    "evidence_images": [],
+    "answer_stream": {
+      "n": 0,
+      "median_ms": null,
+      "total_s": 0
+    },
+    "trial": "m7",
+    "review": {
+      "points": 0,
+      "possible": 52,
+      "success": false,
+      "protocol_match": true,
+      "backend": "adb",
+      "refresh_idle": true,
+      "case": "double_feature",
+      "mode": "duplex",
+      "seconds": 3.8074
+    },
+    "reset": true
+  },
+  {
+    "mode": "duplex",
+    "closed": true,
+    "elapsed_s": 109.895,
+    "first_dispatch_s": 3.1066,
+    "dispatches": 36,
+    "long_gaps": {
+      "n": 32,
+      "median_ms": 2638,
+      "total_s": 90.155
+    },
+    "observations": 36,
+    "cancelled": 3,
+    "rejected": 0,
+    "readback_fails": 0,
+    "observe_to_first_token": {
+      "n": 33,
+      "median_ms": 1639,
+      "total_s": 58.274
+    },
+    "ready_to_applied": {
+      "n": 32,
+      "median_ms": 196,
+      "total_s": 12.647
+    },
+    "applied_to_feedback": {
+      "n": 36,
+      "median_ms": 232,
+      "total_s": 12.339
+    },
+    "residual_note_wait": {
+      "n": 7,
+      "median_ms": 0,
+      "total_s": 0.488
+    },
+    "verified_returns": 4,
+    "parent_mismatch": 3,
+    "wait_commands": 0,
+    "loading_wait": {
+      "n": 8,
+      "median_ms": 370,
+      "total_s": 2.846
+    },
+    "loading_resolved": 8,
+    "page_actions": 6,
+    "refresh": {
+      "n": 6,
+      "median_ms": 244,
+      "total_s": 1.491
+    },
+    "refresh_timeouts": 0,
+    "calculations": 0,
+    "resume_reserved": 0,
+    "resume_applied": 0,
+    "resume_miss": 0,
+    "revisit_hints": 0,
+    "hedge_requests": 1,
+    "hedge_backup_wins": 0,
+    "synthesis": true,
+    "unfinished_reviews": 0,
+    "draft_generation": {
+      "n": 1,
+      "median_ms": 2,
+      "total_s": 0.002
+    },
+    "review_latency": {
+      "n": 1,
+      "median_ms": 11493,
+      "total_s": 11.493
+    },
+    "review_missing": 0,
+    "evidence_images": [
+      16
+    ],
+    "answer_stream": {
+      "n": 1,
+      "median_ms": 11673,
+      "total_s": 11.673
+    },
+    "trial": "m8",
+    "review": {
+      "points": 52,
+      "possible": 52,
+      "success": true,
+      "protocol_match": true,
+      "backend": "adb",
+      "refresh_idle": true,
+      "case": "double_feature",
+      "mode": "duplex",
+      "seconds": 109.8947
+    },
+    "reset": true
+  },
+  {
+    "mode": "codex",
+    "closed": true,
+    "elapsed_s": 334.134,
+    "first_dispatch_s": 13.3287,
+    "dispatches": 36,
+    "long_gaps": {
+      "n": 35,
+      "median_ms": 8482,
+      "total_s": 281.454
+    },
+    "observations": 53,
+    "cancelled": 0,
+    "rejected": 0,
+    "readback_fails": 0,
+    "observe_to_first_token": {
+      "n": 0,
+      "median_ms": null,
+      "total_s": 0
+    },
+    "ready_to_applied": {
+      "n": 0,
+      "median_ms": null,
+      "total_s": 0
+    },
+    "applied_to_feedback": {
+      "n": 0,
+      "median_ms": null,
+      "total_s": 0
+    },
+    "residual_note_wait": {
+      "n": 0,
+      "median_ms": null,
+      "total_s": 0
+    },
+    "verified_returns": 0,
+    "parent_mismatch": 0,
+    "wait_commands": 16,
+    "loading_wait": {
+      "n": 0,
+      "median_ms": null,
+      "total_s": 0
+    },
+    "loading_resolved": 0,
+    "page_actions": 6,
+    "refresh": {
+      "n": 20,
+      "median_ms": 240,
+      "total_s": 4.835
+    },
+    "refresh_timeouts": 0,
+    "calculations": 4,
+    "resume_reserved": 0,
+    "resume_applied": 0,
+    "resume_miss": 0,
+    "revisit_hints": 0,
+    "hedge_requests": 0,
+    "hedge_backup_wins": 0,
+    "synthesis": false,
+    "unfinished_reviews": 0,
+    "draft_generation": {
+      "n": 0,
+      "median_ms": null,
+      "total_s": 0
+    },
+    "review_latency": {
+      "n": 0,
+      "median_ms": null,
+      "total_s": 0
+    },
+    "review_missing": 0,
+    "evidence_images": [],
+    "answer_stream": {
+      "n": 0,
+      "median_ms": null,
+      "total_s": 0
+    },
+    "trial": "m9",
+    "review": {
+      "points": 52,
+      "possible": 52,
+      "success": true,
+      "protocol_match": true,
+      "backend": "adb",
+      "refresh_idle": true,
+      "case": "double_feature",
+      "mode": "codex",
+      "seconds": 334.1344
+    },
+    "reset": true
+  },
+  {
+    "mode": "duplex",
+    "closed": true,
+    "elapsed_s": 103.419,
+    "first_dispatch_s": 2.7466,
+    "dispatches": 36,
+    "long_gaps": {
+      "n": 28,
+      "median_ms": 2741,
+      "total_s": 78.643
+    },
+    "observations": 34,
+    "cancelled": 4,
+    "rejected": 0,
+    "readback_fails": 0,
+    "observe_to_first_token": {
+      "n": 29,
+      "median_ms": 1682,
+      "total_s": 51.999
+    },
+    "ready_to_applied": {
+      "n": 29,
+      "median_ms": 168,
+      "total_s": 11.17
+    },
+    "applied_to_feedback": {
+      "n": 36,
+      "median_ms": 245,
+      "total_s": 11.796
+    },
+    "residual_note_wait": {
+      "n": 7,
+      "median_ms": 0,
+      "total_s": 0.098
+    },
+    "verified_returns": 7,
+    "parent_mismatch": 0,
+    "wait_commands": 0,
+    "loading_wait": {
+      "n": 8,
+      "median_ms": 454,
+      "total_s": 3.538
+    },
+    "loading_resolved": 8,
+    "page_actions": 6,
+    "refresh": {
+      "n": 4,
+      "median_ms": 244,
+      "total_s": 0.989
+    },
+    "refresh_timeouts": 0,
+    "calculations": 0,
+    "resume_reserved": 1,
+    "resume_applied": 1,
+    "resume_miss": 0,
+    "revisit_hints": 0,
+    "hedge_requests": 0,
+    "hedge_backup_wins": 0,
+    "synthesis": true,
+    "unfinished_reviews": 0,
+    "draft_generation": {
+      "n": 1,
+      "median_ms": 49,
+      "total_s": 0.049
+    },
+    "review_latency": {
+      "n": 1,
+      "median_ms": 13135,
+      "total_s": 13.135
+    },
+    "review_missing": 0,
+    "evidence_images": [
+      16
+    ],
+    "answer_stream": {
+      "n": 1,
+      "median_ms": 13376,
+      "total_s": 13.376
+    },
+    "trial": "m10",
+    "review": {
+      "points": 52,
+      "possible": 52,
+      "success": true,
+      "protocol_match": true,
+      "backend": "adb",
+      "refresh_idle": true,
+      "case": "double_feature",
+      "mode": "duplex",
+      "seconds": 103.4195
+    },
+    "reset": true
+  },
+  {
+    "mode": "codex",
+    "closed": true,
+    "elapsed_s": 150.098,
+    "first_dispatch_s": 12.2888,
+    "dispatches": 16,
+    "long_gaps": {
+      "n": 15,
+      "median_ms": 7158,
+      "total_s": 117.017
+    },
+    "observations": 22,
+    "cancelled": 0,
+    "rejected": 0,
+    "readback_fails": 0,
+    "observe_to_first_token": {
+      "n": 0,
+      "median_ms": null,
+      "total_s": 0
+    },
+    "ready_to_applied": {
+      "n": 0,
+      "median_ms": null,
+      "total_s": 0
+    },
+    "applied_to_feedback": {
+      "n": 0,
+      "median_ms": null,
+      "total_s": 0
+    },
+    "residual_note_wait": {
+      "n": 0,
+      "median_ms": null,
+      "total_s": 0
+    },
+    "verified_returns": 0,
+    "parent_mismatch": 0,
+    "wait_commands": 5,
+    "loading_wait": {
+      "n": 0,
+      "median_ms": null,
+      "total_s": 0
+    },
+    "loading_resolved": 0,
+    "page_actions": 1,
+    "refresh": {
+      "n": 13,
+      "median_ms": 218,
+      "total_s": 2.904
+    },
+    "refresh_timeouts": 0,
+    "calculations": 4,
+    "resume_reserved": 0,
+    "resume_applied": 0,
+    "resume_miss": 0,
+    "revisit_hints": 0,
+    "hedge_requests": 0,
+    "hedge_backup_wins": 0,
+    "synthesis": false,
+    "unfinished_reviews": 0,
+    "draft_generation": {
+      "n": 0,
+      "median_ms": null,
+      "total_s": 0
+    },
+    "review_latency": {
+      "n": 0,
+      "median_ms": null,
+      "total_s": 0
+    },
+    "review_missing": 0,
+    "evidence_images": [],
+    "answer_stream": {
+      "n": 0,
+      "median_ms": null,
+      "total_s": 0
+    },
+    "trial": "r1",
+    "review": {
+      "points": 53,
+      "possible": 53,
+      "success": true,
+      "protocol_match": true,
+      "backend": "adb",
+      "refresh_idle": true,
+      "case": "rail",
+      "mode": "codex",
+      "seconds": 150.098
+    },
+    "reset": true
+  },
+  {
+    "mode": "duplex",
+    "closed": true,
+    "elapsed_s": 68.996,
+    "first_dispatch_s": 2.2718,
+    "dispatches": 16,
+    "long_gaps": {
+      "n": 15,
+      "median_ms": 3758,
+      "total_s": 54.653
+    },
+    "observations": 23,
+    "cancelled": 6,
+    "rejected": 0,
+    "readback_fails": 0,
+    "observe_to_first_token": {
+      "n": 17,
+      "median_ms": 2280,
+      "total_s": 39.191
+    },
+    "ready_to_applied": {
+      "n": 16,
+      "median_ms": 196,
+      "total_s": 6.143
+    },
+    "applied_to_feedback": {
+      "n": 16,
+      "median_ms": 208,
+      "total_s": 3.236
+    },
+    "residual_note_wait": {
+      "n": 7,
+      "median_ms": 184,
+      "total_s": 0.976
+    },
+    "verified_returns": 0,
+    "parent_mismatch": 0,
+    "wait_commands": 0,
+    "loading_wait": {
+      "n": 5,
+      "median_ms": 449,
+      "total_s": 2.375
+    },
+    "loading_resolved": 5,
+    "page_actions": 1,
+    "refresh": {
+      "n": 7,
+      "median_ms": 219,
+      "total_s": 1.617
+    },
+    "refresh_timeouts": 0,
+    "calculations": 0,
+    "resume_reserved": 0,
+    "resume_applied": 0,
+    "resume_miss": 0,
+    "revisit_hints": 4,
+    "hedge_requests": 8,
+    "hedge_backup_wins": 0,
+    "synthesis": true,
+    "unfinished_reviews": 0,
+    "draft_generation": {
+      "n": 1,
+      "median_ms": 35,
+      "total_s": 0.035
+    },
+    "review_latency": {
+      "n": 1,
+      "median_ms": 8964,
+      "total_s": 8.964
+    },
+    "review_missing": 0,
+    "evidence_images": [
+      8
+    ],
+    "answer_stream": {
+      "n": 1,
+      "median_ms": 9440,
+      "total_s": 9.44
+    },
+    "trial": "r2",
+    "review": {
+      "points": 53,
+      "possible": 53,
+      "success": true,
+      "protocol_match": true,
+      "backend": "adb",
+      "refresh_idle": true,
+      "case": "rail",
+      "mode": "duplex",
+      "seconds": 68.9962
+    },
+    "reset": true
+  },
+  {
+    "mode": "duplex",
+    "closed": true,
+    "elapsed_s": 63.519,
+    "first_dispatch_s": 3.8514,
+    "dispatches": 16,
+    "long_gaps": {
+      "n": 14,
+      "median_ms": 2833,
+      "total_s": 44.271
+    },
+    "observations": 26,
+    "cancelled": 8,
+    "rejected": 2,
+    "readback_fails": 0,
+    "observe_to_first_token": {
+      "n": 16,
+      "median_ms": 2015,
+      "total_s": 31.975
+    },
+    "ready_to_applied": {
+      "n": 16,
+      "median_ms": 279,
+      "total_s": 6.13
+    },
+    "applied_to_feedback": {
+      "n": 16,
+      "median_ms": 204,
+      "total_s": 3.161
+    },
+    "residual_note_wait": {
+      "n": 7,
+      "median_ms": 0,
+      "total_s": 0.071
+    },
+    "verified_returns": 0,
+    "parent_mismatch": 0,
+    "wait_commands": 0,
+    "loading_wait": {
+      "n": 7,
+      "median_ms": 358,
+      "total_s": 2.835
+    },
+    "loading_resolved": 7,
+    "page_actions": 1,
+    "refresh": {
+      "n": 6,
+      "median_ms": 200,
+      "total_s": 1.224
+    },
+    "refresh_timeouts": 0,
+    "calculations": 0,
+    "resume_reserved": 4,
+    "resume_applied": 1,
+    "resume_miss": 4,
+    "revisit_hints": 6,
+    "hedge_requests": 0,
+    "hedge_backup_wins": 0,
+    "synthesis": true,
+    "unfinished_reviews": 1,
+    "draft_generation": {
+      "n": 1,
+      "median_ms": 61,
+      "total_s": 0.061
+    },
+    "review_latency": {
+      "n": 0,
+      "median_ms": null,
+      "total_s": 0
+    },
+    "review_missing": 0,
+    "evidence_images": [
+      8
+    ],
+    "answer_stream": {
+      "n": 0,
+      "median_ms": null,
+      "total_s": 0
+    },
+    "trial": "r3",
+    "review": {
+      "points": 0,
+      "possible": 53,
+      "success": false,
+      "protocol_match": true,
+      "backend": "adb",
+      "refresh_idle": true,
+      "case": "rail",
+      "mode": "duplex",
+      "seconds": 63.5194
+    },
+    "reset": true
+  },
+  {
+    "mode": "codex",
+    "closed": true,
+    "elapsed_s": 265.655,
+    "first_dispatch_s": 16.7759,
+    "dispatches": 26,
+    "long_gaps": {
+      "n": 25,
+      "median_ms": 9610,
+      "total_s": 204.659
+    },
+    "observations": 39,
+    "cancelled": 0,
+    "rejected": 0,
+    "readback_fails": 0,
+    "observe_to_first_token": {
+      "n": 0,
+      "median_ms": null,
+      "total_s": 0
+    },
+    "ready_to_applied": {
+      "n": 0,
+      "median_ms": null,
+      "total_s": 0
+    },
+    "applied_to_feedback": {
+      "n": 0,
+      "median_ms": null,
+      "total_s": 0
+    },
+    "residual_note_wait": {
+      "n": 0,
+      "median_ms": null,
+      "total_s": 0
+    },
+    "verified_returns": 0,
+    "parent_mismatch": 0,
+    "wait_commands": 12,
+    "loading_wait": {
+      "n": 0,
+      "median_ms": null,
+      "total_s": 0
+    },
+    "loading_resolved": 0,
+    "page_actions": 3,
+    "refresh": {
+      "n": 21,
+      "median_ms": 210,
+      "total_s": 4.538
+    },
+    "refresh_timeouts": 0,
+    "calculations": 5,
+    "resume_reserved": 0,
+    "resume_applied": 0,
+    "resume_miss": 0,
+    "revisit_hints": 0,
+    "hedge_requests": 0,
+    "hedge_backup_wins": 0,
+    "synthesis": false,
+    "unfinished_reviews": 0,
+    "draft_generation": {
+      "n": 0,
+      "median_ms": null,
+      "total_s": 0
+    },
+    "review_latency": {
+      "n": 0,
+      "median_ms": null,
+      "total_s": 0
+    },
+    "review_missing": 0,
+    "evidence_images": [],
+    "answer_stream": {
+      "n": 0,
+      "median_ms": null,
+      "total_s": 0
+    },
+    "trial": "c1",
+    "review": {
+      "points": 78,
+      "possible": 78,
+      "success": true,
+      "protocol_match": true,
+      "backend": "adb",
+      "refresh_idle": true,
+      "case": "conference",
+      "mode": "codex",
+      "seconds": 265.65500000000003
+    },
+    "reset": true
+  },
+  {
+    "mode": "duplex",
+    "closed": true,
+    "elapsed_s": 68.762,
+    "first_dispatch_s": 2.5402,
+    "dispatches": 26,
+    "long_gaps": {
+      "n": 22,
+      "median_ms": 2322,
+      "total_s": 52.789
+    },
+    "observations": 36,
+    "cancelled": 9,
+    "rejected": 1,
+    "readback_fails": 0,
+    "observe_to_first_token": {
+      "n": 23,
+      "median_ms": 1063,
+      "total_s": 26.997
+    },
+    "ready_to_applied": {
+      "n": 26,
+      "median_ms": 184,
+      "total_s": 11.054
+    },
+    "applied_to_feedback": {
+      "n": 26,
+      "median_ms": 190,
+      "total_s": 4.973
+    },
+    "residual_note_wait": {
+      "n": 11,
+      "median_ms": 116,
+      "total_s": 1.134
+    },
+    "verified_returns": 0,
+    "parent_mismatch": 0,
+    "wait_commands": 0,
+    "loading_wait": {
+      "n": 8,
+      "median_ms": 520,
+      "total_s": 4.52
+    },
+    "loading_resolved": 6,
+    "page_actions": 3,
+    "refresh": {
+      "n": 1,
+      "median_ms": 229,
+      "total_s": 0.229
+    },
+    "refresh_timeouts": 0,
+    "calculations": 0,
+    "resume_reserved": 10,
+    "resume_applied": 4,
+    "resume_miss": 6,
+    "revisit_hints": 0,
+    "hedge_requests": 0,
+    "hedge_backup_wins": 0,
+    "synthesis": true,
+    "unfinished_reviews": 0,
+    "draft_generation": {
+      "n": 1,
+      "median_ms": 2,
+      "total_s": 0.002
+    },
+    "review_latency": {
+      "n": 1,
+      "median_ms": 8243,
+      "total_s": 8.243
+    },
+    "review_missing": 0,
+    "evidence_images": [
+      12
+    ],
+    "answer_stream": {
+      "n": 1,
+      "median_ms": 8681,
+      "total_s": 8.681
+    },
+    "trial": "c2",
+    "review": {
+      "points": 78,
+      "possible": 78,
+      "success": true,
+      "protocol_match": true,
+      "backend": "adb",
+      "refresh_idle": true,
+      "case": "conference",
+      "mode": "duplex",
+      "seconds": 68.7617
+    },
+    "reset": true
+  },
+  {
+    "mode": "duplex",
+    "closed": true,
+    "elapsed_s": 90.978,
+    "first_dispatch_s": 2.1114,
+    "dispatches": 41,
+    "long_gaps": {
+      "n": 30,
+      "median_ms": 2119,
+      "total_s": 67.82
+    },
+    "observations": 39,
+    "cancelled": 6,
+    "rejected": 0,
+    "readback_fails": 0,
+    "observe_to_first_token": {
+      "n": 29,
+      "median_ms": 1160,
+      "total_s": 36.849
+    },
+    "ready_to_applied": {
+      "n": 32,
+      "median_ms": 179,
+      "total_s": 8.797
+    },
+    "applied_to_feedback": {
+      "n": 41,
+      "median_ms": 267,
+      "total_s": 15.341
+    },
+    "residual_note_wait": {
+      "n": 10,
+      "median_ms": 0,
+      "total_s": 0.249
+    },
+    "verified_returns": 9,
+    "parent_mismatch": 0,
+    "wait_commands": 0,
+    "loading_wait": {
+      "n": 10,
+      "median_ms": 239,
+      "total_s": 2.305
+    },
+    "loading_resolved": 10,
+    "page_actions": 3,
+    "refresh": {
+      "n": 2,
+      "median_ms": 276,
+      "total_s": 0.553
+    },
+    "refresh_timeouts": 0,
+    "calculations": 0,
+    "resume_reserved": 7,
+    "resume_applied": 4,
+    "resume_miss": 3,
+    "revisit_hints": 0,
+    "hedge_requests": 0,
+    "hedge_backup_wins": 0,
+    "synthesis": true,
+    "unfinished_reviews": 0,
+    "draft_generation": {
+      "n": 1,
+      "median_ms": 33,
+      "total_s": 0.033
+    },
+    "review_latency": {
+      "n": 1,
+      "median_ms": 10633,
+      "total_s": 10.633
+    },
+    "review_missing": 0,
+    "evidence_images": [
+      16
+    ],
+    "answer_stream": {
+      "n": 1,
+      "median_ms": 10829,
+      "total_s": 10.829
+    },
+    "trial": "b1",
+    "review": {
+      "points": 64,
+      "possible": 64,
+      "success": true,
+      "protocol_match": true,
+      "backend": "adb",
+      "refresh_idle": true,
+      "case": "reading",
+      "mode": "duplex",
+      "seconds": 90.9775
+    },
+    "reset": true
+  },
+  {
+    "mode": "codex",
+    "closed": true,
+    "elapsed_s": 298.813,
+    "first_dispatch_s": 12.6844,
+    "dispatches": 42,
+    "long_gaps": {
+      "n": 41,
+      "median_ms": 6281,
+      "total_s": 261.26
+    },
+    "observations": 57,
+    "cancelled": 0,
+    "rejected": 4,
+    "readback_fails": 0,
+    "observe_to_first_token": {
+      "n": 0,
+      "median_ms": null,
+      "total_s": 0
+    },
+    "ready_to_applied": {
+      "n": 0,
+      "median_ms": null,
+      "total_s": 0
+    },
+    "applied_to_feedback": {
+      "n": 0,
+      "median_ms": null,
+      "total_s": 0
+    },
+    "residual_note_wait": {
+      "n": 0,
+      "median_ms": null,
+      "total_s": 0
+    },
+    "verified_returns": 0,
+    "parent_mismatch": 0,
+    "wait_commands": 10,
+    "loading_wait": {
+      "n": 0,
+      "median_ms": null,
+      "total_s": 0
+    },
+    "loading_resolved": 0,
+    "page_actions": 4,
+    "refresh": {
+      "n": 24,
+      "median_ms": 226,
+      "total_s": 5.652
+    },
+    "refresh_timeouts": 0,
+    "calculations": 7,
+    "resume_reserved": 0,
+    "resume_applied": 0,
+    "resume_miss": 0,
+    "revisit_hints": 0,
+    "hedge_requests": 0,
+    "hedge_backup_wins": 0,
+    "synthesis": false,
+    "unfinished_reviews": 0,
+    "draft_generation": {
+      "n": 0,
+      "median_ms": null,
+      "total_s": 0
+    },
+    "review_latency": {
+      "n": 0,
+      "median_ms": null,
+      "total_s": 0
+    },
+    "review_missing": 0,
+    "evidence_images": [],
+    "answer_stream": {
+      "n": 0,
+      "median_ms": null,
+      "total_s": 0
+    },
+    "trial": "b2",
+    "review": {
+      "points": 64,
+      "possible": 64,
+      "success": true,
+      "protocol_match": true,
+      "backend": "adb",
+      "refresh_idle": true,
+      "case": "reading",
+      "mode": "codex",
+      "seconds": 298.8128
+    },
+    "reset": true
+  },
+  {
+    "mode": "duplex",
+    "closed": true,
+    "elapsed_s": 89.167,
+    "first_dispatch_s": 3.8402,
+    "dispatches": 36,
+    "long_gaps": {
+      "n": 27,
+      "median_ms": 2514,
+      "total_s": 67.44
+    },
+    "observations": 34,
+    "cancelled": 4,
+    "rejected": 0,
+    "readback_fails": 0,
+    "observe_to_first_token": {
+      "n": 28,
+      "median_ms": 1431,
+      "total_s": 43.033
+    },
+    "ready_to_applied": {
+      "n": 29,
+      "median_ms": 200,
+      "total_s": 11.426
+    },
+    "applied_to_feedback": {
+      "n": 36,
+      "median_ms": 251,
+      "total_s": 12.257
+    },
+    "residual_note_wait": {
+      "n": 7,
+      "median_ms": 0,
+      "total_s": 0.0
+    },
+    "verified_returns": 7,
+    "parent_mismatch": 0,
+    "wait_commands": 0,
+    "loading_wait": {
+      "n": 7,
+      "median_ms": 383,
+      "total_s": 2.524
+    },
+    "loading_resolved": 7,
+    "page_actions": 6,
+    "refresh": {
+      "n": 4,
+      "median_ms": 223,
+      "total_s": 0.928
+    },
+    "refresh_timeouts": 0,
+    "calculations": 0,
+    "resume_reserved": 6,
+    "resume_applied": 2,
+    "resume_miss": 4,
+    "revisit_hints": 0,
+    "hedge_requests": 0,
+    "hedge_backup_wins": 0,
+    "synthesis": true,
+    "unfinished_reviews": 0,
+    "draft_generation": {
+      "n": 1,
+      "median_ms": 32,
+      "total_s": 0.032
+    },
+    "review_latency": {
+      "n": 1,
+      "median_ms": 8355,
+      "total_s": 8.355
+    },
+    "review_missing": 0,
+    "evidence_images": [
+      16
+    ],
+    "answer_stream": {
+      "n": 1,
+      "median_ms": 8888,
+      "total_s": 8.888
+    },
+    "trial": "m11",
+    "review": {
+      "points": 52,
+      "possible": 52,
+      "success": true,
+      "protocol_match": true,
+      "backend": "adb",
+      "refresh_idle": true,
+      "case": "double_feature",
+      "mode": "duplex",
+      "seconds": 89.1673
+    },
+    "reset": true
+  },
+  {
+    "mode": "codex",
+    "closed": true,
+    "elapsed_s": 337.233,
+    "first_dispatch_s": 13.5899,
+    "dispatches": 37,
+    "long_gaps": {
+      "n": 36,
+      "median_ms": 8122,
+      "total_s": 295.507
+    },
+    "observations": 48,
+    "cancelled": 0,
+    "rejected": 1,
+    "readback_fails": 0,
+    "observe_to_first_token": {
+      "n": 0,
+      "median_ms": null,
+      "total_s": 0
+    },
+    "ready_to_applied": {
+      "n": 0,
+      "median_ms": null,
+      "total_s": 0
+    },
+    "applied_to_feedback": {
+      "n": 0,
+      "median_ms": null,
+      "total_s": 0
+    },
+    "residual_note_wait": {
+      "n": 0,
+      "median_ms": null,
+      "total_s": 0
+    },
+    "verified_returns": 0,
+    "parent_mismatch": 0,
+    "wait_commands": 9,
+    "loading_wait": {
+      "n": 0,
+      "median_ms": null,
+      "total_s": 0
+    },
+    "loading_resolved": 0,
+    "page_actions": 7,
+    "refresh": {
+      "n": 24,
+      "median_ms": 234,
+      "total_s": 5.739
+    },
+    "refresh_timeouts": 0,
+    "calculations": 5,
+    "resume_reserved": 0,
+    "resume_applied": 0,
+    "resume_miss": 0,
+    "revisit_hints": 0,
+    "hedge_requests": 0,
+    "hedge_backup_wins": 0,
+    "synthesis": false,
+    "unfinished_reviews": 0,
+    "draft_generation": {
+      "n": 0,
+      "median_ms": null,
+      "total_s": 0
+    },
+    "review_latency": {
+      "n": 0,
+      "median_ms": null,
+      "total_s": 0
+    },
+    "review_missing": 0,
+    "evidence_images": [],
+    "answer_stream": {
+      "n": 0,
+      "median_ms": null,
+      "total_s": 0
+    },
+    "trial": "m12",
+    "review": {
+      "points": 52,
+      "possible": 52,
+      "success": true,
+      "protocol_match": true,
+      "backend": "adb",
+      "refresh_idle": true,
+      "case": "double_feature",
+      "mode": "codex",
+      "seconds": 337.2332
+    },
+    "reset": true
+  }
+]

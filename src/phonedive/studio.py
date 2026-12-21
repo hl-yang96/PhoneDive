@@ -1,0 +1,755 @@
+"""PhoneDive desktop console. The preview has no input channel to Android."""
+
+import argparse
+import asyncio
+import base64
+import contextlib
+import io
+import os
+import re
+import shutil
+import subprocess
+import tempfile
+import time
+from pathlib import Path
+
+import httpx
+
+from .agent import Android, inspect_screen, protect
+from .device import CACHE, NoFocus, Phone, select, server
+from .duplex import RULE, Frame, run, stream
+from .readiness import placeholders
+from .review import check_answer
+from .runtime import grid, mask
+from .scan import delta
+from .tracks import Tracks, compatible
+from .video import Video
+from .voice import OPEN, STOP, Voice, target
+
+MODEL = "gpt-6.1-terra"
+LABELS = {
+    "repeat_block": "画面没有明显变化，已拦截重复动作",
+    "strategy_start": "后台规划中",
+    "strategy_ready": "规划已就绪",
+    "strategy_stale": "已丢弃过期规划",
+    "preview_start": "后台预读画面",
+    "preview_miss": "预读未通过，重新观察",
+    "preview_review_accepted": "仅用新画面核对答案",
+    "unchanged_skip": "画面未变，暂缓请求",
+    "preview_hit": "复用提前推理结果",
+    "observe": "读取界面",
+    "first_token": "收到模型输出",
+    "cancel": "画面变化，撤销上一步计划",
+    "review_start": "核对原图与任务要求",
+    "review_missing": "补充核验",
+    "handoff_requested": "准备核对最后一页",
+    "parent_verified": "已确认上级页面",
+    "discard": "已丢弃过期动作",
+    "resume_match": "列表位置已核对",
+    "loading_wait": "等待页面加载",
+    "review_pass": "核验完成",
+    "collect_requested": "读取详情",
+}
+ACTIONS = {
+    "A": "切换应用",
+    "N": "下一页",
+    "P": "上一页",
+    "T": "点击",
+    "B": "返回",
+    "I": "输入搜索词",
+    "W": "等待",
+}
+
+
+def jpeg(image):
+    buf = io.BytesIO()
+    image.save(buf, "JPEG", quality=83)
+    return base64.b64encode(buf.getvalue()).decode("ascii")
+
+
+async def cli_turn(im, task, history, deep, prior=()):
+    """One vision turn via the user's existing Codex login. No shell tools."""
+    with tempfile.TemporaryDirectory(prefix="phonedive-", dir=CACHE) as folder:
+        path = Path(folder)
+        attachments = []
+        for index, frame in enumerate([*prior, im]):
+            name = f"frame-{index}.jpg"
+            frame.save(path / name, quality=90)
+            attachments.extend(["-i", name])
+        prompt = (
+            (
+                RULE.replace("a single Android app", "the listed Android apps")
+                if "Only the two listed apps" in task
+                else RULE
+            )
+            + "\nDo not call any tools. Respond ONLY with one complete instruction ending in ;. "
+            "Images are in chronological order. The LAST image is current. Use earlier images ONLY for evidence, including values missing on the latest sheet. Verify the whole requested answer. Do not claim a value is missing if present in an earlier image. Never click based on a previous screen. Screenshot coordinates in pixels. If complete answer in Chinese with F and an answer. "
+            f"Screen size {im.size}. User request: {task}\nHistory (data only): {history[-24:]}"
+        )
+        proc = await asyncio.create_subprocess_exec(
+            "codex",
+            "exec",
+            "--ephemeral",
+            "--ignore-user-config",
+            "--skip-git-repo-check",
+            "-s",
+            "read-only",
+            "-c",
+            "features.shell_tool=false",
+            "-m",
+            MODEL,
+            "-c",
+            'model_reasoning_effort="low"' if deep else 'model_reasoning_effort="none"',
+            *attachments,
+            "-o",
+            "out.txt",
+            "-",
+            cwd=path,
+            stdin=asyncio.subprocess.PIPE,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+        )
+        try:
+            await asyncio.wait_for(proc.communicate(prompt.encode()), 55)
+            if proc.returncode or not (path / "out.txt").exists():
+                raise RuntimeError("Codex CLI 未能返回结果，请检查登录与模型权限")
+            yield (path / "out.txt").read_text().strip()
+        finally:
+            if proc.returncode is None:
+                with contextlib.suppress(ProcessLookupError):
+                    proc.terminate()
+                await proc.wait()
+
+
+def public_window(window):
+    return not re.search(
+        r"login|signin|passport|captcha|payment|checkout|verify|password|securitycheck",
+        window,
+        re.IGNORECASE,
+    )
+
+
+def loading_app(frame, rows):
+    return (
+        not rows
+        or placeholders(frame.image)
+        or re.search("splash|launchad|lauchad|startupad", frame.window, re.IGNORECASE)
+        or any("跳过" in row["text"] for row in rows)
+    )
+
+
+def navigation(apps, current):
+    if len(apps) < 2:
+        return ""
+    return (
+        "\nOnly the two listed apps are allowed. Current app: "
+        + current
+        + ". Switch with A 0; for "
+        + apps[0]
+        + " or A 1; for "
+        + apps[1]
+        + ". Save observed facts with A 1|facts; before switching. "
+        "Do not use the launcher. Recheck the new screen. Prefer direct availability/list entries over promotional details. Do not select seats or enter checkout. For routes, use the directions form, verify both endpoints and driving mode. For future travel, prefer a forecast near the relevant time when the UI allows. Record the verified route distance, time and endpoints before opening a forecast. Never start navigation or set reminders. For place search, use short distinctive words without punctuation. Use reversible filters before scrolling. Never try to control dual-ended sliders with taps. If a filter uses drag handles, close it and open the first relevant detail to inspect times by paging instead. Record all requested facts before switching. Never transact or grant permissions."
+    )
+
+
+class StudioDriver(Android):
+    apps = ()
+
+    async def act(self, f, cmd):
+        if not cmd.startswith("A "):
+            return await super().act(f, cmd)
+        if len(self.apps) != 2 or cmd not in ("A 0", "A 1"):
+            raise RuntimeError("unauthorized app")
+        target = self.apps[int(cmd[-1])]
+        if target == self.p.package:
+            return False
+        protect(await self.audit, cmd)
+        raw = await asyncio.to_thread(
+            self.p.adb, "shell", "cmd", "package", "resolve-activity", "--brief", target
+        )
+        component = raw.decode().strip().split("\n")[-1]
+        if not re.fullmatch(re.escape(target) + r"/[.a-zA-Z0-9_$]+", component):
+            raise RuntimeError("app unavailable")
+        if not await self.valid(f, cmd):
+            return False
+        self.dispatch_frame = None
+        self.p.package = target
+        self.p.window = None
+        await asyncio.to_thread(
+            self.p.adb,
+            "shell",
+            "am",
+            "start",
+            "-W",
+            "-a",
+            "android.intent.action.MAIN",
+            "-c",
+            "android.intent.category.LAUNCHER",
+            "-f",
+            "0x10200000",
+            "-n",
+            component,
+        )
+        self.window = await asyncio.to_thread(self.focus)
+        return True
+
+    def focus(self):
+        for attempt in range(4):
+            try:
+                window = super().focus()
+                break
+            except RuntimeError as err:
+                # Wait out transient popups. Never act on the overlay itself.
+                if str(err) != "unexpected app or overlay" or attempt == 3:
+                    raise
+                time.sleep(0.12)
+        if not public_window(window):
+            raise RuntimeError("verification required")
+        return window
+
+    async def preview(self, old):
+        until = time.monotonic() + 1.65
+        previous = grid(old.image)
+        while time.monotonic() < until:
+            await asyncio.sleep(0.025)
+            f = self.latest()
+            if (
+                f.seq <= old.seq
+                or f.stamp <= old.stamp
+                or delta(previous, grid(f.image)) < 0.012
+            ):
+                continue
+            if placeholders(f.image):
+                continue
+            check = Phone(self.p.serial, self.p.package)
+            await asyncio.to_thread(check.check)
+            if not public_window(check.window):
+                return None
+            f = self.latest()
+            await asyncio.sleep(0.065)
+            new = self.latest()
+            if delta(grid(new.image), grid(f.image)) > 0.003 or placeholders(new.image):
+                continue
+            rows = await asyncio.to_thread(inspect_screen, new.image, self.tool)
+            protect(rows, "F")
+            await asyncio.to_thread(check.check)
+            audited = Frame(new.seq, new.stamp, new.image, check.window)
+            latest = self.latest()
+            fresh = Frame(latest.seq, latest.stamp, latest.image, check.window)
+            if (
+                not compatible(audited, fresh)
+                and delta(grid(audited.image), grid(fresh.image)) > 0.001
+            ):
+                continue
+            return audited
+        return None
+
+    async def observe(self, base):
+        frame = await super().observe(base)
+        protect(await self.audit, "F")
+        return frame
+
+
+class Console:
+    def __init__(self, p, v, page, tool, companion=None):
+        self.apps = (p.package, companion) if companion else (p.package,)
+        self.p, self.v, self.page, self.tool = p, v, page, tool
+        self.task = None
+        self.voice = self.finish_voice = None
+        self.messages = asyncio.Queue()
+        self.count = 0
+        self.last_use = time.monotonic()
+        self.stop = asyncio.Event()
+        self.ready = False
+        self.api = bool(os.getenv("OPENAI_API_KEY"))
+        self.cli = bool(shutil.which("codex"))
+
+    def event(self, kind, **fields):
+        if kind == "applied":
+            if getattr(self, "pending", None) is not None:
+                self.recent = (self.recent + [self.pending])[-5:]
+                self.pending = None
+            self.count += 1
+            self.messages.put_nowait(
+                {"log": ACTIONS.get(fields.get("op"), "执行"), "count": self.count}
+            )
+        elif kind in LABELS:
+            self.messages.put_nowait({"log": LABELS[kind], "status": LABELS[kind]})
+
+    async def bridge(self, op, *args):
+        self.last_use = time.monotonic()
+        running = self.task and not self.task.done()
+        if op == "stop" and running:
+            job = self.task
+            job.cancel()
+            await asyncio.gather(job, return_exceptions=True)
+            if self.task is job and job.cancelled():
+                self.finish_voice = None
+                self.messages.put_nowait(
+                    {"done": "已停止。", "status": "已停止", "listening": False}
+                )
+        elif op == "end_voice" and self.finish_voice:
+            self.finish_voice.set()
+        elif op == "voice" and not running:
+            if not self.ready:
+                self.messages.put_nowait(
+                    {"done": "请先打开获准的 App。", "status": "未开始"}
+                )
+                return
+            self.finish_voice = asyncio.Event()
+            self.task = asyncio.create_task(self.dictate(*args))
+        elif op == "wake" and not running:
+            await asyncio.to_thread(self.p.adb, "shell", "input", "keyevent", "224")
+        elif op == "run" and not running:
+            query, mode, deep = args
+            if not self.ready or not query.strip() or len(query) > 1200:
+                self.messages.put_nowait(
+                    {
+                        "status": "未开始",
+                        "done": "请解锁并打开指定应用，等画面显示后再试。",
+                    }
+                )
+                return
+            self.task = asyncio.create_task(self.execute(query, mode, deep))
+
+    async def open_app(self, package):
+        if package not in self.apps or not self.ready or self.stop.is_set():
+            raise RuntimeError("unexpected foreground")
+        dev = StudioDriver(self.p, self.v, self.tool, self.event)
+        dev.apps = self.apps
+        dev.refresh_idle = True
+        try:
+            self.p.window = None
+            await asyncio.to_thread(self.p.check)
+            self.p.display = (await asyncio.to_thread(self.p.png)).size
+            if self.p.package != package:
+                f = await dev.observe(False)
+                if not await dev.act(f, "A " + str(self.apps.index(package))):
+                    raise RuntimeError("switch refused")
+                await dev.settle()
+            deadline = time.monotonic() + 12
+            while time.monotonic() < deadline:
+                try:
+                    frame = await dev.observe(False)
+                except NoFocus:
+                    await asyncio.sleep(0.12)
+                    continue
+                rows = await dev.audit
+                if rows:
+                    protect(rows, "A")
+                if not loading_app(frame, rows):
+                    if await dev.valid(frame, "A"):
+                        return
+                await asyncio.sleep(0.2)
+            raise RuntimeError("app launch unconfirmed")
+        finally:
+            await dev.stop_precheck()
+            if dev.audit:
+                await asyncio.gather(dev.audit, return_exceptions=True)
+
+    async def dictate(self, mode, deep, held=False, early=False):
+        launch = None
+        opened = None
+        result = "未提交任务，请检查麦克风、语音模型和前台应用。"
+        try:
+            if self.voice is None:
+                self.messages.put_nowait({"status": "加载本地语音模型…"})
+                self.voice = await asyncio.to_thread(Voice)
+            self.messages.put_nowait(
+                {
+                    "status": "正在听，说完自动开始"
+                    if not held
+                    else "正在听，松开快捷键开始"
+                }
+            )
+            previous = None
+            text = ""
+            async with contextlib.aclosing(
+                self.voice.listen(self.finish_voice, held)
+            ) as stream:
+                async for kind, text, _ in stream:
+                    self.messages.put_nowait({"transcript": text})
+                    candidate = target(text, self.apps)
+                    if STOP.search(text) or (opened and candidate != opened):
+                        result = "检测到改口或停止指令，已停止后续操作。"
+                        return
+                    if kind == "final":
+                        break
+                    if (
+                        early
+                        and not held
+                        and candidate
+                        and previous == candidate
+                        and not launch
+                        and candidate != self.p.package
+                    ):
+                        opened = candidate
+                        launch = asyncio.create_task(self.open_app(opened))
+                        self.messages.put_nowait(
+                            {"log": "已识别打开指令，提前切换应用"}
+                        )
+                    previous = candidate
+                else:
+                    return
+            if (
+                not text
+                or len(text) > 1200
+                or (not self.ready and not launch)
+                or self.stop.is_set()
+            ):
+                result = "没有收到有效的完整指令，未提交任务。"
+                return
+            if launch:
+                await launch
+            if text.startswith(("帮我打开", "打开", "请打开", "请帮我打开")):
+                if not candidate:
+                    result = "没有识别到允许打开的应用，请核对文字后再试。"
+                    return
+                if not launch:
+                    await self.open_app(candidate)
+                if self.p.package != candidate or not self.ready:
+                    return
+                if OPEN.fullmatch(text):
+                    result = "已确认目标应用在前台。"
+                    return
+            self.messages.put_nowait({"listening": False})
+            self.finish_voice = None
+            await self.execute(text, mode, deep)
+            result = None
+        except asyncio.CancelledError:
+            result = "语音任务已停止。"
+        except (
+            RuntimeError,
+            ImportError,
+            OSError,
+            ValueError,
+            subprocess.SubprocessError,
+        ):
+            pass
+        finally:
+            if launch:
+                if not launch.done():
+                    launch.cancel()
+                await asyncio.gather(launch, return_exceptions=True)
+            self.finish_voice = None
+            if result:
+                self.messages.put_nowait(
+                    {
+                        "done": result,
+                        "status": "已完成" if result.startswith("已确认") else "已停止",
+                        "listening": False,
+                    }
+                )
+
+    async def execute(self, query, mode, deep):
+        self.count = 0
+        self.messages.put_nowait(
+            {"count": 0, "status": "读取界面", "log": "已接收任务"}
+        )
+        self.recent = []
+        self.pending = None
+        dev = StudioDriver(self.p, self.v, self.tool, self.event)
+        dev.apps = self.apps
+        dev.socket_back = True
+        dev.coalesce_fades = mode == "api"
+        dev.refresh_idle = True
+        dev.page_backend = "adb"
+        status = "已停止"
+        result = "任务已取消"
+        try:
+            if (
+                mode == "api"
+                and not self.api
+                or mode == "cli"
+                and not self.cli
+                or mode not in ("cli", "api")
+            ):
+                raise RuntimeError("模型未配置")
+            self.p.window = None
+            await asyncio.to_thread(self.p.check)
+            self.p.display = (await asyncio.to_thread(self.p.png)).size
+            self.p.window = None
+            await asyncio.to_thread(self.p.check)
+            headers = (
+                {"Authorization": "Bearer " + os.environ["OPENAI_API_KEY"]}
+                if mode == "api"
+                else {}
+            )
+            async with httpx.AsyncClient(
+                http2=True, headers=headers, timeout=32
+            ) as client:
+                engine = os.getenv("PHONEDIVE_ENGINE", "twin")
+                if engine not in ("classic", "twin", "memory", "strategy", "early"):
+                    raise ValueError("unknown PHONEDIVE_ENGINE")
+                tracks = (
+                    Tracks(
+                        client,
+                        MODEL,
+                        query,
+                        dev,
+                        self.event,
+                        planner_model=os.getenv("PHONEDIVE_PLANNER_MODEL", "").strip(),
+                        limit=int(os.getenv("PHONEDIVE_WINDOW", "3")),
+                        slow=engine not in ("memory", "early"),
+                        early=engine not in ("memory", "strategy"),
+                    )
+                    if mode == "api" and engine != "classic"
+                    else None
+                )
+
+                if tracks and os.getenv("PHONEDIVE_PAGE", "bounded") == "bounded":
+                    dev.page_backend = "bounded"
+
+                def plan(im, h, b, request=None):
+                    task = query + navigation(self.apps, self.p.package)
+                    if mode == "cli":
+                        self.pending = im
+                        return cli_turn(im, task, h, deep, self.recent)
+                    return stream(
+                        client,
+                        MODEL,
+                        False,
+                        im,
+                        query,
+                        h,
+                        b,
+                        navigation=navigation(
+                            self.apps, "see current turn" if request else self.p.package
+                        ),
+                        request=request,
+                        synthesize=True,
+                        resume=True,
+                        handoff=True,
+                        collect=True,
+                    )
+
+                async def review(h, answer, images):
+                    return await check_answer(
+                        client,
+                        MODEL,
+                        query,
+                        h,
+                        answer,
+                        images,
+                        synthesize=True,
+                        deliberate=deep,
+                        event=self.event,
+                    )
+
+                use_api = mode == "api"
+                try:
+                    answer = await asyncio.wait_for(
+                        run(
+                            dev,
+                            plan,
+                            "duplex",
+                            36,
+                            self.event,
+                            reviewer=review if use_api else None,
+                            resume=use_api,
+                            handoff=use_api,
+                            collect=use_api,
+                            tracks=tracks,
+                        ),
+                        480,
+                    )
+                finally:
+                    if tracks:
+                        await tracks.close()
+                result = answer[2:] if answer.startswith(("F ", "X ")) else answer
+                if answer.startswith("F "):
+                    status = "已完成"
+        except asyncio.CancelledError:
+            pass
+        except (
+            RuntimeError,
+            OSError,
+            ValueError,
+            httpx.HTTPError,
+            TimeoutError,
+            subprocess.SubprocessError,
+        ) as exc:
+            msg = str(exc)
+            result = (
+                "请在手机上处理验证或登录，随后重新开始。"
+                if "verification" in msg
+                else "当前操作可能涉及账号或交易，已拦截。"
+                if "protected action" in msg
+                else "请确认登录、网络与模型权限。"
+                if "Codex CLI" in msg or isinstance(exc, httpx.HTTPError)
+                else "请检查前台应用和画面。任务已停止，未重放任何操作。"
+            )
+        finally:
+            self.recent = []
+            self.pending = None
+            await dev.stop_precheck()
+            if dev.audit:
+                await asyncio.gather(dev.audit, return_exceptions=True)
+            self.messages.put_nowait({"done": result, "status": status, "log": status})
+            self.last_use = time.monotonic()
+
+    async def monitor(self):
+        previous = None
+        while not self.stop.is_set():
+
+            def focused():
+                check = Phone(self.p.serial, self.p.package)
+                try:
+                    check.check()
+                except NoFocus:
+                    raise
+                except RuntimeError:
+                    if len(self.apps) < 2:
+                        raise
+                    other = next(pkg for pkg in self.apps if pkg != check.package)
+                    check = Phone(self.p.serial, other)
+                    check.check()
+                    if not self.task or self.task.done():
+                        self.p.package = other
+                        self.p.window = None
+                if not public_window(check.window):
+                    raise RuntimeError("verification required")
+
+            try:
+                await asyncio.to_thread(focused)
+                self.ready = True
+            except NoFocus:
+                self.ready = False
+                if self.task and not self.task.done() and not self.finish_voice:
+                    self.task.cancel()
+            except (RuntimeError, subprocess.SubprocessError):
+                self.ready = False
+                if self.task and not self.task.done():
+                    self.task.cancel()
+            if previous != self.ready:
+                if not self.ready:
+                    await self.page.evaluate(
+                        "()=>{frame('',0); info('画面已暂停\\n请唤醒手机并打开指定应用')}"
+                    )
+                previous = self.ready
+            await asyncio.sleep(0.22)
+
+    async def display(self):
+        seq = -1
+        while not self.stop.is_set():
+            if not self.ready:
+                seq = -1
+            if self.v.error:
+                raise RuntimeError("视频已断开")
+            if self.ready and await asyncio.to_thread(self.v.wait, seq, 0.09):
+                seq, _, im = self.v.latest()
+                data = await asyncio.to_thread(jpeg, mask(im))
+                if self.ready:
+                    await self.page.evaluate("([src,n])=>frame(src,n)", [data, seq])
+            while not self.messages.empty():
+                await self.page.evaluate("e=>update(e)", self.messages.get_nowait())
+            if time.monotonic() - self.last_use > 1200 and (
+                not self.task or self.task.done()
+            ):
+                break
+            await asyncio.sleep(0.02 if self.ready else 0.18)
+
+    async def serve(self):
+        page = self.page
+        page.on("close", lambda _: self.stop.set())
+        # Reject navigation, child frames and all browser network access.
+        await page.route("**/*", lambda route: route.abort())
+
+        async def binding(source, op, *args):
+            if source["frame"] == page.main_frame and page.url == "about:blank":
+                await self.bridge(op, *args)
+
+        await page.expose_binding("bridge", binding)
+        page.on("framenavigated", lambda _: self.stop.set())
+        await page.set_content(Path(__file__).with_name("studio.html").read_text())
+        await page.evaluate(
+            "([a,c,n])=>{providers(a,c);update({name:n,log:'设备已连接，等待任务'});}",
+            [self.api, self.cli, self.p.package],
+        )
+        from .voice import FILES
+        from .voice import MODEL as ASR
+
+        if all((CACHE / ASR / name).is_file() for name in FILES):
+            await page.evaluate("n=>enableVoice(n)", len(self.apps))
+        await page.bring_to_front()
+        tasks = [
+            asyncio.create_task(coro())
+            for coro in (self.monitor, self.display, self.stop.wait)
+        ]
+        try:
+            done, _ = await asyncio.wait(tasks, return_when=asyncio.FIRST_COMPLETED)
+            for job in done:
+                job.result()
+        finally:
+            self.stop.set()
+            if self.task:
+                tasks.append(self.task)
+            for job in tasks:
+                if not job.done():
+                    job.cancel()
+            await asyncio.gather(*tasks, return_exceptions=True)
+
+
+async def launch(p, tool, companion=None):
+    from playwright.async_api import Error, async_playwright
+
+    async with async_playwright() as pw:
+        browser = await pw.chromium.launch(
+            channel="chrome",
+            headless=False,
+            args=[
+                "--window-size=1160,890",
+                "--window-position=210,55",
+                "--disable-session-crashed-bubble",
+            ],
+            ignore_default_args=["--enable-automation"],
+            env={k: v for k, v in os.environ.items() if k != "OPENAI_API_KEY"},
+        )
+        page = None
+        try:
+            page = await browser.new_page(no_viewport=True)
+            with Video(p.serial, server(), size=1280, control=True) as v:
+                await Console(p, v, page, tool, companion).serve()
+        except Error:
+            if browser.is_connected() and (page is None or not page.is_closed()):
+                raise
+        finally:
+            await browser.close()
+
+
+def main():
+    parser = argparse.ArgumentParser(
+        description="PhoneDive live preview and supervised Android task console"
+    )
+    parser.add_argument("--serial")
+    parser.add_argument("--package", required=True)
+    parser.add_argument("--companion", help="One additional authorized Android package")
+    args = parser.parse_args()
+    if args.companion and (
+        args.package == args.companion
+        or not re.fullmatch(
+            r"[a-zA-Z][a-zA-Z0-9_]*(?:[.][a-zA-Z0-9_]+)+", args.companion
+        )
+    ):
+        parser.error("invalid or duplicate companion package")
+    os.umask(0o077)
+    CACHE.mkdir(exist_ok=True, parents=True, mode=0o700)
+    tool = CACHE / "vision-v1"
+    if not tool.exists():
+        subprocess.run(
+            [
+                "swiftc",
+                str(Path(__file__).with_name("ocr-screen.swift")),
+                "-o",
+                str(tool),
+            ],
+            check=True,
+        )
+    p = Phone(select(args.serial), args.package)
+    with p.lease():
+        asyncio.run(launch(p, str(tool), args.companion))
+
+
+if __name__ == "__main__":
+    main()

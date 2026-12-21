@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1190" height="608" viewBox="0 0 1190 608" role="img" aria-labelledby="title"><title id="title">影院搜索实测，关闭和开启预读的时间轴</title><rect width="1190" height="608" rx="18" fill="#101b2a"/><g font-family="PingFang SC, Noto Sans CJK SC, sans-serif" fill="#eef6ff">
+<text x="32" y="47" font-size="30" fill="#eef6ff" text-anchor="start">输入影院名后，能否边校验边读结果？</text>
+<text x="32" y="80" font-size="18" fill="#adc2d9" text-anchor="start">猫眼 · 同一台小米手机 · Terra API · 按下开始至输出比价结果，单位为秒</text>
+<path d="M181 121V531" stroke="#26384c"/>
+<text x="181" y="111" font-size="15" fill="#adbed2" text-anchor="middle">0</text>
+<path d="M267 121V531" stroke="#26384c"/>
+<text x="267" y="111" font-size="15" fill="#adbed2" text-anchor="middle">1</text>
+<path d="M353 121V531" stroke="#26384c"/>
+<text x="353" y="111" font-size="15" fill="#adbed2" text-anchor="middle">2</text>
+<path d="M439 121V531" stroke="#26384c"/>
+<text x="439" y="111" font-size="15" fill="#adbed2" text-anchor="middle">3</text>
+<path d="M525 121V531" stroke="#26384c"/>
+<text x="525" y="111" font-size="15" fill="#adbed2" text-anchor="middle">4</text>
+<path d="M611 121V531" stroke="#26384c"/>
+<text x="611" y="111" font-size="15" fill="#adbed2" text-anchor="middle">5</text>
+<path d="M697 121V531" stroke="#26384c"/>
+<text x="697" y="111" font-size="15" fill="#adbed2" text-anchor="middle">6</text>
+<path d="M783 121V531" stroke="#26384c"/>
+<text x="783" y="111" font-size="15" fill="#adbed2" text-anchor="middle">7</text>
+<path d="M869 121V531" stroke="#26384c"/>
+<text x="869" y="111" font-size="15" fill="#adbed2" text-anchor="middle">8</text>
+<path d="M955 121V531" stroke="#26384c"/>
+<text x="955" y="111" font-size="15" fill="#adbed2" text-anchor="middle">9</text>
+<path d="M1041 121V531" stroke="#26384c"/>
+<text x="1041" y="111" font-size="15" fill="#adbed2" text-anchor="middle">10</text>
+<path d="M1127 121V531" stroke="#26384c"/>
+<text x="1127" y="111" font-size="15" fill="#adbed2" text-anchor="middle">11</text>
+<text x="32" y="152" font-size="20" fill="#ffc383" text-anchor="start">关闭预读    10.41 s</text>
+<text x="32" y="191" font-size="16" fill="#eef6ff" text-anchor="start">输入与回读</text>
+<rect x="368.88419999999996" y="170" width="335.92460000000005" height="30" rx="5" fill="#fac277"/>
+<text x="361.88419999999996" y="191" font-size="15" fill="#fac277" text-anchor="end">2.18</text>
+<text x="710.8088" y="191" font-size="15" fill="#fac277" text-anchor="start">6.09</text>
+<text x="32" y="237" font-size="16" fill="#eef6ff" text-anchor="start">后续请求至首字</text>
+<rect x="753.717" y="216" width="110.41539999999998" height="30" rx="5" fill="#64dcbd"/>
+<text x="746.717" y="237" font-size="15" fill="#64dcbd" text-anchor="end">6.66</text>
+<text x="870.1324" y="237" font-size="15" fill="#64dcbd" text-anchor="start">7.94</text>
+<text x="32" y="283" font-size="16" fill="#eef6ff" text-anchor="start">复核至结束</text>
+<rect x="870.5995999999999" y="262" width="206.03020000000026" height="30" rx="5" fill="#99b7ff"/>
+<text x="863.5995999999999" y="283" font-size="15" fill="#99b7ff" text-anchor="end">8.02</text>
+<text x="1082.6298000000002" y="283" font-size="15" fill="#99b7ff" text-anchor="start">10.41</text>
+<text x="32" y="362" font-size="20" fill="#65e3c1" text-anchor="start">开启预读    9.04 s</text>
+<text x="32" y="401" font-size="16" fill="#eef6ff" text-anchor="start">输入与回读</text>
+<rect x="371.88559999999995" y="380" width="336.3116000000001" height="30" rx="5" fill="#fac277"/>
+<text x="364.88559999999995" y="401" font-size="15" fill="#fac277" text-anchor="end">2.22</text>
+<text x="714.1972000000001" y="401" font-size="15" fill="#fac277" text-anchor="start">6.13</text>
+<text x="32" y="447" font-size="16" fill="#eef6ff" text-anchor="start">后续请求至首字</text>
+<rect x="537.8742" y="426" width="101.62620000000004" height="30" rx="5" fill="#64dcbd"/>
+<text x="530.8742" y="447" font-size="15" fill="#64dcbd" text-anchor="end">4.15</text>
+<text x="645.5004" y="447" font-size="15" fill="#64dcbd" text-anchor="start">5.33</text>
+<text x="32" y="493" font-size="16" fill="#eef6ff" text-anchor="start">复核至结束</text>
+<rect x="762.6179999999999" y="472" width="196.17460000000005" height="30" rx="5" fill="#99b7ff"/>
+<text x="755.6179999999999" y="493" font-size="15" fill="#99b7ff" text-anchor="end">6.76</text>
+<text x="964.7926" y="493" font-size="15" fill="#99b7ff" text-anchor="start">9.04</text>
+<text x="32" y="577" font-size="18" fill="#bed3e8" text-anchor="start">开启预读后，模型在输入核对结束前 0.80 秒返回首字。控制器仍等到核对通过，再用新画面复核。</text>
+</g></svg>

@@ -1,0 +1,152 @@
+import asyncio
+import base64
+import io
+import json
+import os
+import re
+
+
+async def runlinger(dev, client, model, task, log):
+    from phonedive.tracks import usage
+
+    proc = await asyncio.create_subprocess_exec(
+        "node",
+        os.path.join(os.path.dirname(__file__), "linger.mjs"),
+        os.path.abspath(os.environ["LINGER_CORE"]),
+        stdin=asyncio.subprocess.PIPE,
+        stdout=asyncio.subprocess.PIPE,
+        env={"PATH": os.environ["PATH"]},
+        limit=4000000,
+    )
+    frame = None
+    n = 0
+
+    async def send(**data):
+        proc.stdin.write(json.dumps(data).encode() + b"\n")
+        await proc.stdin.drain()
+
+    async def observe():
+        nonlocal frame, n
+        n += 1
+        frame = await dev.observe(False)
+        b = io.BytesIO()
+        frame.image.save(b, "JPEG", quality=89)
+        w, h = frame.image.size
+        return {"w": w, "h": h, "image": base64.b64encode(b.getvalue()).decode()}
+
+    async def ask(obj):
+        inputs = []
+        for m in obj["messages"]:
+            c = m["content"]
+            if isinstance(c, list):
+                c = [
+                    {"type": "input_text", "text": x["text"]}
+                    if x["type"] == "text"
+                    else {
+                        "type": "input_image",
+                        "image_url": x["image_url"]["url"],
+                        "detail": "high",
+                    }
+                    for x in c
+                ]
+            inputs.append({"role": m["role"], "content": c})
+        data = {
+            "model": model,
+            "reasoning": {"effort": "none"},
+            "store": False,
+            "stream": True,
+            "max_output_tokens": 1200,
+            "input": inputs,
+        }
+        first = True
+        log("request")
+        async with client.stream(
+            "POST", "https://api.openai.com/v1/responses", json=data
+        ) as resp:
+            resp.raise_for_status()
+            async for line in resp.aiter_lines():
+                if not line.startswith("data: {"):
+                    continue
+                e = json.loads(line[6:])
+                if e["type"] == "response.output_text.delta":
+                    if first:
+                        log("first_token")
+                        first = False
+                    await send(type="delta", id=obj["id"], text=e["delta"])
+                elif e["type"] == "response.completed":
+                    usage(log, "actor", e.get("response", {}))
+                    await send(type="completed", id=obj["id"])
+                    return
+            raise RuntimeError("incomplete response")
+
+    calls = []
+    try:
+        await send(
+            **(await observe()),
+            model=model,
+            task=task
+            + '\nYou control the Android phone image directly. Use click X Y, press escape for Android Back, scroll X Y 0 DY for one page, wait, note "facts" before leaving details, and done "full final answer". No other device inputs. Reobserve after each navigation. Coordinates are screenshot pixels.',
+        )
+        while True:
+            obj = json.loads(await proc.stdout.readline())
+            kind = obj["type"]
+            if kind == "request":
+                calls.append(asyncio.create_task(ask(obj)))
+            elif kind == "action":
+                if len(obj["cmds"]) != 1:
+                    raise RuntimeError("batch denied")
+                item = obj["cmds"][0]
+                v = item["verb"]
+                a = item["args"]
+                log("linger_op", op=v, seq=obj.get("seq"), current=n)
+                if v in ["note", "done", "say"]:
+                    await send(type="reply", ok=True, id=obj["id"])
+                    continue
+                if obj.get("seq") != n:
+                    await send(
+                        type="reply", ok=False, id=obj["id"], error="stale frame"
+                    )
+                    continue
+                if (
+                    v == "click"
+                    and item.get("click_count", 1) == 1
+                    and re.fullmatch(r"click \d+ \d+( left)?", item["line"])
+                ):
+                    c = f"T {item['target']['x']} {item['target']['y']}"
+                elif v == "press" and item["line"] in ("press esc", "press escape"):
+                    c = "B"
+                elif v == "scroll" and int(a[-1]):
+                    c = "N" if int(a[-1]) > 0 else "P"
+                elif v == "wait":
+                    c = "W"
+                    await asyncio.sleep(min(2, int(a[0]) / 1000))
+                else:
+                    await send(
+                        type="reply",
+                        ok=False,
+                        id=obj["id"],
+                        error="unsupported phone input",
+                    )
+                    continue
+                ok = await dev.act(frame, c)
+                if ok:
+                    log("applied", op=c[0])
+                    await dev.settle()
+                await send(type="reply", ok=ok, id=obj["id"], frame=await observe())
+            elif kind == "result":
+                log(
+                    "linger_result",
+                    ok=obj["ok"],
+                    error=obj.get("code"),
+                    turns=obj.get("turns"),
+                )
+                return str(obj["ok"]) + " " + str(obj.get("summary"))
+            else:
+                raise RuntimeError("safety stop")
+    finally:
+        for a in calls:
+            a.cancel()
+        await asyncio.gather(*calls, return_exceptions=True)
+        if proc.returncode is None:
+            proc.terminate()
+        await proc.wait()

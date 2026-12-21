@@ -1,0 +1,185 @@
+import asyncio
+import runpy
+import time
+import unittest
+from pathlib import Path
+from unittest.mock import AsyncMock, Mock, patch
+
+from PIL import Image, ImageDraw
+
+from phonedive.duplex import Frame, RepeatGuard, run
+from phonedive.studio import Console, loading_app
+from phonedive.tracks import Tracks
+from phonedive.voice import target
+
+
+def screen(window="demo.app/Main"):
+    return Frame(1, time.monotonic(), Image.new("RGB", (300, 600), "white"), window)
+
+
+class GuardTest(unittest.IsolatedAsyncioTestCase):
+    def test_stale_tap_and_real_page_change(self):
+        g = RepeatGuard()
+        g.commit(screen(), "T 90 120")
+        g.commit(screen(), "W")
+        self.assertTrue(g.blocks(screen(), "T 91 124"))
+        self.assertFalse(g.blocks(screen(), "T 50 50"))
+        self.assertFalse(g.blocks(screen("demo.app/Details"), "T 90 120"))
+        f = screen()
+        ImageDraw.Draw(f.image).rectangle((0, 400, 299, 423), "red")
+        self.assertTrue(g.blocks(f, "T 90 120"))
+        ImageDraw.Draw(f.image).rectangle((0, 0, 299, 488), "black")
+        self.assertFalse(g.blocks(f, "T 90 120"))
+
+    async def test_repeated_contact_never_reaches_phone(self):
+        for op in ("T 90 120", "N", "P", "B", "I 电影院", "A 1"):
+            dev = Mock()
+            dev.observe = AsyncMock(side_effect=lambda _: screen())
+            dev.latest = screen
+            dev.settle = AsyncMock()
+            dev.act = AsyncMock(return_value=True)
+
+            async def plan(*args, op=op):
+                yield op + ";"
+
+            events = []
+            res = await run(
+                dev,
+                plan,
+                "duplex",
+                6,
+                lambda name, events=events, **kw: events.append(name),
+            )
+            self.assertTrue(res.startswith("X "))
+            self.assertEqual(events.count("repeat_block"), 2)
+            dev.act.assert_awaited_once()
+
+    def test_planner_only_override(self):
+        t = Tracks(None, "fast", "task", None, None, planner_model="slow")
+        self.assertEqual(t.strategy.model, "slow")
+        self.assertEqual(
+            Tracks(None, "fast", "task", None, None).strategy.model, "fast"
+        )
+
+    def test_launch_ad(self):
+        self.assertTrue(
+            loading_app(screen("app/HotLauchAdActivity"), [{"text": "影片"}])
+        )
+        self.assertTrue(loading_app(screen(), [{"text": "4 秒跳过"}]))
+
+
+class VoiceTest(unittest.IsolatedAsyncioTestCase):
+    def setUp(self):
+        self.c = Console(
+            Mock(package="com.douban.frodo"), None, None, None, "com.sankuai.movie"
+        )
+        self.c.ready = True
+        self.c.voice = Mock()
+        self.c.execute = AsyncMock()
+        self.record = []
+
+        async def switch(pkg):
+            self.record.append("open")
+            self.c.p.package = pkg
+
+        self.c.open_app = AsyncMock(side_effect=switch)
+
+    def test_scope(self):
+        for s in (
+            "不要打开猫眼",
+            "打开美团",
+            "打开猫眼石",
+            "先不要打开豆瓣",
+            "打开猫眼然后取消",
+        ):
+            self.assertIsNone(target(s, self.c.apps))
+
+    async def play(self, words, held=False, early=True):
+        async def stream(*args):
+            for n, w in enumerate(words):
+                self.record.append(w)
+                yield ("final" if n == len(words) - 1 else "partial", w, n)
+                await asyncio.sleep(0)
+
+        self.c.voice.listen = stream
+        await self.c.bridge("voice", "api", True, held, early)
+        await self.c.task
+
+    async def test_only_open_then_execute_final_once(self):
+        await self.play(["打开猫眼", "打开猫眼查", "打开猫眼查电影"])
+        self.assertEqual(
+            self.record, ["打开猫眼", "打开猫眼查", "open", "打开猫眼查电影"]
+        )
+        self.c.open_app.assert_awaited_once()
+        self.c.execute.assert_awaited_once_with("打开猫眼查电影", "api", True)
+
+    async def test_release_and_no_early(self):
+        await self.play(["打开猫眼", "打开猫眼", "打开猫眼"], held=True)
+        self.assertEqual(self.record[-1], "open")
+        self.c.execute.assert_not_called()
+
+    async def test_opt_out(self):
+        await self.play(["打开猫眼", "打开猫眼查", "打开猫眼查电影"], early=False)
+        self.assertEqual(self.record[-1], "open")
+
+    async def test_correction(self):
+        await self.play(["打开猫眼", "打开猫眼查", "打开豆瓣查电影"])
+        self.c.execute.assert_not_called()
+        self.c.open_app.assert_awaited_once()
+
+    async def test_stop_cancels_without_query(self):
+        await self.play(["帮我", "停止", "帮我打开猫眼"])
+        self.c.execute.assert_not_called()
+        self.c.open_app.assert_not_called()
+
+    async def test_wait_through_focus_gap_and_ad(self):
+        from phonedive.device import NoFocus
+
+        self.c.p.png.return_value.size = (300, 600)
+        dev = Mock()
+        dev.stop_precheck = AsyncMock()
+        dev.audit = asyncio.Future()
+        dev.audit.set_result([{"text": "电影"}])
+        dev.observe = AsyncMock(
+            side_effect=[NoFocus(), screen("app/HotLauchAdActivity"), screen()]
+        )
+        dev.valid = AsyncMock(return_value=True)
+        with (
+            patch("phonedive.studio.StudioDriver", return_value=dev),
+            patch("phonedive.studio.placeholders", return_value=False),
+        ):
+            await Console.open_app(self.c, self.c.p.package)
+        self.assertEqual(dev.observe.await_count, 3)
+        dev.valid.assert_awaited_once()
+        dev.act.assert_not_called()
+
+    async def test_escape_while_listening(self):
+        async def listen(*args):
+            yield ("partial", "打开猫眼", 0)
+            await asyncio.Event().wait()
+
+        self.c.voice.listen = listen
+        await self.c.bridge("voice", "api", True, False, True)
+        await asyncio.sleep(0)
+        await self.c.bridge("stop")
+        self.c.open_app.assert_not_called()
+        self.c.execute.assert_not_called()
+
+
+class MeterTest(unittest.TestCase):
+    def test_incomplete_receipts(self):
+        summarize = runpy.run_path(
+            str(Path(__file__).parents[1] / "bench/live/phone-compare/cost.py")
+        )["summarize"]
+        req = {"event": "http_request", "bytes": 20}
+        receipt = {
+            "event": "usage",
+            "tokens": 1000,
+            "cached": 400,
+            "writes": 200,
+            "output": 20,
+        }
+        self.assertEqual(summarize([])["status"], "unmetered")
+        self.assertIsNone(summarize([req])["reported_usd_estimate"])
+        self.assertEqual(summarize([req, req, receipt])["status"], "partial")
+        self.assertEqual(summarize([req, receipt])["reported_usd_estimate"], 0.00077)

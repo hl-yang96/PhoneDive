@@ -1,0 +1,213 @@
+"""Opt-in one-utterance streaming speech. Audio stays in process."""
+
+import argparse
+import asyncio
+import hashlib
+import os
+import queue
+import re
+import shutil
+import tarfile
+import tempfile
+import threading
+import urllib.request
+import wave
+from pathlib import Path
+
+import numpy as np
+
+from .device import CACHE
+
+MODEL = "sherpa-onnx-streaming-zipformer-zh-2025-06-30"
+SHA = "8bfd89dc17c0342591f54ba26691fc18b864e62aa0761e1111ae219a96b0f9c4"
+URL = (
+    "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/"
+    + MODEL
+    + ".tar.bz2"
+)
+FILES = ("tokens.txt", "encoder.onnx", "decoder.onnx", "joiner.onnx")
+LABELS = {
+    "com.sankuai.meituan": "美团",
+    "com.sankuai.movie": "猫眼",
+    "com.douban.frodo": "豆瓣",
+    "com.autonavi.minimap": "高德地图",
+    "com.dianping.v1": "大众点评",
+    "ctrip.android.view": "携程",
+    "tv.danmaku.bili": "哔哩哔哩",
+    "com.taobao.idlefish": "闲鱼",
+    "com.xunmeng.pinduoduo": "拼多多",
+    "com.taobao.taobao": "淘宝",
+}
+RATE = 16000
+BLOCK = 640
+STOP = re.compile(
+    "停止|取消|算了|别打开|不要|先别|不对|改成|改为|暂停|等一下|停下|停一停"
+)
+OPEN = re.compile(
+    r"^(?:请)?(?:帮我)?打开("
+    + "|".join(LABELS.values())
+    + r")(?=$|然|帮|看|搜|查|找|去)"
+)
+
+
+def target(text, apps):
+    match = OPEN.match(text)
+    if not match or STOP.search(text):
+        return None
+    return next((pkg for pkg in apps if LABELS.get(pkg) == match[1]), None)
+
+
+def install(folder, archive=None):
+    if all((folder / f).is_file() for f in FILES):
+        return
+    folder.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=folder.parent) as tmp:
+        dest = Path(tmp) / "voice"
+        dest.mkdir()
+        if archive is None:
+            archive = Path(tmp) / "model.tar.bz2"
+            with (
+                urllib.request.urlopen(URL, timeout=90) as r,
+                archive.open("wb") as out,
+            ):
+                shutil.copyfileobj(r, out)
+        sha = hashlib.sha256()
+        with archive.open("rb") as f:
+            for block in iter(lambda: f.read(1 << 20), b""):
+                sha.update(block)
+        if sha.hexdigest() != SHA:
+            raise ValueError("Voice model checksum mismatch")
+        with tarfile.open(archive, "r|bz2") as tf:
+            for item in tf:
+                if item.isfile() and item.name in {MODEL + "/" + f for f in FILES}:
+                    with (
+                        tf.extractfile(item) as inp,
+                        (dest / Path(item.name).name).open("xb") as out,
+                    ):
+                        shutil.copyfileobj(inp, out)
+        if not all((dest / f).is_file() for f in FILES):
+            raise ValueError("Incomplete model")
+        dest.rename(folder)
+
+
+def wav_blocks(path):
+    with wave.open(str(path), "rb") as f:
+        if (f.getframerate(), f.getnchannels(), f.getsampwidth()) != (RATE, 1, 2):
+            raise ValueError("Expected mono PCM16 at 16 kHz")
+        while chunk := f.readframes(BLOCK):
+            yield np.frombuffer(chunk, dtype="<i2").astype("float32") / 32768
+
+
+def mic_blocks(cancel, finish):
+    import sounddevice as sd
+
+    with sd.InputStream(
+        samplerate=RATE, channels=1, dtype="float32", blocksize=BLOCK
+    ) as source:
+        while not cancel.is_set() and not finish.is_set():
+            chunk, overflow = source.read(BLOCK)
+            if overflow:
+                raise RuntimeError("audio gap")
+            yield chunk[:, 0].copy()
+
+
+class Voice:
+    def __init__(self, folder=CACHE / MODEL):
+        import sherpa_onnx
+
+        self.engine = sherpa_onnx.OnlineRecognizer.from_transducer(
+            **{name.split(".")[0]: str(folder / name) for name in FILES},
+            enable_endpoint_detection=True,
+            rule1_min_trailing_silence=6,
+            rule2_min_trailing_silence=1.05,
+            rule3_min_utterance_length=65,
+            num_threads=2,
+        )
+        self.lock = threading.Lock()
+
+    def decode(self, blocks, held=False):
+        s = self.engine.create_stream()
+        n = 0
+        last = ""
+
+        def recognize(chunk):
+            s.accept_waveform(RATE, chunk)
+            while self.engine.is_ready(s):
+                self.engine.decode_stream(s)
+            return self.engine.get_result(s).strip()
+
+        for chunk in blocks:
+            n += len(chunk)
+            if n >= 60 * RATE:
+                raise TimeoutError("utterance too long")
+            text = recognize(chunk)
+            if text != last:
+                last = text
+                yield ("partial", text, n / RATE)
+            if not held and self.engine.is_endpoint(s):
+                break
+        text = recognize(np.zeros(RATE, dtype="float32"))
+        yield ("final", text, n / RATE)
+
+    async def listen(self, finish, held=False):
+        # Microphone and inference on a dedicated worker. Never queue a late
+        # result into a later session, even if native inference is unwinding.
+        cancel = threading.Event()
+        out = queue.Queue(maxsize=128)
+
+        def worker():
+            try:
+                with self.lock:
+                    if cancel.is_set():
+                        return
+                    blocks = mic_blocks(cancel, finish)
+                    try:
+                        for event in self.decode(blocks, held):
+                            if cancel.is_set():
+                                return
+                            out.put_nowait(event)
+                    finally:
+                        blocks.close()
+            except Exception:  # noqa: BLE001 - native audio failures may contain device names
+                cancel.set()
+
+        thread = threading.Thread(target=worker, daemon=True)
+        thread.start()
+        try:
+            while True:
+                if cancel.is_set():
+                    raise RuntimeError("microphone unavailable")
+                try:
+                    event = out.get_nowait()
+                except queue.Empty:
+                    await asyncio.sleep(0.015)
+                    continue
+                yield event
+                if event[0] == "final":
+                    break
+        finally:
+            cancel.set()
+            await asyncio.to_thread(thread.join, 1)
+
+
+def main():
+    os.umask(0o077)
+    p = argparse.ArgumentParser(
+        description="Install local Mandarin speech or check a WAV offline"
+    )
+    p.add_argument("command", choices=["setup", "check"])
+    p.add_argument("--archive", type=Path)
+    p.add_argument("--wav", type=Path)
+    args = p.parse_args()
+    if args.command == "setup":
+        install(CACHE / MODEL, args.archive)
+        print("PhoneDive voice ready")
+    elif args.wav:
+        for kind, text, seconds in Voice().decode(wav_blocks(args.wav)):
+            print(f"{seconds:.2f} {kind} {text}")
+    else:
+        p.error("check needs --wav")
+
+
+if __name__ == "__main__":
+    main()

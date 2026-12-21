@@ -1,0 +1,94 @@
+{
+  "pairs": [
+    {
+      "codex": {
+        "points": 52,
+        "possible": 52,
+        "success": true,
+        "protocol_match": true,
+        "backend": "adb",
+        "refresh_idle": true,
+        "case": "double_feature",
+        "mode": "codex",
+        "seconds": 334.1344
+      },
+      "duplex": {
+        "points": 52,
+        "possible": 52,
+        "success": true,
+        "protocol_match": true,
+        "backend": "adb",
+        "refresh_idle": true,
+        "case": "double_feature",
+        "mode": "duplex",
+        "seconds": 109.8947
+      },
+      "reset_verified": true,
+      "speedup": 3.040496038480473
+    },
+    {
+      "codex": {
+        "points": 78,
+        "possible": 78,
+        "success": true,
+        "protocol_match": true,
+        "backend": "adb",
+        "refresh_idle": true,
+        "case": "conference",
+        "mode": "codex",
+        "seconds": 265.65500000000003
+      },
+      "duplex": {
+        "points": 78,
+        "possible": 78,
+        "success": true,
+        "protocol_match": true,
+        "backend": "adb",
+        "refresh_idle": true,
+        "case": "conference",
+        "mode": "duplex",
+        "seconds": 68.7617
+      },
+      "reset_verified": true,
+      "speedup": 3.863415244242071
+    },
+    {
+      "codex": {
+        "points": 64,
+        "possible": 64,
+        "success": true,
+        "protocol_match": true,
+        "backend": "adb",
+        "refresh_idle": true,
+        "case": "reading",
+        "mode": "codex",
+        "seconds": 298.8128
+      },
+      "duplex": {
+        "points": 64,
+        "possible": 64,
+        "success": true,
+        "protocol_match": true,
+        "backend": "adb",
+        "refresh_idle": true,
+        "case": "reading",
+        "mode": "duplex",
+        "seconds": 90.9775
+      },
+      "reset_verified": true,
+      "speedup": 3.2844692368992328
+    }
+  ],
+  "codex": {
+    "successes": 3,
+    "attempts": 3,
+    "mean_seconds_all": 299.53406666666666
+  },
+  "duplex": {
+    "successes": 3,
+    "attempts": 3,
+    "mean_seconds_all": 89.87796666666667
+  },
+  "comparable_pairs": 3,
+  "paired_ratio": 3.332675156944286
+}

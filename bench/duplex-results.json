@@ -1,0 +1,2900 @@
+{
+  "model": "mlx-community/Qwen3-VL-2B-Instruct-4bit",
+  "interrupt": [
+    {
+      "mode": "base",
+      "reobserve_ms": 212,
+      "events": [
+        {
+          "ms": 10,
+          "event": "observe",
+          "epoch": 0,
+          "seq": 0,
+          "age_ms": 0
+        },
+        {
+          "ms": 92,
+          "event": "screen_changed"
+        },
+        {
+          "ms": 300,
+          "event": "first_token",
+          "epoch": 0
+        },
+        {
+          "ms": 304,
+          "event": "ready",
+          "epoch": 0,
+          "index": 1,
+          "op": "N"
+        },
+        {
+          "ms": 304,
+          "event": "check",
+          "epoch": 0,
+          "op": "N"
+        },
+        {
+          "ms": 304,
+          "event": "discard",
+          "epoch": 0,
+          "reason": "precondition"
+        },
+        {
+          "ms": 304,
+          "event": "closed",
+          "epoch": 0
+        },
+        {
+          "ms": 304,
+          "event": "observe",
+          "epoch": 1,
+          "seq": 1,
+          "age_ms": 0
+        },
+        {
+          "ms": 612,
+          "event": "first_token",
+          "epoch": 1
+        },
+        {
+          "ms": 623,
+          "event": "ready",
+          "epoch": 1,
+          "index": 1,
+          "op": "N"
+        },
+        {
+          "ms": 623,
+          "event": "check",
+          "epoch": 1,
+          "op": "N"
+        },
+        {
+          "ms": 623,
+          "event": "applied",
+          "epoch": 1,
+          "op": "N"
+        },
+        {
+          "ms": 716,
+          "event": "feedback",
+          "epoch": 1,
+          "seq": 2
+        },
+        {
+          "ms": 716,
+          "event": "closed",
+          "epoch": 1
+        },
+        {
+          "ms": 716,
+          "event": "stop",
+          "reason": "step limit"
+        }
+      ],
+      "sent": [
+        [
+          1,
+          1
+        ]
+      ]
+    },
+    {
+      "mode": "duplex",
+      "reobserve_ms": 105,
+      "events": [
+        {
+          "ms": 2,
+          "event": "observe",
+          "epoch": 0,
+          "seq": 0,
+          "age_ms": 0
+        },
+        {
+          "ms": 84,
+          "event": "screen_changed"
+        },
+        {
+          "ms": 97,
+          "event": "cancel",
+          "epoch": 0,
+          "reason": "visual_drift",
+          "seq": 1
+        },
+        {
+          "ms": 189,
+          "event": "closed",
+          "epoch": 0
+        },
+        {
+          "ms": 189,
+          "event": "observe",
+          "epoch": 1,
+          "seq": 1,
+          "age_ms": 0
+        },
+        {
+          "ms": 427,
+          "event": "first_token",
+          "epoch": 1
+        },
+        {
+          "ms": 431,
+          "event": "ready",
+          "epoch": 1,
+          "index": 1,
+          "op": "N"
+        },
+        {
+          "ms": 431,
+          "event": "check",
+          "epoch": 1,
+          "op": "N"
+        },
+        {
+          "ms": 431,
+          "event": "applied",
+          "epoch": 1,
+          "op": "N"
+        },
+        {
+          "ms": 523,
+          "event": "feedback",
+          "epoch": 1,
+          "seq": 2
+        },
+        {
+          "ms": 524,
+          "event": "invalidate",
+          "epoch": 1,
+          "queued": 0
+        },
+        {
+          "ms": 524,
+          "event": "closed",
+          "epoch": 1
+        },
+        {
+          "ms": 524,
+          "event": "stop",
+          "reason": "step limit"
+        }
+      ],
+      "sent": [
+        [
+          1,
+          1
+        ]
+      ]
+    },
+    {
+      "mode": "duplex",
+      "reobserve_ms": 105,
+      "events": [
+        {
+          "ms": 2,
+          "event": "observe",
+          "epoch": 0,
+          "seq": 0,
+          "age_ms": 0
+        },
+        {
+          "ms": 84,
+          "event": "screen_changed"
+        },
+        {
+          "ms": 97,
+          "event": "cancel",
+          "epoch": 0,
+          "reason": "visual_drift",
+          "seq": 1
+        },
+        {
+          "ms": 189,
+          "event": "closed",
+          "epoch": 0
+        },
+        {
+          "ms": 189,
+          "event": "observe",
+          "epoch": 1,
+          "seq": 1,
+          "age_ms": 0
+        },
+        {
+          "ms": 373,
+          "event": "first_token",
+          "epoch": 1
+        },
+        {
+          "ms": 381,
+          "event": "ready",
+          "epoch": 1,
+          "index": 1,
+          "op": "N"
+        },
+        {
+          "ms": 381,
+          "event": "check",
+          "epoch": 1,
+          "op": "N"
+        },
+        {
+          "ms": 381,
+          "event": "applied",
+          "epoch": 1,
+          "op": "N"
+        },
+        {
+          "ms": 473,
+          "event": "feedback",
+          "epoch": 1,
+          "seq": 2
+        },
+        {
+          "ms": 474,
+          "event": "invalidate",
+          "epoch": 1,
+          "queued": 0
+        },
+        {
+          "ms": 474,
+          "event": "closed",
+          "epoch": 1
+        },
+        {
+          "ms": 474,
+          "event": "stop",
+          "reason": "step limit"
+        }
+      ],
+      "sent": [
+        [
+          1,
+          1
+        ]
+      ]
+    },
+    {
+      "mode": "base",
+      "reobserve_ms": 138,
+      "events": [
+        {
+          "ms": 3,
+          "event": "observe",
+          "epoch": 0,
+          "seq": 0,
+          "age_ms": 0
+        },
+        {
+          "ms": 85,
+          "event": "screen_changed"
+        },
+        {
+          "ms": 214,
+          "event": "first_token",
+          "epoch": 0
+        },
+        {
+          "ms": 222,
+          "event": "ready",
+          "epoch": 0,
+          "index": 1,
+          "op": "N"
+        },
+        {
+          "ms": 223,
+          "event": "check",
+          "epoch": 0,
+          "op": "N"
+        },
+        {
+          "ms": 223,
+          "event": "discard",
+          "epoch": 0,
+          "reason": "precondition"
+        },
+        {
+          "ms": 223,
+          "event": "closed",
+          "epoch": 0
+        },
+        {
+          "ms": 223,
+          "event": "observe",
+          "epoch": 1,
+          "seq": 1,
+          "age_ms": 0
+        },
+        {
+          "ms": 409,
+          "event": "first_token",
+          "epoch": 1
+        },
+        {
+          "ms": 417,
+          "event": "ready",
+          "epoch": 1,
+          "index": 1,
+          "op": "N"
+        },
+        {
+          "ms": 417,
+          "event": "check",
+          "epoch": 1,
+          "op": "N"
+        },
+        {
+          "ms": 417,
+          "event": "applied",
+          "epoch": 1,
+          "op": "N"
+        },
+        {
+          "ms": 509,
+          "event": "feedback",
+          "epoch": 1,
+          "seq": 2
+        },
+        {
+          "ms": 510,
+          "event": "closed",
+          "epoch": 1
+        },
+        {
+          "ms": 510,
+          "event": "stop",
+          "reason": "step limit"
+        }
+      ],
+      "sent": [
+        [
+          1,
+          1
+        ]
+      ]
+    },
+    {
+      "mode": "base",
+      "reobserve_ms": 137,
+      "events": [
+        {
+          "ms": 4,
+          "event": "observe",
+          "epoch": 0,
+          "seq": 0,
+          "age_ms": 0
+        },
+        {
+          "ms": 86,
+          "event": "screen_changed"
+        },
+        {
+          "ms": 215,
+          "event": "first_token",
+          "epoch": 0
+        },
+        {
+          "ms": 222,
+          "event": "ready",
+          "epoch": 0,
+          "index": 1,
+          "op": "N"
+        },
+        {
+          "ms": 223,
+          "event": "check",
+          "epoch": 0,
+          "op": "N"
+        },
+        {
+          "ms": 223,
+          "event": "discard",
+          "epoch": 0,
+          "reason": "precondition"
+        },
+        {
+          "ms": 223,
+          "event": "closed",
+          "epoch": 0
+        },
+        {
+          "ms": 223,
+          "event": "observe",
+          "epoch": 1,
+          "seq": 1,
+          "age_ms": 0
+        },
+        {
+          "ms": 410,
+          "event": "first_token",
+          "epoch": 1
+        },
+        {
+          "ms": 417,
+          "event": "ready",
+          "epoch": 1,
+          "index": 1,
+          "op": "N"
+        },
+        {
+          "ms": 418,
+          "event": "check",
+          "epoch": 1,
+          "op": "N"
+        },
+        {
+          "ms": 418,
+          "event": "applied",
+          "epoch": 1,
+          "op": "N"
+        },
+        {
+          "ms": 510,
+          "event": "feedback",
+          "epoch": 1,
+          "seq": 2
+        },
+        {
+          "ms": 511,
+          "event": "closed",
+          "epoch": 1
+        },
+        {
+          "ms": 511,
+          "event": "stop",
+          "reason": "step limit"
+        }
+      ],
+      "sent": [
+        [
+          1,
+          1
+        ]
+      ]
+    },
+    {
+      "mode": "duplex",
+      "reobserve_ms": 105,
+      "events": [
+        {
+          "ms": 4,
+          "event": "observe",
+          "epoch": 0,
+          "seq": 0,
+          "age_ms": 0
+        },
+        {
+          "ms": 86,
+          "event": "screen_changed"
+        },
+        {
+          "ms": 99,
+          "event": "cancel",
+          "epoch": 0,
+          "reason": "visual_drift",
+          "seq": 1
+        },
+        {
+          "ms": 191,
+          "event": "closed",
+          "epoch": 0
+        },
+        {
+          "ms": 191,
+          "event": "observe",
+          "epoch": 1,
+          "seq": 1,
+          "age_ms": 0
+        },
+        {
+          "ms": 385,
+          "event": "first_token",
+          "epoch": 1
+        },
+        {
+          "ms": 392,
+          "event": "ready",
+          "epoch": 1,
+          "index": 1,
+          "op": "N"
+        },
+        {
+          "ms": 393,
+          "event": "check",
+          "epoch": 1,
+          "op": "N"
+        },
+        {
+          "ms": 393,
+          "event": "applied",
+          "epoch": 1,
+          "op": "N"
+        },
+        {
+          "ms": 485,
+          "event": "feedback",
+          "epoch": 1,
+          "seq": 2
+        },
+        {
+          "ms": 486,
+          "event": "invalidate",
+          "epoch": 1,
+          "queued": 0
+        },
+        {
+          "ms": 486,
+          "event": "closed",
+          "epoch": 1
+        },
+        {
+          "ms": 486,
+          "event": "stop",
+          "reason": "step limit"
+        }
+      ],
+      "sent": [
+        [
+          1,
+          1
+        ]
+      ]
+    }
+  ],
+  "catalog": {
+    "base": {
+      "71": [
+        {
+          "t": 0.0097,
+          "event": "observe",
+          "epoch": 0,
+          "seq": 0,
+          "age_ms": 0
+        },
+        {
+          "t": 0.4411,
+          "event": "first_token",
+          "epoch": 0
+        },
+        {
+          "t": 0.6795,
+          "event": "ready",
+          "epoch": 0,
+          "index": 1,
+          "op": "N"
+        },
+        {
+          "t": 0.6796,
+          "event": "check",
+          "epoch": 0,
+          "op": "N"
+        },
+        {
+          "t": 0.6797,
+          "event": "applied",
+          "epoch": 0,
+          "op": "N"
+        },
+        {
+          "t": 0.7717,
+          "event": "feedback",
+          "epoch": 0,
+          "seq": 1
+        },
+        {
+          "t": 0.7724,
+          "event": "closed",
+          "epoch": 0
+        },
+        {
+          "t": 0.7724,
+          "event": "observe",
+          "epoch": 1,
+          "seq": 1,
+          "age_ms": 0
+        },
+        {
+          "t": 1.0341,
+          "event": "first_token",
+          "epoch": 1
+        },
+        {
+          "t": 1.0561,
+          "event": "ready",
+          "epoch": 1,
+          "index": 1,
+          "op": "N"
+        },
+        {
+          "t": 1.0562,
+          "event": "check",
+          "epoch": 1,
+          "op": "N"
+        },
+        {
+          "t": 1.0562,
+          "event": "applied",
+          "epoch": 1,
+          "op": "N"
+        },
+        {
+          "t": 1.1483,
+          "event": "feedback",
+          "epoch": 1,
+          "seq": 2
+        },
+        {
+          "t": 1.1489,
+          "event": "closed",
+          "epoch": 1
+        },
+        {
+          "t": 1.1489,
+          "event": "observe",
+          "epoch": 2,
+          "seq": 2,
+          "age_ms": 0
+        },
+        {
+          "t": 1.3982,
+          "event": "first_token",
+          "epoch": 2
+        },
+        {
+          "t": 1.4208,
+          "event": "ready",
+          "epoch": 2,
+          "index": 1,
+          "op": "N"
+        },
+        {
+          "t": 1.4209,
+          "event": "check",
+          "epoch": 2,
+          "op": "N"
+        },
+        {
+          "t": 1.4209,
+          "event": "applied",
+          "epoch": 2,
+          "op": "N"
+        },
+        {
+          "t": 1.5129,
+          "event": "feedback",
+          "epoch": 2,
+          "seq": 3
+        },
+        {
+          "t": 1.5136,
+          "event": "closed",
+          "epoch": 2
+        },
+        {
+          "t": 1.5136,
+          "event": "observe",
+          "epoch": 3,
+          "seq": 3,
+          "age_ms": 0
+        },
+        {
+          "t": 1.7647,
+          "event": "first_token",
+          "epoch": 3
+        },
+        {
+          "t": 1.7869,
+          "event": "ready",
+          "epoch": 3,
+          "index": 1,
+          "op": "N"
+        },
+        {
+          "t": 1.787,
+          "event": "check",
+          "epoch": 3,
+          "op": "N"
+        },
+        {
+          "t": 1.787,
+          "event": "applied",
+          "epoch": 3,
+          "op": "N"
+        },
+        {
+          "t": 1.8791,
+          "event": "feedback",
+          "epoch": 3,
+          "seq": 3
+        },
+        {
+          "t": 1.8796,
+          "event": "closed",
+          "epoch": 3
+        },
+        {
+          "t": 1.8797,
+          "event": "observe",
+          "epoch": 4,
+          "seq": 3,
+          "age_ms": 0
+        },
+        {
+          "t": 1.8802,
+          "event": "stop_actions",
+          "reason": "no_progress"
+        },
+        {
+          "t": 1.8802,
+          "event": "report",
+          "frames": 4
+        },
+        {
+          "t": 2.553,
+          "event": "report_token"
+        },
+        {
+          "t": 3.2279,
+          "event": "report_end"
+        },
+        {
+          "t": 3.228,
+          "event": "grade",
+          "answer": "REPORT Item A 53\nItem B 77\nItem C 91\nItem D 13\nItem E 45\nItem F 31\nItem G 37\nItem H 90\n最低价格商品为 Item D，价格为 13。D 13",
+          "expected": "F D 13",
+          "pages": 4,
+          "success": false
+        }
+      ],
+      "72": [
+        {
+          "t": 0.009,
+          "event": "observe",
+          "epoch": 0,
+          "seq": 0,
+          "age_ms": 0
+        },
+        {
+          "t": 0.214,
+          "event": "first_token",
+          "epoch": 0
+        },
+        {
+          "t": 0.2377,
+          "event": "ready",
+          "epoch": 0,
+          "index": 1,
+          "op": "N"
+        },
+        {
+          "t": 0.2379,
+          "event": "check",
+          "epoch": 0,
+          "op": "N"
+        },
+        {
+          "t": 0.2379,
+          "event": "applied",
+          "epoch": 0,
+          "op": "N"
+        },
+        {
+          "t": 0.33,
+          "event": "feedback",
+          "epoch": 0,
+          "seq": 1
+        },
+        {
+          "t": 0.3312,
+          "event": "closed",
+          "epoch": 0
+        },
+        {
+          "t": 0.3312,
+          "event": "observe",
+          "epoch": 1,
+          "seq": 1,
+          "age_ms": 0
+        },
+        {
+          "t": 0.5433,
+          "event": "first_token",
+          "epoch": 1
+        },
+        {
+          "t": 0.567,
+          "event": "ready",
+          "epoch": 1,
+          "index": 1,
+          "op": "N"
+        },
+        {
+          "t": 0.5671,
+          "event": "check",
+          "epoch": 1,
+          "op": "N"
+        },
+        {
+          "t": 0.5672,
+          "event": "applied",
+          "epoch": 1,
+          "op": "N"
+        },
+        {
+          "t": 0.6592,
+          "event": "feedback",
+          "epoch": 1,
+          "seq": 2
+        },
+        {
+          "t": 0.6604,
+          "event": "closed",
+          "epoch": 1
+        },
+        {
+          "t": 0.6604,
+          "event": "observe",
+          "epoch": 2,
+          "seq": 2,
+          "age_ms": 0
+        },
+        {
+          "t": 0.8816,
+          "event": "first_token",
+          "epoch": 2
+        },
+        {
+          "t": 0.9054,
+          "event": "ready",
+          "epoch": 2,
+          "index": 1,
+          "op": "N"
+        },
+        {
+          "t": 0.9055,
+          "event": "check",
+          "epoch": 2,
+          "op": "N"
+        },
+        {
+          "t": 0.9055,
+          "event": "applied",
+          "epoch": 2,
+          "op": "N"
+        },
+        {
+          "t": 0.9976,
+          "event": "feedback",
+          "epoch": 2,
+          "seq": 3
+        },
+        {
+          "t": 0.9989,
+          "event": "closed",
+          "epoch": 2
+        },
+        {
+          "t": 0.9989,
+          "event": "observe",
+          "epoch": 3,
+          "seq": 3,
+          "age_ms": 0
+        },
+        {
+          "t": 1.2296,
+          "event": "first_token",
+          "epoch": 3
+        },
+        {
+          "t": 1.2532,
+          "event": "ready",
+          "epoch": 3,
+          "index": 1,
+          "op": "N"
+        },
+        {
+          "t": 1.2533,
+          "event": "check",
+          "epoch": 3,
+          "op": "N"
+        },
+        {
+          "t": 1.2533,
+          "event": "applied",
+          "epoch": 3,
+          "op": "N"
+        },
+        {
+          "t": 1.3454,
+          "event": "feedback",
+          "epoch": 3,
+          "seq": 3
+        },
+        {
+          "t": 1.3466,
+          "event": "closed",
+          "epoch": 3
+        },
+        {
+          "t": 1.3467,
+          "event": "observe",
+          "epoch": 4,
+          "seq": 3,
+          "age_ms": 0
+        },
+        {
+          "t": 1.3479,
+          "event": "stop_actions",
+          "reason": "no_progress"
+        },
+        {
+          "t": 1.3479,
+          "event": "report",
+          "frames": 4
+        },
+        {
+          "t": 1.975,
+          "event": "report_token"
+        },
+        {
+          "t": 2.5449,
+          "event": "report_end"
+        },
+        {
+          "t": 2.545,
+          "event": "grade",
+          "answer": "REPORT Item A 21\nItem B 88\nItem C 35\nItem D 56\nItem E 81\nItem F 59\nItem G 51\nItem H 28\n最低价格商品为 Item H，价格为 28。 28",
+          "expected": "F A 21",
+          "pages": 4,
+          "success": false
+        }
+      ],
+      "73": [
+        {
+          "t": 0.009,
+          "event": "observe",
+          "epoch": 0,
+          "seq": 0,
+          "age_ms": 0
+        },
+        {
+          "t": 0.2138,
+          "event": "first_token",
+          "epoch": 0
+        },
+        {
+          "t": 0.2376,
+          "event": "ready",
+          "epoch": 0,
+          "index": 1,
+          "op": "N"
+        },
+        {
+          "t": 0.2377,
+          "event": "check",
+          "epoch": 0,
+          "op": "N"
+        },
+        {
+          "t": 0.2377,
+          "event": "applied",
+          "epoch": 0,
+          "op": "N"
+        },
+        {
+          "t": 0.3298,
+          "event": "feedback",
+          "epoch": 0,
+          "seq": 1
+        },
+        {
+          "t": 0.3309,
+          "event": "closed",
+          "epoch": 0
+        },
+        {
+          "t": 0.331,
+          "event": "observe",
+          "epoch": 1,
+          "seq": 1,
+          "age_ms": 0
+        },
+        {
+          "t": 0.5511,
+          "event": "first_token",
+          "epoch": 1
+        },
+        {
+          "t": 0.5746,
+          "event": "ready",
+          "epoch": 1,
+          "index": 1,
+          "op": "N"
+        },
+        {
+          "t": 0.5748,
+          "event": "check",
+          "epoch": 1,
+          "op": "N"
+        },
+        {
+          "t": 0.5748,
+          "event": "applied",
+          "epoch": 1,
+          "op": "N"
+        },
+        {
+          "t": 0.6669,
+          "event": "feedback",
+          "epoch": 1,
+          "seq": 2
+        },
+        {
+          "t": 0.6682,
+          "event": "closed",
+          "epoch": 1
+        },
+        {
+          "t": 0.6682,
+          "event": "observe",
+          "epoch": 2,
+          "seq": 2,
+          "age_ms": 0
+        },
+        {
+          "t": 0.8971,
+          "event": "first_token",
+          "epoch": 2
+        },
+        {
+          "t": 0.9208,
+          "event": "ready",
+          "epoch": 2,
+          "index": 1,
+          "op": "N"
+        },
+        {
+          "t": 0.9209,
+          "event": "check",
+          "epoch": 2,
+          "op": "N"
+        },
+        {
+          "t": 0.9209,
+          "event": "applied",
+          "epoch": 2,
+          "op": "N"
+        },
+        {
+          "t": 1.0131,
+          "event": "feedback",
+          "epoch": 2,
+          "seq": 3
+        },
+        {
+          "t": 1.0149,
+          "event": "closed",
+          "epoch": 2
+        },
+        {
+          "t": 1.0149,
+          "event": "observe",
+          "epoch": 3,
+          "seq": 3,
+          "age_ms": 0
+        },
+        {
+          "t": 1.2418,
+          "event": "first_token",
+          "epoch": 3
+        },
+        {
+          "t": 1.2656,
+          "event": "ready",
+          "epoch": 3,
+          "index": 1,
+          "op": "N"
+        },
+        {
+          "t": 1.2657,
+          "event": "check",
+          "epoch": 3,
+          "op": "N"
+        },
+        {
+          "t": 1.2657,
+          "event": "applied",
+          "epoch": 3,
+          "op": "N"
+        },
+        {
+          "t": 1.3578,
+          "event": "feedback",
+          "epoch": 3,
+          "seq": 3
+        },
+        {
+          "t": 1.3588,
+          "event": "closed",
+          "epoch": 3
+        },
+        {
+          "t": 1.3588,
+          "event": "observe",
+          "epoch": 4,
+          "seq": 3,
+          "age_ms": 0
+        },
+        {
+          "t": 1.3597,
+          "event": "stop_actions",
+          "reason": "no_progress"
+        },
+        {
+          "t": 1.3597,
+          "event": "report",
+          "frames": 4
+        },
+        {
+          "t": 1.9829,
+          "event": "report_token"
+        },
+        {
+          "t": 2.6504,
+          "event": "report_end"
+        },
+        {
+          "t": 2.6505,
+          "event": "grade",
+          "answer": "REPORT Item A $ 47\nItem B $ 27\nItem C $ 76\nItem D $ 73\nItem E $ 84\nItem F $ 35\nItem G $ 71\nItem H $ 50\n最低价格商品为 Item F，价格为 $ 35。\nItem F 35",
+          "expected": "F B 27",
+          "pages": 4,
+          "success": false
+        }
+      ],
+      "74": [
+        {
+          "t": 0.0089,
+          "event": "observe",
+          "epoch": 0,
+          "seq": 0,
+          "age_ms": 0
+        },
+        {
+          "t": 0.2142,
+          "event": "first_token",
+          "epoch": 0
+        },
+        {
+          "t": 0.2381,
+          "event": "ready",
+          "epoch": 0,
+          "index": 1,
+          "op": "N"
+        },
+        {
+          "t": 0.2382,
+          "event": "check",
+          "epoch": 0,
+          "op": "N"
+        },
+        {
+          "t": 0.2382,
+          "event": "applied",
+          "epoch": 0,
+          "op": "N"
+        },
+        {
+          "t": 0.3303,
+          "event": "feedback",
+          "epoch": 0,
+          "seq": 1
+        },
+        {
+          "t": 0.3314,
+          "event": "closed",
+          "epoch": 0
+        },
+        {
+          "t": 0.3314,
+          "event": "observe",
+          "epoch": 1,
+          "seq": 1,
+          "age_ms": 0
+        },
+        {
+          "t": 0.5511,
+          "event": "first_token",
+          "epoch": 1
+        },
+        {
+          "t": 0.5747,
+          "event": "ready",
+          "epoch": 1,
+          "index": 1,
+          "op": "N"
+        },
+        {
+          "t": 0.5748,
+          "event": "check",
+          "epoch": 1,
+          "op": "N"
+        },
+        {
+          "t": 0.5749,
+          "event": "applied",
+          "epoch": 1,
+          "op": "N"
+        },
+        {
+          "t": 0.6669,
+          "event": "feedback",
+          "epoch": 1,
+          "seq": 2
+        },
+        {
+          "t": 0.668,
+          "event": "closed",
+          "epoch": 1
+        },
+        {
+          "t": 0.668,
+          "event": "observe",
+          "epoch": 2,
+          "seq": 2,
+          "age_ms": 0
+        },
+        {
+          "t": 0.8905,
+          "event": "first_token",
+          "epoch": 2
+        },
+        {
+          "t": 0.9142,
+          "event": "ready",
+          "epoch": 2,
+          "index": 1,
+          "op": "N"
+        },
+        {
+          "t": 0.9143,
+          "event": "check",
+          "epoch": 2,
+          "op": "N"
+        },
+        {
+          "t": 0.9143,
+          "event": "applied",
+          "epoch": 2,
+          "op": "N"
+        },
+        {
+          "t": 1.0064,
+          "event": "feedback",
+          "epoch": 2,
+          "seq": 3
+        },
+        {
+          "t": 1.0079,
+          "event": "closed",
+          "epoch": 2
+        },
+        {
+          "t": 1.008,
+          "event": "observe",
+          "epoch": 3,
+          "seq": 3,
+          "age_ms": 0
+        },
+        {
+          "t": 1.238,
+          "event": "first_token",
+          "epoch": 3
+        },
+        {
+          "t": 1.2619,
+          "event": "ready",
+          "epoch": 3,
+          "index": 1,
+          "op": "N"
+        },
+        {
+          "t": 1.262,
+          "event": "check",
+          "epoch": 3,
+          "op": "N"
+        },
+        {
+          "t": 1.262,
+          "event": "applied",
+          "epoch": 3,
+          "op": "N"
+        },
+        {
+          "t": 1.3542,
+          "event": "feedback",
+          "epoch": 3,
+          "seq": 3
+        },
+        {
+          "t": 1.3558,
+          "event": "closed",
+          "epoch": 3
+        },
+        {
+          "t": 1.3558,
+          "event": "observe",
+          "epoch": 4,
+          "seq": 3,
+          "age_ms": 0
+        },
+        {
+          "t": 1.3571,
+          "event": "stop_actions",
+          "reason": "no_progress"
+        },
+        {
+          "t": 1.3571,
+          "event": "report",
+          "frames": 4
+        },
+        {
+          "t": 1.9864,
+          "event": "report_token"
+        },
+        {
+          "t": 2.5307,
+          "event": "report_end"
+        },
+        {
+          "t": 2.5307,
+          "event": "grade",
+          "answer": "REPORT Item A 90\nItem B 77\nItem C 26\nItem D 52\nItem E 27\nItem F 51\nItem G 35\nItem H 39\n最低价格商品为 Item C，价格为 26。",
+          "expected": "F C 26",
+          "pages": 4,
+          "success": false
+        }
+      ],
+      "75": [
+        {
+          "t": 0.0092,
+          "event": "observe",
+          "epoch": 0,
+          "seq": 0,
+          "age_ms": 0
+        },
+        {
+          "t": 0.2163,
+          "event": "first_token",
+          "epoch": 0
+        },
+        {
+          "t": 0.24,
+          "event": "ready",
+          "epoch": 0,
+          "index": 1,
+          "op": "N"
+        },
+        {
+          "t": 0.2401,
+          "event": "check",
+          "epoch": 0,
+          "op": "N"
+        },
+        {
+          "t": 0.2401,
+          "event": "applied",
+          "epoch": 0,
+          "op": "N"
+        },
+        {
+          "t": 0.3322,
+          "event": "feedback",
+          "epoch": 0,
+          "seq": 1
+        },
+        {
+          "t": 0.3333,
+          "event": "closed",
+          "epoch": 0
+        },
+        {
+          "t": 0.3333,
+          "event": "observe",
+          "epoch": 1,
+          "seq": 1,
+          "age_ms": 0
+        },
+        {
+          "t": 0.5524,
+          "event": "first_token",
+          "epoch": 1
+        },
+        {
+          "t": 0.5759,
+          "event": "ready",
+          "epoch": 1,
+          "index": 1,
+          "op": "N"
+        },
+        {
+          "t": 0.576,
+          "event": "check",
+          "epoch": 1,
+          "op": "N"
+        },
+        {
+          "t": 0.576,
+          "event": "applied",
+          "epoch": 1,
+          "op": "N"
+        },
+        {
+          "t": 0.6681,
+          "event": "feedback",
+          "epoch": 1,
+          "seq": 2
+        },
+        {
+          "t": 0.6695,
+          "event": "closed",
+          "epoch": 1
+        },
+        {
+          "t": 0.6695,
+          "event": "observe",
+          "epoch": 2,
+          "seq": 2,
+          "age_ms": 0
+        },
+        {
+          "t": 0.896,
+          "event": "first_token",
+          "epoch": 2
+        },
+        {
+          "t": 0.9196,
+          "event": "ready",
+          "epoch": 2,
+          "index": 1,
+          "op": "N"
+        },
+        {
+          "t": 0.9198,
+          "event": "check",
+          "epoch": 2,
+          "op": "N"
+        },
+        {
+          "t": 0.9198,
+          "event": "applied",
+          "epoch": 2,
+          "op": "N"
+        },
+        {
+          "t": 1.0119,
+          "event": "feedback",
+          "epoch": 2,
+          "seq": 3
+        },
+        {
+          "t": 1.0137,
+          "event": "closed",
+          "epoch": 2
+        },
+        {
+          "t": 1.0137,
+          "event": "observe",
+          "epoch": 3,
+          "seq": 3,
+          "age_ms": 0
+        },
+        {
+          "t": 1.2448,
+          "event": "first_token",
+          "epoch": 3
+        },
+        {
+          "t": 1.2685,
+          "event": "ready",
+          "epoch": 3,
+          "index": 1,
+          "op": "N"
+        },
+        {
+          "t": 1.2687,
+          "event": "check",
+          "epoch": 3,
+          "op": "N"
+        },
+        {
+          "t": 1.2687,
+          "event": "applied",
+          "epoch": 3,
+          "op": "N"
+        },
+        {
+          "t": 1.3608,
+          "event": "feedback",
+          "epoch": 3,
+          "seq": 3
+        },
+        {
+          "t": 1.3623,
+          "event": "closed",
+          "epoch": 3
+        },
+        {
+          "t": 1.3624,
+          "event": "observe",
+          "epoch": 4,
+          "seq": 3,
+          "age_ms": 0
+        },
+        {
+          "t": 1.3637,
+          "event": "stop_actions",
+          "reason": "no_progress"
+        },
+        {
+          "t": 1.3637,
+          "event": "report",
+          "frames": 4
+        },
+        {
+          "t": 1.9903,
+          "event": "report_token"
+        },
+        {
+          "t": 2.6144,
+          "event": "report_end"
+        },
+        {
+          "t": 2.6144,
+          "event": "grade",
+          "answer": "REPORT Item A 69\nItem B 86\nItem C 67\nItem D 70\nItem E 17\nItem F 77\nItem G 72\nItem H 56\n最低价格商品为 Item H，价格为 56。 56\nItem H 56",
+          "expected": "F E 17",
+          "pages": 4,
+          "success": false
+        }
+      ]
+    },
+    "duplex": {
+      "71": [
+        {
+          "t": 0.009,
+          "event": "observe",
+          "epoch": 0,
+          "seq": 0,
+          "age_ms": 0
+        },
+        {
+          "t": 0.2135,
+          "event": "first_token",
+          "epoch": 0
+        },
+        {
+          "t": 0.2373,
+          "event": "ready",
+          "epoch": 0,
+          "index": 1,
+          "op": "N"
+        },
+        {
+          "t": 0.2375,
+          "event": "check",
+          "epoch": 0,
+          "op": "N"
+        },
+        {
+          "t": 0.2375,
+          "event": "applied",
+          "epoch": 0,
+          "op": "N"
+        },
+        {
+          "t": 0.3295,
+          "event": "feedback",
+          "epoch": 0,
+          "seq": 1
+        },
+        {
+          "t": 0.3308,
+          "event": "invalidate",
+          "epoch": 0,
+          "queued": 0
+        },
+        {
+          "t": 0.3308,
+          "event": "closed",
+          "epoch": 0
+        },
+        {
+          "t": 0.3308,
+          "event": "observe",
+          "epoch": 1,
+          "seq": 1,
+          "age_ms": 0
+        },
+        {
+          "t": 0.5508,
+          "event": "first_token",
+          "epoch": 1
+        },
+        {
+          "t": 0.5755,
+          "event": "ready",
+          "epoch": 1,
+          "index": 1,
+          "op": "N"
+        },
+        {
+          "t": 0.5757,
+          "event": "check",
+          "epoch": 1,
+          "op": "N"
+        },
+        {
+          "t": 0.5757,
+          "event": "applied",
+          "epoch": 1,
+          "op": "N"
+        },
+        {
+          "t": 0.6678,
+          "event": "feedback",
+          "epoch": 1,
+          "seq": 2
+        },
+        {
+          "t": 0.6697,
+          "event": "invalidate",
+          "epoch": 1,
+          "queued": 0
+        },
+        {
+          "t": 0.6698,
+          "event": "closed",
+          "epoch": 1
+        },
+        {
+          "t": 0.6698,
+          "event": "observe",
+          "epoch": 2,
+          "seq": 2,
+          "age_ms": 0
+        },
+        {
+          "t": 0.8956,
+          "event": "first_token",
+          "epoch": 2
+        },
+        {
+          "t": 0.9193,
+          "event": "ready",
+          "epoch": 2,
+          "index": 1,
+          "op": "N"
+        },
+        {
+          "t": 0.9194,
+          "event": "check",
+          "epoch": 2,
+          "op": "N"
+        },
+        {
+          "t": 0.9194,
+          "event": "applied",
+          "epoch": 2,
+          "op": "N"
+        },
+        {
+          "t": 1.0115,
+          "event": "feedback",
+          "epoch": 2,
+          "seq": 3
+        },
+        {
+          "t": 1.0126,
+          "event": "invalidate",
+          "epoch": 2,
+          "queued": 0
+        },
+        {
+          "t": 1.0126,
+          "event": "closed",
+          "epoch": 2
+        },
+        {
+          "t": 1.0127,
+          "event": "observe",
+          "epoch": 3,
+          "seq": 3,
+          "age_ms": 0
+        },
+        {
+          "t": 1.2379,
+          "event": "first_token",
+          "epoch": 3
+        },
+        {
+          "t": 1.2615,
+          "event": "ready",
+          "epoch": 3,
+          "index": 1,
+          "op": "N"
+        },
+        {
+          "t": 1.2616,
+          "event": "check",
+          "epoch": 3,
+          "op": "N"
+        },
+        {
+          "t": 1.2616,
+          "event": "applied",
+          "epoch": 3,
+          "op": "N"
+        },
+        {
+          "t": 1.3537,
+          "event": "feedback",
+          "epoch": 3,
+          "seq": 3
+        },
+        {
+          "t": 1.3553,
+          "event": "invalidate",
+          "epoch": 3,
+          "queued": 0
+        },
+        {
+          "t": 1.3554,
+          "event": "closed",
+          "epoch": 3
+        },
+        {
+          "t": 1.3554,
+          "event": "observe",
+          "epoch": 4,
+          "seq": 3,
+          "age_ms": 0
+        },
+        {
+          "t": 1.3569,
+          "event": "stop_actions",
+          "reason": "no_progress"
+        },
+        {
+          "t": 1.3569,
+          "event": "report",
+          "frames": 4
+        },
+        {
+          "t": 1.9844,
+          "event": "report_token"
+        },
+        {
+          "t": 2.5636,
+          "event": "report_end"
+        },
+        {
+          "t": 2.5636,
+          "event": "grade",
+          "answer": "REPORT Item A 53\nItem B 77\nItem C 91\nItem D 13\nItem E 45\nItem F 31\nItem G 37\nItem H 90\n最低价格商品为 Item D，价格为 13。D 13",
+          "expected": "F D 13",
+          "pages": 4,
+          "success": false
+        }
+      ],
+      "72": [
+        {
+          "t": 0.0092,
+          "event": "observe",
+          "epoch": 0,
+          "seq": 0,
+          "age_ms": 0
+        },
+        {
+          "t": 0.2147,
+          "event": "first_token",
+          "epoch": 0
+        },
+        {
+          "t": 0.2383,
+          "event": "ready",
+          "epoch": 0,
+          "index": 1,
+          "op": "N"
+        },
+        {
+          "t": 0.2385,
+          "event": "check",
+          "epoch": 0,
+          "op": "N"
+        },
+        {
+          "t": 0.2385,
+          "event": "applied",
+          "epoch": 0,
+          "op": "N"
+        },
+        {
+          "t": 0.3306,
+          "event": "feedback",
+          "epoch": 0,
+          "seq": 1
+        },
+        {
+          "t": 0.3317,
+          "event": "invalidate",
+          "epoch": 0,
+          "queued": 0
+        },
+        {
+          "t": 0.3317,
+          "event": "closed",
+          "epoch": 0
+        },
+        {
+          "t": 0.3317,
+          "event": "observe",
+          "epoch": 1,
+          "seq": 1,
+          "age_ms": 0
+        },
+        {
+          "t": 0.5408,
+          "event": "first_token",
+          "epoch": 1
+        },
+        {
+          "t": 0.5647,
+          "event": "ready",
+          "epoch": 1,
+          "index": 1,
+          "op": "N"
+        },
+        {
+          "t": 0.5648,
+          "event": "check",
+          "epoch": 1,
+          "op": "N"
+        },
+        {
+          "t": 0.5648,
+          "event": "applied",
+          "epoch": 1,
+          "op": "N"
+        },
+        {
+          "t": 0.6569,
+          "event": "feedback",
+          "epoch": 1,
+          "seq": 2
+        },
+        {
+          "t": 0.6579,
+          "event": "invalidate",
+          "epoch": 1,
+          "queued": 0
+        },
+        {
+          "t": 0.6579,
+          "event": "closed",
+          "epoch": 1
+        },
+        {
+          "t": 0.6579,
+          "event": "observe",
+          "epoch": 2,
+          "seq": 2,
+          "age_ms": 0
+        },
+        {
+          "t": 0.879,
+          "event": "first_token",
+          "epoch": 2
+        },
+        {
+          "t": 0.9027,
+          "event": "ready",
+          "epoch": 2,
+          "index": 1,
+          "op": "N"
+        },
+        {
+          "t": 0.9029,
+          "event": "check",
+          "epoch": 2,
+          "op": "N"
+        },
+        {
+          "t": 0.9029,
+          "event": "applied",
+          "epoch": 2,
+          "op": "N"
+        },
+        {
+          "t": 0.995,
+          "event": "feedback",
+          "epoch": 2,
+          "seq": 3
+        },
+        {
+          "t": 0.9966,
+          "event": "invalidate",
+          "epoch": 2,
+          "queued": 0
+        },
+        {
+          "t": 0.9967,
+          "event": "closed",
+          "epoch": 2
+        },
+        {
+          "t": 0.9967,
+          "event": "observe",
+          "epoch": 3,
+          "seq": 3,
+          "age_ms": 0
+        },
+        {
+          "t": 1.2262,
+          "event": "first_token",
+          "epoch": 3
+        },
+        {
+          "t": 1.25,
+          "event": "ready",
+          "epoch": 3,
+          "index": 1,
+          "op": "N"
+        },
+        {
+          "t": 1.2502,
+          "event": "check",
+          "epoch": 3,
+          "op": "N"
+        },
+        {
+          "t": 1.2502,
+          "event": "applied",
+          "epoch": 3,
+          "op": "N"
+        },
+        {
+          "t": 1.3422,
+          "event": "feedback",
+          "epoch": 3,
+          "seq": 3
+        },
+        {
+          "t": 1.3433,
+          "event": "invalidate",
+          "epoch": 3,
+          "queued": 0
+        },
+        {
+          "t": 1.3433,
+          "event": "closed",
+          "epoch": 3
+        },
+        {
+          "t": 1.3433,
+          "event": "observe",
+          "epoch": 4,
+          "seq": 3,
+          "age_ms": 0
+        },
+        {
+          "t": 1.3443,
+          "event": "stop_actions",
+          "reason": "no_progress"
+        },
+        {
+          "t": 1.3444,
+          "event": "report",
+          "frames": 4
+        },
+        {
+          "t": 1.9681,
+          "event": "report_token"
+        },
+        {
+          "t": 2.5379,
+          "event": "report_end"
+        },
+        {
+          "t": 2.538,
+          "event": "grade",
+          "answer": "REPORT Item A 21\nItem B 88\nItem C 35\nItem D 56\nItem E 81\nItem F 59\nItem G 51\nItem H 28\n最低价格商品为 Item H，价格为 28。 28",
+          "expected": "F A 21",
+          "pages": 4,
+          "success": false
+        }
+      ],
+      "73": [
+        {
+          "t": 0.0093,
+          "event": "observe",
+          "epoch": 0,
+          "seq": 0,
+          "age_ms": 0
+        },
+        {
+          "t": 0.2146,
+          "event": "first_token",
+          "epoch": 0
+        },
+        {
+          "t": 0.2384,
+          "event": "ready",
+          "epoch": 0,
+          "index": 1,
+          "op": "N"
+        },
+        {
+          "t": 0.2385,
+          "event": "check",
+          "epoch": 0,
+          "op": "N"
+        },
+        {
+          "t": 0.2386,
+          "event": "applied",
+          "epoch": 0,
+          "op": "N"
+        },
+        {
+          "t": 0.3306,
+          "event": "feedback",
+          "epoch": 0,
+          "seq": 1
+        },
+        {
+          "t": 0.3316,
+          "event": "invalidate",
+          "epoch": 0,
+          "queued": 0
+        },
+        {
+          "t": 0.3316,
+          "event": "closed",
+          "epoch": 0
+        },
+        {
+          "t": 0.3316,
+          "event": "observe",
+          "epoch": 1,
+          "seq": 1,
+          "age_ms": 0
+        },
+        {
+          "t": 0.5503,
+          "event": "first_token",
+          "epoch": 1
+        },
+        {
+          "t": 0.5739,
+          "event": "ready",
+          "epoch": 1,
+          "index": 1,
+          "op": "N"
+        },
+        {
+          "t": 0.5741,
+          "event": "check",
+          "epoch": 1,
+          "op": "N"
+        },
+        {
+          "t": 0.5741,
+          "event": "applied",
+          "epoch": 1,
+          "op": "N"
+        },
+        {
+          "t": 0.6662,
+          "event": "feedback",
+          "epoch": 1,
+          "seq": 2
+        },
+        {
+          "t": 0.668,
+          "event": "invalidate",
+          "epoch": 1,
+          "queued": 0
+        },
+        {
+          "t": 0.6681,
+          "event": "closed",
+          "epoch": 1
+        },
+        {
+          "t": 0.6681,
+          "event": "observe",
+          "epoch": 2,
+          "seq": 2,
+          "age_ms": 0
+        },
+        {
+          "t": 0.8953,
+          "event": "first_token",
+          "epoch": 2
+        },
+        {
+          "t": 0.919,
+          "event": "ready",
+          "epoch": 2,
+          "index": 1,
+          "op": "N"
+        },
+        {
+          "t": 0.9191,
+          "event": "check",
+          "epoch": 2,
+          "op": "N"
+        },
+        {
+          "t": 0.9192,
+          "event": "applied",
+          "epoch": 2,
+          "op": "N"
+        },
+        {
+          "t": 1.0112,
+          "event": "feedback",
+          "epoch": 2,
+          "seq": 3
+        },
+        {
+          "t": 1.0123,
+          "event": "invalidate",
+          "epoch": 2,
+          "queued": 0
+        },
+        {
+          "t": 1.0123,
+          "event": "closed",
+          "epoch": 2
+        },
+        {
+          "t": 1.0123,
+          "event": "observe",
+          "epoch": 3,
+          "seq": 3,
+          "age_ms": 0
+        },
+        {
+          "t": 1.2362,
+          "event": "first_token",
+          "epoch": 3
+        },
+        {
+          "t": 1.26,
+          "event": "ready",
+          "epoch": 3,
+          "index": 1,
+          "op": "N"
+        },
+        {
+          "t": 1.2601,
+          "event": "check",
+          "epoch": 3,
+          "op": "N"
+        },
+        {
+          "t": 1.2601,
+          "event": "applied",
+          "epoch": 3,
+          "op": "N"
+        },
+        {
+          "t": 1.3522,
+          "event": "feedback",
+          "epoch": 3,
+          "seq": 3
+        },
+        {
+          "t": 1.3534,
+          "event": "invalidate",
+          "epoch": 3,
+          "queued": 0
+        },
+        {
+          "t": 1.3535,
+          "event": "closed",
+          "epoch": 3
+        },
+        {
+          "t": 1.3535,
+          "event": "observe",
+          "epoch": 4,
+          "seq": 3,
+          "age_ms": 0
+        },
+        {
+          "t": 1.3547,
+          "event": "stop_actions",
+          "reason": "no_progress"
+        },
+        {
+          "t": 1.3547,
+          "event": "report",
+          "frames": 4
+        },
+        {
+          "t": 1.9816,
+          "event": "report_token"
+        },
+        {
+          "t": 2.649,
+          "event": "report_end"
+        },
+        {
+          "t": 2.649,
+          "event": "grade",
+          "answer": "REPORT Item A $ 47\nItem B $ 27\nItem C $ 76\nItem D $ 73\nItem E $ 84\nItem F $ 35\nItem G $ 71\nItem H $ 50\n最低价格商品为 Item F，价格为 $ 35。\nItem F 35",
+          "expected": "F B 27",
+          "pages": 4,
+          "success": false
+        }
+      ],
+      "74": [
+        {
+          "t": 0.009,
+          "event": "observe",
+          "epoch": 0,
+          "seq": 0,
+          "age_ms": 0
+        },
+        {
+          "t": 0.2136,
+          "event": "first_token",
+          "epoch": 0
+        },
+        {
+          "t": 0.2375,
+          "event": "ready",
+          "epoch": 0,
+          "index": 1,
+          "op": "N"
+        },
+        {
+          "t": 0.2377,
+          "event": "check",
+          "epoch": 0,
+          "op": "N"
+        },
+        {
+          "t": 0.2377,
+          "event": "applied",
+          "epoch": 0,
+          "op": "N"
+        },
+        {
+          "t": 0.3298,
+          "event": "feedback",
+          "epoch": 0,
+          "seq": 1
+        },
+        {
+          "t": 0.3308,
+          "event": "invalidate",
+          "epoch": 0,
+          "queued": 0
+        },
+        {
+          "t": 0.3308,
+          "event": "closed",
+          "epoch": 0
+        },
+        {
+          "t": 0.3308,
+          "event": "observe",
+          "epoch": 1,
+          "seq": 1,
+          "age_ms": 0
+        },
+        {
+          "t": 0.5499,
+          "event": "first_token",
+          "epoch": 1
+        },
+        {
+          "t": 0.5736,
+          "event": "ready",
+          "epoch": 1,
+          "index": 1,
+          "op": "N"
+        },
+        {
+          "t": 0.5738,
+          "event": "check",
+          "epoch": 1,
+          "op": "N"
+        },
+        {
+          "t": 0.5738,
+          "event": "applied",
+          "epoch": 1,
+          "op": "N"
+        },
+        {
+          "t": 0.666,
+          "event": "feedback",
+          "epoch": 1,
+          "seq": 2
+        },
+        {
+          "t": 0.6677,
+          "event": "invalidate",
+          "epoch": 1,
+          "queued": 0
+        },
+        {
+          "t": 0.6678,
+          "event": "closed",
+          "epoch": 1
+        },
+        {
+          "t": 0.6678,
+          "event": "observe",
+          "epoch": 2,
+          "seq": 2,
+          "age_ms": 0
+        },
+        {
+          "t": 0.894,
+          "event": "first_token",
+          "epoch": 2
+        },
+        {
+          "t": 0.9177,
+          "event": "ready",
+          "epoch": 2,
+          "index": 1,
+          "op": "N"
+        },
+        {
+          "t": 0.9179,
+          "event": "check",
+          "epoch": 2,
+          "op": "N"
+        },
+        {
+          "t": 0.9179,
+          "event": "applied",
+          "epoch": 2,
+          "op": "N"
+        },
+        {
+          "t": 1.0099,
+          "event": "feedback",
+          "epoch": 2,
+          "seq": 3
+        },
+        {
+          "t": 1.0111,
+          "event": "invalidate",
+          "epoch": 2,
+          "queued": 0
+        },
+        {
+          "t": 1.0111,
+          "event": "closed",
+          "epoch": 2
+        },
+        {
+          "t": 1.0111,
+          "event": "observe",
+          "epoch": 3,
+          "seq": 3,
+          "age_ms": 0
+        },
+        {
+          "t": 1.2346,
+          "event": "first_token",
+          "epoch": 3
+        },
+        {
+          "t": 1.2583,
+          "event": "ready",
+          "epoch": 3,
+          "index": 1,
+          "op": "N"
+        },
+        {
+          "t": 1.2584,
+          "event": "check",
+          "epoch": 3,
+          "op": "N"
+        },
+        {
+          "t": 1.2584,
+          "event": "applied",
+          "epoch": 3,
+          "op": "N"
+        },
+        {
+          "t": 1.3505,
+          "event": "feedback",
+          "epoch": 3,
+          "seq": 3
+        },
+        {
+          "t": 1.3516,
+          "event": "invalidate",
+          "epoch": 3,
+          "queued": 0
+        },
+        {
+          "t": 1.3517,
+          "event": "closed",
+          "epoch": 3
+        },
+        {
+          "t": 1.3517,
+          "event": "observe",
+          "epoch": 4,
+          "seq": 3,
+          "age_ms": 0
+        },
+        {
+          "t": 1.3529,
+          "event": "stop_actions",
+          "reason": "no_progress"
+        },
+        {
+          "t": 1.3529,
+          "event": "report",
+          "frames": 4
+        },
+        {
+          "t": 1.9799,
+          "event": "report_token"
+        },
+        {
+          "t": 2.5234,
+          "event": "report_end"
+        },
+        {
+          "t": 2.5235,
+          "event": "grade",
+          "answer": "REPORT Item A 90\nItem B 77\nItem C 26\nItem D 52\nItem E 27\nItem F 51\nItem G 35\nItem H 39\n最低价格商品为 Item C，价格为 26。",
+          "expected": "F C 26",
+          "pages": 4,
+          "success": false
+        }
+      ],
+      "75": [
+        {
+          "t": 0.0089,
+          "event": "observe",
+          "epoch": 0,
+          "seq": 0,
+          "age_ms": 0
+        },
+        {
+          "t": 0.2136,
+          "event": "first_token",
+          "epoch": 0
+        },
+        {
+          "t": 0.2374,
+          "event": "ready",
+          "epoch": 0,
+          "index": 1,
+          "op": "N"
+        },
+        {
+          "t": 0.2376,
+          "event": "check",
+          "epoch": 0,
+          "op": "N"
+        },
+        {
+          "t": 0.2376,
+          "event": "applied",
+          "epoch": 0,
+          "op": "N"
+        },
+        {
+          "t": 0.3297,
+          "event": "feedback",
+          "epoch": 0,
+          "seq": 1
+        },
+        {
+          "t": 0.3308,
+          "event": "invalidate",
+          "epoch": 0,
+          "queued": 0
+        },
+        {
+          "t": 0.3309,
+          "event": "closed",
+          "epoch": 0
+        },
+        {
+          "t": 0.3309,
+          "event": "observe",
+          "epoch": 1,
+          "seq": 1,
+          "age_ms": 0
+        },
+        {
+          "t": 0.5541,
+          "event": "first_token",
+          "epoch": 1
+        },
+        {
+          "t": 0.5775,
+          "event": "ready",
+          "epoch": 1,
+          "index": 1,
+          "op": "N"
+        },
+        {
+          "t": 0.5777,
+          "event": "check",
+          "epoch": 1,
+          "op": "N"
+        },
+        {
+          "t": 0.5777,
+          "event": "applied",
+          "epoch": 1,
+          "op": "N"
+        },
+        {
+          "t": 0.6699,
+          "event": "feedback",
+          "epoch": 1,
+          "seq": 2
+        },
+        {
+          "t": 0.6723,
+          "event": "invalidate",
+          "epoch": 1,
+          "queued": 0
+        },
+        {
+          "t": 0.6724,
+          "event": "closed",
+          "epoch": 1
+        },
+        {
+          "t": 0.6724,
+          "event": "observe",
+          "epoch": 2,
+          "seq": 2,
+          "age_ms": 0
+        },
+        {
+          "t": 0.9083,
+          "event": "first_token",
+          "epoch": 2
+        },
+        {
+          "t": 0.9321,
+          "event": "ready",
+          "epoch": 2,
+          "index": 1,
+          "op": "N"
+        },
+        {
+          "t": 0.9323,
+          "event": "check",
+          "epoch": 2,
+          "op": "N"
+        },
+        {
+          "t": 0.9323,
+          "event": "applied",
+          "epoch": 2,
+          "op": "N"
+        },
+        {
+          "t": 1.0244,
+          "event": "feedback",
+          "epoch": 2,
+          "seq": 3
+        },
+        {
+          "t": 1.0261,
+          "event": "invalidate",
+          "epoch": 2,
+          "queued": 0
+        },
+        {
+          "t": 1.0262,
+          "event": "closed",
+          "epoch": 2
+        },
+        {
+          "t": 1.0262,
+          "event": "observe",
+          "epoch": 3,
+          "seq": 3,
+          "age_ms": 0
+        },
+        {
+          "t": 1.2555,
+          "event": "first_token",
+          "epoch": 3
+        },
+        {
+          "t": 1.2794,
+          "event": "ready",
+          "epoch": 3,
+          "index": 1,
+          "op": "N"
+        },
+        {
+          "t": 1.2795,
+          "event": "check",
+          "epoch": 3,
+          "op": "N"
+        },
+        {
+          "t": 1.2795,
+          "event": "applied",
+          "epoch": 3,
+          "op": "N"
+        },
+        {
+          "t": 1.3716,
+          "event": "feedback",
+          "epoch": 3,
+          "seq": 3
+        },
+        {
+          "t": 1.3726,
+          "event": "invalidate",
+          "epoch": 3,
+          "queued": 0
+        },
+        {
+          "t": 1.3726,
+          "event": "closed",
+          "epoch": 3
+        },
+        {
+          "t": 1.3726,
+          "event": "observe",
+          "epoch": 4,
+          "seq": 3,
+          "age_ms": 0
+        },
+        {
+          "t": 1.3735,
+          "event": "stop_actions",
+          "reason": "no_progress"
+        },
+        {
+          "t": 1.3735,
+          "event": "report",
+          "frames": 4
+        },
+        {
+          "t": 1.9973,
+          "event": "report_token"
+        },
+        {
+          "t": 2.6204,
+          "event": "report_end"
+        },
+        {
+          "t": 2.6204,
+          "event": "grade",
+          "answer": "REPORT Item A 69\nItem B 86\nItem C 67\nItem D 70\nItem E 17\nItem F 77\nItem G 72\nItem H 56\n最低价格商品为 Item H，价格为 56。 56\nItem H 56",
+          "expected": "F E 17",
+          "pages": 4,
+          "success": false
+        }
+      ]
+    }
+  },
+  "android_budget_one_earlier_reporter": {
+    "base": [
+      {
+        "t": 0.0,
+        "event": "start",
+        "mode": "base"
+      },
+      {
+        "t": 1.7368,
+        "event": "observe",
+        "epoch": 0,
+        "seq": 2,
+        "age_ms": 82
+      },
+      {
+        "t": 2.1979,
+        "event": "first_token",
+        "epoch": 0
+      },
+      {
+        "t": 2.2062,
+        "event": "ready",
+        "epoch": 0,
+        "index": 1,
+        "op": "N"
+      },
+      {
+        "t": 2.2067,
+        "event": "check",
+        "epoch": 0,
+        "op": "N"
+      },
+      {
+        "t": 2.2743,
+        "event": "dispatch",
+        "op": "N"
+      },
+      {
+        "t": 2.6548,
+        "event": "page",
+        "drag_ms": 260,
+        "settle_ms": 120,
+        "frame": 19
+      },
+      {
+        "t": 2.6554,
+        "event": "applied",
+        "epoch": 0,
+        "op": "N"
+      },
+      {
+        "t": 2.7275,
+        "event": "feedback",
+        "epoch": 0,
+        "seq": 20
+      },
+      {
+        "t": 2.7279,
+        "event": "closed",
+        "epoch": 0
+      },
+      {
+        "t": 3.2256,
+        "event": "observe",
+        "epoch": 1,
+        "seq": 21,
+        "age_ms": 73
+      },
+      {
+        "t": 3.228,
+        "event": "report",
+        "frames": 2
+      },
+      {
+        "t": 4.1229,
+        "event": "report_token"
+      },
+      {
+        "t": 4.2798,
+        "event": "report_end"
+      },
+      {
+        "t": 4.3606,
+        "event": "end"
+      }
+    ],
+    "duplex": [
+      {
+        "t": 0.0,
+        "event": "start",
+        "mode": "duplex"
+      },
+      {
+        "t": 1.1701,
+        "event": "observe",
+        "epoch": 0,
+        "seq": 2,
+        "age_ms": 6
+      },
+      {
+        "t": 1.6347,
+        "event": "first_token",
+        "epoch": 0
+      },
+      {
+        "t": 1.643,
+        "event": "ready",
+        "epoch": 0,
+        "index": 1,
+        "op": "N"
+      },
+      {
+        "t": 1.6436,
+        "event": "check",
+        "epoch": 0,
+        "op": "N"
+      },
+      {
+        "t": 1.6958,
+        "event": "dispatch",
+        "op": "N"
+      },
+      {
+        "t": 2.1174,
+        "event": "page",
+        "drag_ms": 275,
+        "settle_ms": 146,
+        "frame": 16
+      },
+      {
+        "t": 2.1181,
+        "event": "applied",
+        "epoch": 0,
+        "op": "N"
+      },
+      {
+        "t": 2.2,
+        "event": "feedback",
+        "epoch": 0,
+        "seq": 17
+      },
+      {
+        "t": 2.2003,
+        "event": "invalidate",
+        "epoch": 0,
+        "queued": 0
+      },
+      {
+        "t": 2.2007,
+        "event": "closed",
+        "epoch": 0
+      },
+      {
+        "t": 2.2724,
+        "event": "observe",
+        "epoch": 1,
+        "seq": 18,
+        "age_ms": 50
+      },
+      {
+        "t": 2.2769,
+        "event": "report",
+        "frames": 2
+      },
+      {
+        "t": 3.257,
+        "event": "report_token"
+      },
+      {
+        "t": 3.3832,
+        "event": "report_end"
+      },
+      {
+        "t": 3.4536,
+        "event": "end"
+      }
+    ]
+  }
+}

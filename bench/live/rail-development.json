@@ -1,0 +1,42 @@
+{
+  "pairs": [
+    {
+      "codex": {
+        "points": 53,
+        "possible": 53,
+        "success": true,
+        "protocol_match": true,
+        "backend": "adb",
+        "refresh_idle": true,
+        "case": "rail",
+        "mode": "codex",
+        "seconds": 150.098
+      },
+      "duplex": {
+        "points": 53,
+        "possible": 53,
+        "success": true,
+        "protocol_match": true,
+        "backend": "adb",
+        "refresh_idle": true,
+        "case": "rail",
+        "mode": "duplex",
+        "seconds": 68.9962
+      },
+      "reset_verified": true,
+      "speedup": 2.175453140897615
+    }
+  ],
+  "codex": {
+    "successes": 1,
+    "attempts": 1,
+    "mean_seconds_all": 150.098
+  },
+  "duplex": {
+    "successes": 1,
+    "attempts": 1,
+    "mean_seconds_all": 68.9962
+  },
+  "comparable_pairs": 1,
+  "paired_ratio": 2.175453140897615
+}

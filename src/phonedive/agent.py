@@ -1,0 +1,736 @@
+"""Supervised visual browsing in a single foreground Android package."""
+
+import argparse
+import asyncio
+import json
+import os
+import re
+import struct
+import subprocess
+import tempfile
+import time
+import xml.etree.ElementTree as ET
+from contextlib import nullcontext
+from pathlib import Path
+
+import httpx
+
+from .device import CACHE, NoFocus, Phone, select, server
+from .duplex import Frame, changed, local_motion, run, stream
+from .paging import drag, page
+from .readiness import dim_overlay, placeholders
+from .record import Recording
+from .review import check_answer
+from .runtime import grid, mask
+from .scan import delta
+from .video import Video
+
+
+def inspect_screen(im, tool):
+    with tempfile.TemporaryDirectory() as tmp:
+        path = Path(tmp) / "screen.png"
+        im.save(path)
+        return json.loads(subprocess.check_output([tool, str(path)], timeout=5))[
+            "items"
+        ]
+
+
+def focused_text_matches(raw, package, expected):
+    """Accept only an exact readback from the one focused, visible input."""
+    try:
+        root = ET.fromstring(
+            raw[raw.index(b"<?xml") : raw.rindex(b"</hierarchy>") + 12]
+        )
+    except (ValueError, ET.ParseError):
+        return False
+    fields = [
+        n
+        for n in root.iter("node")
+        if n.get("focused") == "true" and n.get("class") == "android.widget.EditText"
+    ]
+    return len(fields) == 1 and all(
+        (
+            fields[0].get("package") == package,
+            fields[0].get("password") == "false",
+            fields[0].get("enabled") == "true",
+            fields[0].get("visible-to-user", "true") == "true",
+            fields[0].get("text") == expected,
+        )
+    )
+
+
+class CaptureTransition(RuntimeError):
+    """Both windows are in the requested application. Discard the image."""
+
+
+class MetricOverlap(RuntimeError):
+    """Never dispatch on a possible control. Ask for a different target."""
+
+
+def protect(rows, cmd):
+    if not rows:
+        raise RuntimeError("unreadable screen")
+    metric = False
+    for row in rows:
+        text = row["text"].replace(" ", "")
+        if re.search(
+            "拖动滑块|安全验证|访问受限|操作频繁|请完成验证|登录/注册|验证码|captcha|verifyyouridentity",
+            text,
+            re.IGNORECASE,
+        ):
+            raise RuntimeError("verification required")
+        if cmd.startswith("T "):
+            _, x, y = cmd.split()
+            l, t, r, b = row["bounds"]
+            if (
+                l - 28 <= int(x) <= r + 28
+                and t - 24 <= int(y) <= b + 24
+                and re.search(
+                    "^订$|^购$|预订|下一步|立即订|发布|发送|结算|下单|支付|购买|开通|领券|提交|收货|兑换|会员|充值|确认订单|立即买|删除|同意|允许|登录|加购|购物车|关注|收藏|分享|授权|转账|buy|pay|send|delete|confirm|allow|agree|submit|order|subscribe",
+                    text,
+                    re.IGNORECASE,
+                )
+            ):
+                if re.search(r"\d(?:万|千|人)?收藏$", text) and not re.search(
+                    "预订|支付|下单|领取|关注|立即|购买|分享|删除|确认", text
+                ):
+                    metric = True
+                    continue
+                raise RuntimeError("protected action")
+    if metric:
+        raise MetricOverlap("protected action near metric")
+
+
+class Android:
+    def __init__(self, p, v, tool, event):
+        self.p, self.v, self.tool, self.event = p, v, tool, event
+        self.window = None
+        self.audit = None
+        self.paged = False
+        self.scroll_only = False
+        self.pending_resume = None
+        self.dispatch_frame = None
+        self.prefetch = None
+        self.refresh_idle = False
+        self.socket_back = False
+        self.coalesce_fades = False
+        self.unresolved_fade = False
+        self.page_backend = "scrcpy"
+        self.on_motion = None
+        self.stuck_pages = 0
+        self.size = v.latest()[2].size
+
+    def focus(self):
+        for i in range(6):
+            self.p.window = None
+            try:
+                self.p.check()
+                return self.p.window
+            except NoFocus:
+                if i == 5:
+                    raise
+                time.sleep(0.075)
+
+    def latest(self):
+        if self.v.error:
+            raise RuntimeError("video lost")
+        n, t, im = self.v.latest()
+        if im.size != self.size:
+            raise RuntimeError("rotation")
+        return Frame(n, t, mask(im), self.window)
+
+    def fresh(self, base=False):
+        self.window = self.focus()
+        f = self.latest()
+        if not base and self.refresh_idle and time.monotonic() - f.stamp > 0.85:
+            started = time.monotonic()
+            ok = self.v.refresh()
+            self.event(
+                "refresh", ok=ok, cost_ms=round(1000 * (time.monotonic() - started))
+            )
+            if ok:
+                f = self.latest()
+                if self.focus() != self.window:
+                    raise CaptureTransition("window changed during refresh")
+        if base or time.monotonic() - f.stamp > 0.85:
+            im = self.p.png()
+            if im.size != self.p.display:
+                raise RuntimeError("display changed")
+            f = Frame(f.seq, time.monotonic(), mask(im.resize(self.size)), self.window)
+            if self.focus() != self.window:
+                raise CaptureTransition("window changed during capture")
+        return f
+
+    async def observe(self, base):
+        await self.stop_precheck()
+        for attempt in range(3):
+            try:
+                f = await asyncio.to_thread(self.fresh, base)
+                prior = self.dispatch_frame if self.coalesce_fades else None
+                faded = prior is not None and dim_overlay(prior.image, f.image)
+                if not base and (placeholders(f.image) or faded):
+                    f = await self.wait_for_content(f, prior=prior)
+                self.unresolved_fade = prior is not None and dim_overlay(
+                    prior.image, f.image
+                )
+                break
+            except CaptureTransition:
+                self.event("capture_transition", attempt=attempt + 1)
+                if attempt == 2:
+                    raise
+                await self.settle()
+        if not base and not self.refresh_idle:
+            self.prefetch = asyncio.create_task(self.early_check(f))
+        if self.audit:
+            self.audit.cancel()
+            await asyncio.gather(self.audit, return_exceptions=True)
+        self.audit = asyncio.create_task(
+            asyncio.to_thread(inspect_screen, f.image, self.tool)
+        )
+        return f
+
+    async def wait_for_content(self, f, timeout=0.72, *, prior=None):
+        """On a skeleton, coalesce read-only frames. Refresh and audit normally."""
+
+        def loading(image):
+            return placeholders(image) or (
+                prior is not None and dim_overlay(prior.image, image)
+            )
+
+        fade = prior is not None and dim_overlay(prior.image, f.image)
+        if fade:
+            self.event("dim_overlay")
+        start = time.monotonic()
+        deadline = start + timeout
+        last = f
+        quiet_since = None
+        while (left := deadline - time.monotonic()) > 0:
+            await asyncio.to_thread(self.v.wait, last.seq, min(0.060, left))
+            current = self.latest()
+            if current.seq != last.seq:
+                if loading(current.image):
+                    quiet_since = None
+                elif not fade:
+                    break
+                elif (
+                    quiet_since is None
+                    or delta(grid(last.image), grid(current.image)) > 0.004
+                ):
+                    quiet_since = time.monotonic()
+                last = current
+            if quiet_since is not None and time.monotonic() - quiet_since >= 0.095:
+                break
+        # Never use the sampled image as proof of foreground or permission.
+        fresh = await asyncio.to_thread(self.fresh)
+        self.event(
+            "loading_wait",
+            cost_ms=round(1000 * (time.monotonic() - start)),
+            resolved=not loading(fresh.image),
+        )
+        return fresh
+
+    async def early_check(self, frame):
+        # Read-only. Do not touch shared focus state from the worker.
+        await asyncio.sleep(0.94)
+        latest = self.latest()
+        if latest.seq != frame.seq and time.monotonic() - latest.stamp < 0.60:
+            return None
+        seq = latest.seq
+        t = time.monotonic()
+        im = await asyncio.to_thread(self.p.png)
+        if im.size != self.p.display or self.latest().seq != seq:
+            return None
+        self.event("precheck", cost_ms=round((time.monotonic() - t) * 1000))
+        return Frame(seq, time.monotonic(), mask(im.resize(self.size)), frame.window)
+
+    async def stop_precheck(self):
+        if self.prefetch:
+            if not self.prefetch.done():
+                self.prefetch.cancel()
+            await asyncio.gather(self.prefetch, return_exceptions=True)
+            self.prefetch = None
+
+    async def valid(self, f, cmd):
+        ttl = 75 if cmd.startswith(("F ", "X ")) else 22
+        cached = None
+        if self.prefetch and self.prefetch.done() and not self.prefetch.cancelled():
+            cached = self.prefetch.result()
+        if (
+            cached
+            and not self.pending_resume
+            and time.monotonic() - cached.stamp < 0.60
+            and self.latest().seq == cached.seq
+        ):
+            if await asyncio.to_thread(self.focus) != f.window:
+                return False
+            if (
+                self.latest().seq == cached.seq
+                and time.monotonic() - cached.stamp < 0.72
+            ):
+                self.event(
+                    "precheck_hit",
+                    age_ms=round(1000 * (time.monotonic() - cached.stamp)),
+                )
+                return time.monotonic() - f.stamp < ttl and not changed(f, cached, cmd)
+        try:
+            new = await asyncio.to_thread(self.fresh)
+        except CaptureTransition:
+            self.event("capture_transition", attempt=1)
+            return False
+        if (
+            cmd == "B"
+            and f.window == new.window
+            and f.image.size == new.image.size
+            and time.monotonic() - f.stamp < ttl
+            and changed(f, new, cmd)
+        ):
+            # Back only. Require repeated motion in the same narrow region,
+            # no moving edges, a second safety audit and the same window.
+            old, current = grid(f.image), grid(new.image)
+            band = local_motion(old, current)
+            if band and delta(old, current) < 0.245:
+                rows = await asyncio.to_thread(inspect_screen, new.image, self.tool)
+                protect(rows, cmd)
+                if await asyncio.to_thread(self.focus) != f.window:
+                    return False
+                later = self.latest()
+                if (
+                    later.seq > new.seq
+                    and local_motion(old, grid(later.image)) == band
+                    and local_motion(current, grid(later.image)) is not None
+                    and time.monotonic() - f.stamp < ttl
+                ):
+                    self.event("animated_back")
+                    return True
+        valid = time.monotonic() - f.stamp < ttl and not changed(f, new, cmd)
+        if valid and self.pending_resume is not None:
+            valid = self.pending_resume.command == cmd and self.pending_resume.matches(
+                new
+            )
+        if valid and cmd.startswith("T "):
+            self.dispatch_frame = new
+        return valid
+
+    async def confirm_sheet(self, frame):
+        """Reject loading, unreadable or moving sheets before acting on a receipt."""
+        rows = await self.audit
+        protect(rows, "F")
+        if self.unresolved_fade or placeholders(frame.image) or len(rows) < 4:
+            return False
+        current = self.latest()
+        return (
+            current.seq >= frame.seq
+            and current.image.size == frame.image.size
+            and current.window == frame.window
+            and delta(grid(frame.image), grid(current.image)) < 0.012
+        )
+
+    async def resume_checked(self, f, reservation):
+        self.pending_resume = reservation
+        try:
+            return await self.act(f, reservation.command)
+        finally:
+            self.pending_resume = None
+
+    async def act(self, f, cmd):
+        self.dispatch_frame = None
+        if self.scroll_only and cmd not in ("N", "P", "W"):
+            raise RuntimeError("scroll-only mode")
+        if cmd == "W":
+            return True
+        rows = await self.audit
+        try:
+            protect(rows, cmd)
+        except MetricOverlap:
+            self.event("protected_metric")
+            return False
+        w, h = self.size
+        if cmd.startswith("T "):
+            _, x, y = cmd.split()
+            x, y = int(x), int(y)
+            if not (0 < x < w and 0.047 * h < y < 0.945 * h):
+                raise RuntimeError("bounds")
+        if cmd.startswith("I "):
+            state = await asyncio.to_thread(
+                self.p.adb, "shell", "dumpsys", "input_method"
+            )
+            if b"mInputShown=true" not in state:
+                return False
+        if not await self.valid(f, cmd):
+            return False
+        if cmd not in ("N", "P"):
+            self.stuck_pages = 0
+        self.event("dispatch", op=cmd[0])
+        if cmd.startswith("T "):
+            self.v._control.sendall(
+                b"".join(
+                    struct.pack(
+                        ">BBqiiHHHii",
+                        2,
+                        a,
+                        -2,
+                        x,
+                        y,
+                        w,
+                        h,
+                        65535 if a == 0 else 0,
+                        0,
+                        0,
+                    )
+                    for a in (0, 1)
+                )
+            )
+        elif cmd == "B":
+            if self.socket_back:
+                self.v.back()
+            else:
+                await asyncio.to_thread(self.p.adb, "shell", "input", "keyevent", "4")
+        elif cmd.startswith("I "):
+            text = cmd[2:]
+            ascii_query = bool(re.fullmatch(r"[A-Za-z0-9 -]+", text))
+            if not ascii_query:
+                await asyncio.to_thread(self.v.clipboard, text)
+            if not await self.valid(f, cmd):
+                return False
+            await asyncio.to_thread(
+                self.p.adb, "shell", "input", "keycombination", "113", "29"
+            )
+            if await asyncio.to_thread(self.focus) != f.window:
+                raise RuntimeError("input focus changed")
+            if ascii_query:
+                await asyncio.to_thread(
+                    self.p.adb, "shell", "input", "text", text.replace(" ", "%s")
+                )
+            else:
+                await asyncio.to_thread(
+                    self.p.adb, "shell", "input", "keycombination", "113", "50"
+                )
+            if self.on_motion:
+                self.on_motion()
+            await asyncio.sleep(0.25)
+            actual = await asyncio.to_thread(self.p.png)
+            if await asyncio.to_thread(self.focus) != f.window:
+                raise RuntimeError("input focus changed")
+            audit = await asyncio.to_thread(
+                inspect_screen,
+                actual.crop((0, 0, actual.width, int(0.28 * actual.height))),
+                self.tool,
+            )
+            verified = any(
+                "".join(row["text"].split()).casefold()
+                == "".join(text.split()).casefold()
+                for row in audit
+                if row["bounds"][1] > 0.033 * actual.height
+                and row["bounds"][3] < 0.15 * actual.height
+            )
+            if not verified and await asyncio.to_thread(self.focus) == f.window:
+                raw = await asyncio.to_thread(
+                    self.p.adb, "exec-out", "uiautomator", "dump", "/dev/tty"
+                )
+                verified = (
+                    focused_text_matches(raw, self.p.package, text)
+                    and await asyncio.to_thread(self.focus) == f.window
+                )
+                self.event("focused_readback", matched=verified)
+            self.event("readback", matched=verified)
+            if not verified:
+                raise RuntimeError("search input unconfirmed, do not submit")
+        elif cmd in ("N", "P"):
+            if self.stuck_pages >= 2:
+                raise RuntimeError("two pages without progress")
+            if self.page_backend == "bounded":
+                t = time.monotonic()
+                await asyncio.to_thread(
+                    drag, self.v._control, self.size, cmd, 0.24, 0.745, 0.68
+                )
+                self.event(
+                    "page",
+                    backend="bounded",
+                    drag_ms=round(1000 * (time.monotonic() - t)),
+                )
+                if self.on_motion:
+                    self.on_motion()
+                await self.settle()
+            elif self.page_backend == "adb":
+                sw, sh = self.p.display
+                y0, y1 = (0.72, 0.49) if cmd == "N" else (0.49, 0.72)
+                t = time.monotonic()
+                await asyncio.to_thread(
+                    self.p.adb,
+                    "shell",
+                    "input",
+                    "swipe",
+                    str(sw // 2),
+                    str(round(sh * y0)),
+                    str(sw // 2),
+                    str(round(sh * y1)),
+                    "530",
+                )
+                self.event(
+                    "page", backend="adb", drag_ms=round(1000 * (time.monotonic() - t))
+                )
+                if self.on_motion:
+                    self.on_motion()
+                await self.settle()
+            else:
+                self.event(
+                    "page",
+                    backend="scrcpy",
+                    **await asyncio.to_thread(page, self.v, cmd),
+                )
+            self.paged = True
+            self.window = await asyncio.to_thread(self.focus)
+            if f.window != self.window:
+                raise RuntimeError("unexpected navigation during scroll")
+            current = self.latest()
+            diff = delta(grid(f.image), grid(current.image))
+            self.stuck_pages = self.stuck_pages + 1 if diff < 0.012 else 0
+            self.event("motion", delta=round(diff, 4), stuck=self.stuck_pages)
+            if self.stuck_pages:
+                self.page_backend = "adb"
+        else:
+            raise ValueError("unsupported")
+        return True
+
+    async def settle(self):
+        if self.paged:
+            self.paged = False
+            self.window = await asyncio.to_thread(self.focus)
+            return
+        last = self.latest()
+        anchor = grid(last.image)
+        start = quiet = time.monotonic()
+        while time.monotonic() - start < 3.0:
+            await asyncio.to_thread(self.v.wait, last.seq, 0.04)
+            now = self.latest()
+            if now.seq != last.seq and delta(grid(last.image), grid(now.image)) > 0.004:
+                quiet = time.monotonic()
+            last = now
+            if time.monotonic() - start > 0.65 and local_motion(
+                anchor, grid(now.image)
+            ):
+                self.window = await asyncio.to_thread(self.focus)
+                self.event("localized_motion")
+                return
+            if time.monotonic() - quiet > 0.095 and (
+                now.stamp >= start or time.monotonic() - start > 0.28
+            ):
+                self.window = await asyncio.to_thread(self.focus)
+                return
+        raise RuntimeError("screen did not settle")
+
+
+async def session(a, root, event):
+    p = Phone(select(a.serial), a.package)
+    headers = (
+        {} if a.local else {"Authorization": "Bearer " + os.environ["OPENAI_API_KEY"]}
+    )
+    async with httpx.AsyncClient(
+        headers=headers,
+        timeout=22 if a.local else 30,
+        trust_env=not a.local,
+        http2=not a.local,
+    ) as c:
+
+        def plan(im, h, b):
+            return stream(
+                c,
+                a.model,
+                a.local,
+                im,
+                a.task,
+                h,
+                b,
+                a.scroll_only,
+                synthesize=a.synthesize,
+                resume=a.resume,
+                handoff=a.handoff,
+                collect=a.collect,
+            )
+
+        async def review(h, answer, images):
+            return await check_answer(
+                c,
+                a.model,
+                a.task,
+                h,
+                answer,
+                images,
+                synthesize=a.synthesize,
+                deliberate=a.deliberate,
+            )
+
+        def report(im, h):
+            return stream(c, a.model, a.local, im, a.task, h, False, report=True)
+
+        with p.lease():
+            p.check()
+            p.display = p.png().size
+            with Video(p.serial, server(), size=1280, control=True) as v:
+                driver = Android(p, v, a.ocr, event)
+                driver.page_backend = a.page_backend
+                driver.scroll_only = a.scroll_only
+                driver.refresh_idle = a.refresh_idle
+                driver.socket_back = a.socket_back
+                driver.coalesce_fades = a.handoff
+                with Recording(v, root / "capture.mp4") if a.record else nullcontext():
+                    try:
+                        return await run(
+                            driver,
+                            plan,
+                            a.mode,
+                            a.steps,
+                            event,
+                            report,
+                            a.action_budget,
+                            reviewer=review if a.review else None,
+                            hedge_after=a.hedge_after,
+                            resume=a.resume,
+                            handoff=a.handoff,
+                            collect=a.collect,
+                        )
+                    finally:
+                        await driver.stop_precheck()
+                        if driver.audit:
+                            await asyncio.gather(driver.audit, return_exceptions=True)
+
+
+def main():
+    p = argparse.ArgumentParser()
+    p.add_argument("--out", default=str(CACHE / "runs"))
+    p.add_argument("--serial")
+    p.add_argument("--package", required=True)
+    p.add_argument(
+        "--action-budget",
+        type=int,
+        help="switch to read-only evidence report after this many actions",
+    )
+    p.add_argument("--page-backend", choices=["adb", "scrcpy"], default="adb")
+    p.add_argument("--steps", type=int, default=36)
+    p.add_argument("--mode", choices=["base", "video", "duplex"], default="duplex")
+    p.add_argument("task")
+    p.add_argument("--model")
+    p.add_argument("--ocr")
+    g = p.add_mutually_exclusive_group(required=True)
+    g.add_argument("--cloud", action="store_true")
+    g.add_argument("--local", action="store_true")
+    p.add_argument("--apply", action="store_true")
+    p.add_argument("--record", action="store_true")
+    p.add_argument("--scroll-only", action="store_true")
+    p.add_argument(
+        "--refresh-idle",
+        action="store_true",
+        help="request a new scrcpy encoder frame on idle screens",
+    )
+    p.add_argument(
+        "--review",
+        action="store_true",
+        help="check completion with a separate read-only cloud request",
+    )
+    p.add_argument(
+        "--synthesize",
+        action="store_true",
+        help="combine evidence verification and writing in a read-only request",
+    )
+    p.add_argument(
+        "--hedge-after",
+        type=float,
+        help="seconds to wait for first output before one extra cloud request",
+    )
+    p.add_argument(
+        "--resume-list",
+        dest="resume",
+        action="store_true",
+        help="allow model-requested navigation after verifying a return to the identical list",
+    )
+    p.add_argument(
+        "--socket-back",
+        action="store_true",
+        help="send Back on the existing scrcpy control socket",
+    )
+    p.add_argument(
+        "--handoff",
+        action="store_true",
+        help="review the model-designated final detail immediately on verified arrival",
+    )
+    p.add_argument(
+        "--collect",
+        action="store_true",
+        help="allow explicit read-only sheet capture with checked return to the list",
+    )
+    p.add_argument(
+        "--deliberate",
+        action="store_true",
+        help="use low reasoning only for the final evidence review",
+    )
+    a = p.parse_args()
+    if a.deliberate and not a.synthesize:
+        p.error("--deliberate requires --synthesize")
+    if a.collect and not (a.handoff and a.resume):
+        p.error("--collect requires --handoff and --resume-list")
+    if a.handoff and not a.synthesize:
+        p.error("--handoff requires --synthesize")
+    if a.resume and not a.synthesize:
+        p.error("--resume-list requires --synthesize")
+    if a.hedge_after is not None and (
+        not 0.5 <= a.hedge_after <= 15
+        or a.mode != "duplex"
+        or getattr(a, "local", False)
+    ):
+        p.error("hedging requires cloud duplex, 0.5 to 15 seconds")
+    if a.synthesize and (not a.review or a.scroll_only or a.mode != "duplex"):
+        p.error("--synthesize requires duplex --review without --scroll-only")
+    if a.review and not a.cloud:
+        p.error("--review requires cloud mode")
+    if (
+        not a.apply
+        or (a.cloud and not os.getenv("OPENAI_API_KEY"))
+        or (a.local and not a.model)
+    ):
+        p.error(
+            "requires --apply and either --cloud with OPENAI_API_KEY or --local with --model"
+        )
+    if a.steps < 1 or (
+        a.action_budget is not None and not 0 <= a.action_budget < a.steps
+    ):
+        p.error("require 0 <= action budget < steps")
+    a.model = a.model or "gpt-6.1-terra"
+    os.umask(0o077)
+    CACHE.mkdir(exist_ok=True, parents=True)
+    if not a.ocr:
+        a.ocr = str(CACHE / "vision-v1")
+        if not Path(a.ocr).exists():
+            subprocess.run(
+                [
+                    "swiftc",
+                    str(Path(__file__).with_name("ocr-screen.swift")),
+                    "-o",
+                    a.ocr,
+                ],
+                check=True,
+            )
+    root = Path(a.out) / str(time.time_ns())
+    root.mkdir(parents=True, mode=0o700)
+    print(root, flush=True)
+    start = time.monotonic()
+
+    def event(name, **kw):
+        row = dict(t=round(time.monotonic() - start, 4), event=name, **kw)
+        with (root / "trace.jsonl").open("a") as f:
+            print(json.dumps(row), file=f)
+
+    event("start", mode=a.mode)
+    try:
+        result = asyncio.run(session(a, root, event))
+        (root / "answer.txt").write_text(result)
+        print(result)
+        if result.startswith("REPORT "):
+            raise SystemExit(3)
+        if result.startswith("X "):
+            raise SystemExit(2)
+    finally:
+        event("end")
+
+
+if __name__ == "__main__":
+    main()

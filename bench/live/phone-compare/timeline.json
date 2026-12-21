@@ -1,0 +1,2266 @@
+{
+ "old3": [
+  {
+   "t": 0.0003,
+   "event": "start"
+  },
+  {
+   "t": 0.0691,
+   "event": "frame",
+   "index": 1
+  },
+  {
+   "t": 0.0692,
+   "event": "observe",
+   "epoch": 0
+  },
+  {
+   "t": 2.4508,
+   "event": "first_token",
+   "epoch": 0
+  },
+  {
+   "t": 2.6593,
+   "event": "applied",
+   "epoch": 0,
+   "op": "T"
+  },
+  {
+   "t": 3.3958,
+   "event": "frame",
+   "index": 2
+  },
+  {
+   "t": 3.396,
+   "event": "observe",
+   "epoch": 1
+  },
+  {
+   "t": 4.6561,
+   "event": "first_token",
+   "epoch": 1
+  },
+  {
+   "t": 4.8832,
+   "event": "applied",
+   "epoch": 1,
+   "op": "T"
+  },
+  {
+   "t": 5.7686,
+   "event": "frame",
+   "index": 3
+  },
+  {
+   "t": 5.7687,
+   "event": "observe",
+   "epoch": 2
+  },
+  {
+   "t": 6.91,
+   "event": "first_token",
+   "epoch": 2
+  },
+  {
+   "t": 7.0885,
+   "event": "applied",
+   "epoch": 2,
+   "op": "B"
+  },
+  {
+   "t": 7.6651,
+   "event": "frame",
+   "index": 4
+  },
+  {
+   "t": 7.9741,
+   "event": "applied",
+   "epoch": 2,
+   "op": "B",
+   "guarded": true
+  },
+  {
+   "t": 8.2922,
+   "event": "frame",
+   "index": 5
+  },
+  {
+   "t": 8.2922,
+   "event": "observe",
+   "epoch": 3
+  },
+  {
+   "t": 8.2954,
+   "event": "resume_match",
+   "epoch": 3,
+   "op": "T"
+  },
+  {
+   "t": 8.5596,
+   "event": "applied",
+   "epoch": 3,
+   "op": "T"
+  },
+  {
+   "t": 9.1944,
+   "event": "frame",
+   "index": 6
+  },
+  {
+   "t": 9.1945,
+   "event": "observe",
+   "epoch": 4
+  },
+  {
+   "t": 10.3688,
+   "event": "first_token",
+   "epoch": 4
+  },
+  {
+   "t": 10.7675,
+   "event": "applied",
+   "epoch": 4,
+   "op": "T"
+  },
+  {
+   "t": 11.6879,
+   "event": "frame",
+   "index": 7
+  },
+  {
+   "t": 11.6881,
+   "event": "observe",
+   "epoch": 5
+  },
+  {
+   "t": 13.1931,
+   "event": "first_token",
+   "epoch": 5
+  },
+  {
+   "t": 13.3889,
+   "event": "applied",
+   "epoch": 5,
+   "op": "B"
+  },
+  {
+   "t": 13.9423,
+   "event": "frame",
+   "index": 8
+  },
+  {
+   "t": 14.2442,
+   "event": "applied",
+   "epoch": 5,
+   "op": "B",
+   "guarded": true
+  },
+  {
+   "t": 14.5617,
+   "event": "frame",
+   "index": 9
+  },
+  {
+   "t": 14.5618,
+   "event": "observe",
+   "epoch": 6
+  },
+  {
+   "t": 14.5649,
+   "event": "resume_match",
+   "epoch": 6,
+   "op": "T"
+  },
+  {
+   "t": 14.8386,
+   "event": "applied",
+   "epoch": 6,
+   "op": "T"
+  },
+  {
+   "t": 15.2642,
+   "event": "frame",
+   "index": 10
+  },
+  {
+   "t": 15.2643,
+   "event": "observe",
+   "epoch": 7
+  },
+  {
+   "t": 16.4764,
+   "event": "first_token",
+   "epoch": 7
+  },
+  {
+   "t": 16.8797,
+   "event": "applied",
+   "epoch": 7,
+   "op": "T"
+  },
+  {
+   "t": 17.7879,
+   "event": "frame",
+   "index": 11
+  },
+  {
+   "t": 17.788,
+   "event": "observe",
+   "epoch": 8
+  },
+  {
+   "t": 18.8993,
+   "event": "first_token",
+   "epoch": 8
+  },
+  {
+   "t": 19.0035,
+   "event": "review_start",
+   "epoch": 8
+  },
+  {
+   "t": 19.0036,
+   "event": "review_evidence",
+   "epoch": 8,
+   "frames": 6
+  },
+  {
+   "t": 22.5795,
+   "event": "review_pass",
+   "epoch": 8
+  },
+  {
+   "t": 22.6671,
+   "event": "end"
+  }
+ ],
+ "r2": [
+  {
+   "t": 0.0003,
+   "event": "start"
+  },
+  {
+   "t": 0.0689,
+   "event": "frame",
+   "index": 1
+  },
+  {
+   "t": 0.069,
+   "event": "observe",
+   "epoch": 0
+  },
+  {
+   "t": 1.4494,
+   "event": "first_token",
+   "epoch": 0
+  },
+  {
+   "t": 1.7732,
+   "event": "applied",
+   "epoch": 0,
+   "op": "T"
+  },
+  {
+   "t": 2.3145,
+   "event": "frame",
+   "index": 2
+  },
+  {
+   "t": 2.3146,
+   "event": "observe",
+   "epoch": 1
+  },
+  {
+   "t": 3.3431,
+   "event": "first_token",
+   "epoch": 1
+  },
+  {
+   "t": 3.6306,
+   "event": "applied",
+   "epoch": 1,
+   "op": "T"
+  },
+  {
+   "t": 4.576,
+   "event": "frame",
+   "index": 3
+  },
+  {
+   "t": 4.5761,
+   "event": "observe",
+   "epoch": 2
+  },
+  {
+   "t": 4.803,
+   "event": "collect_check",
+   "epoch": 2,
+   "advanced": true
+  },
+  {
+   "t": 4.86,
+   "event": "applied",
+   "epoch": 2,
+   "op": "B"
+  },
+  {
+   "t": 5.5606,
+   "event": "frame",
+   "index": 4
+  },
+  {
+   "t": 5.8489,
+   "event": "applied",
+   "epoch": 2,
+   "op": "B",
+   "guarded": true
+  },
+  {
+   "t": 6.1486,
+   "event": "frame",
+   "index": 5
+  },
+  {
+   "t": 6.1487,
+   "event": "observe",
+   "epoch": 3
+  },
+  {
+   "t": 6.1515,
+   "event": "resume_match",
+   "epoch": 3,
+   "op": "T"
+  },
+  {
+   "t": 6.4353,
+   "event": "applied",
+   "epoch": 3,
+   "op": "T"
+  },
+  {
+   "t": 6.9817,
+   "event": "frame",
+   "index": 6
+  },
+  {
+   "t": 6.9819,
+   "event": "observe",
+   "epoch": 4
+  },
+  {
+   "t": 8.0329,
+   "event": "first_token",
+   "epoch": 4
+  },
+  {
+   "t": 8.3755,
+   "event": "applied",
+   "epoch": 4,
+   "op": "T"
+  },
+  {
+   "t": 9.2686,
+   "event": "frame",
+   "index": 7
+  },
+  {
+   "t": 9.2687,
+   "event": "observe",
+   "epoch": 5
+  },
+  {
+   "t": 10.1922,
+   "event": "first_token",
+   "epoch": 5
+  },
+  {
+   "t": 10.2742,
+   "event": "applied",
+   "epoch": 5,
+   "op": "B"
+  },
+  {
+   "t": 11.0107,
+   "event": "frame",
+   "index": 8
+  },
+  {
+   "t": 11.3044,
+   "event": "applied",
+   "epoch": 5,
+   "op": "B",
+   "guarded": true
+  },
+  {
+   "t": 11.6442,
+   "event": "frame",
+   "index": 9
+  },
+  {
+   "t": 11.6442,
+   "event": "observe",
+   "epoch": 6
+  },
+  {
+   "t": 11.6473,
+   "event": "resume_match",
+   "epoch": 6,
+   "op": "T"
+  },
+  {
+   "t": 11.9527,
+   "event": "applied",
+   "epoch": 6,
+   "op": "T"
+  },
+  {
+   "t": 12.4988,
+   "event": "frame",
+   "index": 10
+  },
+  {
+   "t": 12.4989,
+   "event": "observe",
+   "epoch": 7
+  },
+  {
+   "t": 13.5968,
+   "event": "first_token",
+   "epoch": 7
+  },
+  {
+   "t": 13.9905,
+   "event": "applied",
+   "epoch": 7,
+   "op": "T"
+  },
+  {
+   "t": 14.9355,
+   "event": "frame",
+   "index": 11
+  },
+  {
+   "t": 14.9356,
+   "event": "observe",
+   "epoch": 8
+  },
+  {
+   "t": 15.196,
+   "event": "handoff_check",
+   "epoch": 8,
+   "advanced": true
+  },
+  {
+   "t": 15.2537,
+   "event": "review_start",
+   "epoch": 8
+  },
+  {
+   "t": 15.2538,
+   "event": "review_evidence",
+   "epoch": 8,
+   "frames": 6
+  },
+  {
+   "t": 19.163,
+   "event": "review_pass",
+   "epoch": 8
+  },
+  {
+   "t": 19.5463,
+   "event": "end"
+  }
+ ],
+ "lg3": [
+  {
+   "t": 0.0003,
+   "event": "start"
+  },
+  {
+   "t": 0.0889,
+   "event": "frame",
+   "index": 1
+  },
+  {
+   "t": 0.1273,
+   "event": "request"
+  },
+  {
+   "t": 1.5416,
+   "event": "first_token"
+  },
+  {
+   "t": 1.6281,
+   "event": "applied",
+   "op": "T"
+  },
+  {
+   "t": 2.2337,
+   "event": "frame",
+   "index": 2
+  },
+  {
+   "t": 2.2405,
+   "event": "request"
+  },
+  {
+   "t": 3.2127,
+   "event": "first_token"
+  },
+  {
+   "t": 3.3386,
+   "event": "applied",
+   "op": "T"
+  },
+  {
+   "t": 3.559,
+   "event": "frame",
+   "index": 3
+  },
+  {
+   "t": 3.5634,
+   "event": "request"
+  },
+  {
+   "t": 4.6312,
+   "event": "first_token"
+  },
+  {
+   "t": 5.6355,
+   "event": "applied",
+   "op": "W"
+  },
+  {
+   "t": 5.9219,
+   "event": "frame",
+   "index": 4
+  },
+  {
+   "t": 5.9275,
+   "event": "request"
+  },
+  {
+   "t": 6.9048,
+   "event": "first_token"
+  },
+  {
+   "t": 7.7861,
+   "event": "applied",
+   "op": "B"
+  },
+  {
+   "t": 8.3744,
+   "event": "frame",
+   "index": 5
+  },
+  {
+   "t": 8.3794,
+   "event": "request"
+  },
+  {
+   "t": 9.2493,
+   "event": "first_token"
+  },
+  {
+   "t": 9.8505,
+   "event": "applied",
+   "op": "B"
+  },
+  {
+   "t": 10.1635,
+   "event": "frame",
+   "index": 6
+  },
+  {
+   "t": 10.1684,
+   "event": "request"
+  },
+  {
+   "t": 11.2962,
+   "event": "first_token"
+  },
+  {
+   "t": 11.4439,
+   "event": "applied",
+   "op": "T"
+  },
+  {
+   "t": 11.6451,
+   "event": "frame",
+   "index": 7
+  },
+  {
+   "t": 11.6478,
+   "event": "request"
+  },
+  {
+   "t": 12.6128,
+   "event": "first_token"
+  },
+  {
+   "t": 13.6602,
+   "event": "applied",
+   "op": "W"
+  },
+  {
+   "t": 14.154,
+   "event": "frame",
+   "index": 8
+  },
+  {
+   "t": 14.16,
+   "event": "request"
+  },
+  {
+   "t": 15.2792,
+   "event": "first_token"
+  },
+  {
+   "t": 15.3509,
+   "event": "applied",
+   "op": "T"
+  },
+  {
+   "t": 16.2186,
+   "event": "frame",
+   "index": 9
+  },
+  {
+   "t": 16.2232,
+   "event": "request"
+  },
+  {
+   "t": 17.3298,
+   "event": "first_token"
+  },
+  {
+   "t": 17.7393,
+   "event": "applied",
+   "op": "T"
+  },
+  {
+   "t": 18.5086,
+   "event": "frame",
+   "index": 10
+  },
+  {
+   "t": 18.5147,
+   "event": "request"
+  },
+  {
+   "t": 19.4792,
+   "event": "first_token"
+  },
+  {
+   "t": 19.8973,
+   "event": "applied",
+   "op": "T"
+  },
+  {
+   "t": 20.2528,
+   "event": "frame",
+   "index": 11
+  },
+  {
+   "t": 20.2591,
+   "event": "request"
+  },
+  {
+   "t": 21.4145,
+   "event": "first_token"
+  },
+  {
+   "t": 21.6802,
+   "event": "applied",
+   "op": "T"
+  },
+  {
+   "t": 22.1294,
+   "event": "frame",
+   "index": 12
+  },
+  {
+   "t": 22.1352,
+   "event": "request"
+  },
+  {
+   "t": 23.0619,
+   "event": "first_token"
+  },
+  {
+   "t": 23.345,
+   "event": "applied",
+   "op": "T"
+  },
+  {
+   "t": 24.2486,
+   "event": "frame",
+   "index": 13
+  },
+  {
+   "t": 24.2543,
+   "event": "request"
+  },
+  {
+   "t": 25.2131,
+   "event": "first_token"
+  },
+  {
+   "t": 25.6793,
+   "event": "applied",
+   "op": "T"
+  },
+  {
+   "t": 26.2839,
+   "event": "frame",
+   "index": 14
+  },
+  {
+   "t": 26.2889,
+   "event": "request"
+  },
+  {
+   "t": 27.238,
+   "event": "first_token"
+  },
+  {
+   "t": 28.9844,
+   "event": "end"
+  }
+ ],
+ "ff3": [
+  {
+   "t": 0.0001,
+   "event": "start"
+  },
+  {
+   "t": 0.0595,
+   "event": "frame",
+   "index": 1
+  },
+  {
+   "t": 0.0643,
+   "event": "request"
+  },
+  {
+   "t": 1.539,
+   "event": "first_token"
+  },
+  {
+   "t": 1.6664,
+   "event": "applied",
+   "op": "T"
+  },
+  {
+   "t": 2.3262,
+   "event": "frame",
+   "index": 2
+  },
+  {
+   "t": 2.3295,
+   "event": "request"
+  },
+  {
+   "t": 3.3971,
+   "event": "first_token"
+  },
+  {
+   "t": 3.4792,
+   "event": "applied",
+   "op": "T"
+  },
+  {
+   "t": 4.388,
+   "event": "frame",
+   "index": 3
+  },
+  {
+   "t": 4.3911,
+   "event": "request"
+  },
+  {
+   "t": 5.9881,
+   "event": "first_token"
+  },
+  {
+   "t": 6.5685,
+   "event": "applied",
+   "op": "B"
+  },
+  {
+   "t": 7.1214,
+   "event": "frame",
+   "index": 4
+  },
+  {
+   "t": 7.1241,
+   "event": "request"
+  },
+  {
+   "t": 8.2113,
+   "event": "first_token"
+  },
+  {
+   "t": 8.6616,
+   "event": "applied",
+   "op": "B"
+  },
+  {
+   "t": 8.967,
+   "event": "frame",
+   "index": 5
+  },
+  {
+   "t": 8.9704,
+   "event": "request"
+  },
+  {
+   "t": 10.0524,
+   "event": "first_token"
+  },
+  {
+   "t": 10.1941,
+   "event": "applied",
+   "op": "T"
+  },
+  {
+   "t": 10.7839,
+   "event": "frame",
+   "index": 6
+  },
+  {
+   "t": 10.7871,
+   "event": "request"
+  },
+  {
+   "t": 12.3049,
+   "event": "first_token"
+  },
+  {
+   "t": 12.4737,
+   "event": "applied",
+   "op": "T"
+  },
+  {
+   "t": 12.7135,
+   "event": "frame",
+   "index": 7
+  },
+  {
+   "t": 12.7161,
+   "event": "request"
+  },
+  {
+   "t": 13.7654,
+   "event": "first_token"
+  },
+  {
+   "t": 14.7685,
+   "event": "applied",
+   "op": "W"
+  },
+  {
+   "t": 15.0465,
+   "event": "frame",
+   "index": 8
+  },
+  {
+   "t": 15.0521,
+   "event": "request"
+  },
+  {
+   "t": 16.0937,
+   "event": "first_token"
+  },
+  {
+   "t": 16.5008,
+   "event": "applied",
+   "op": "B"
+  },
+  {
+   "t": 17.0541,
+   "event": "frame",
+   "index": 9
+  },
+  {
+   "t": 17.0571,
+   "event": "request"
+  },
+  {
+   "t": 18.1442,
+   "event": "first_token"
+  },
+  {
+   "t": 18.5936,
+   "event": "applied",
+   "op": "B"
+  },
+  {
+   "t": 18.9018,
+   "event": "frame",
+   "index": 10
+  },
+  {
+   "t": 18.905,
+   "event": "request"
+  },
+  {
+   "t": 19.9852,
+   "event": "first_token"
+  },
+  {
+   "t": 20.065,
+   "event": "applied",
+   "op": "T"
+  },
+  {
+   "t": 20.717,
+   "event": "frame",
+   "index": 11
+  },
+  {
+   "t": 20.7203,
+   "event": "request"
+  },
+  {
+   "t": 21.8289,
+   "event": "first_token"
+  },
+  {
+   "t": 22.0082,
+   "event": "applied",
+   "op": "T"
+  },
+  {
+   "t": 22.9303,
+   "event": "frame",
+   "index": 12
+  },
+  {
+   "t": 22.9343,
+   "event": "request"
+  },
+  {
+   "t": 23.9798,
+   "event": "first_token"
+  },
+  {
+   "t": 24.4856,
+   "event": "applied",
+   "op": "B"
+  },
+  {
+   "t": 25.0709,
+   "event": "frame",
+   "index": 13
+  },
+  {
+   "t": 25.074,
+   "event": "request"
+  },
+  {
+   "t": 26.0288,
+   "event": "first_token"
+  },
+  {
+   "t": 27.7987,
+   "event": "end"
+  }
+ ],
+ "r4": [
+  {
+   "t": 0.0003,
+   "event": "start"
+  },
+  {
+   "t": 0.0643,
+   "event": "frame",
+   "index": 1
+  },
+  {
+   "t": 0.0643,
+   "event": "observe",
+   "epoch": 0
+  },
+  {
+   "t": 1.3744,
+   "event": "first_token",
+   "epoch": 0
+  },
+  {
+   "t": 1.5348,
+   "event": "applied",
+   "epoch": 0,
+   "op": "T"
+  },
+  {
+   "t": 2.2077,
+   "event": "frame",
+   "index": 2
+  },
+  {
+   "t": 2.2078,
+   "event": "observe",
+   "epoch": 1
+  },
+  {
+   "t": 3.2167,
+   "event": "first_token",
+   "epoch": 1
+  },
+  {
+   "t": 3.548,
+   "event": "applied",
+   "epoch": 1,
+   "op": "T"
+  },
+  {
+   "t": 3.8015,
+   "event": "dim_overlay"
+  },
+  {
+   "t": 4.3635,
+   "event": "frame",
+   "index": 3
+  },
+  {
+   "t": 4.3636,
+   "event": "observe",
+   "epoch": 2
+  },
+  {
+   "t": 4.5842,
+   "event": "collect_check",
+   "epoch": 2,
+   "advanced": true
+  },
+  {
+   "t": 4.6414,
+   "event": "applied",
+   "epoch": 2,
+   "op": "B"
+  },
+  {
+   "t": 5.2075,
+   "event": "frame",
+   "index": 4
+  },
+  {
+   "t": 5.4664,
+   "event": "applied",
+   "epoch": 2,
+   "op": "B",
+   "guarded": true
+  },
+  {
+   "t": 5.7216,
+   "event": "frame",
+   "index": 5
+  },
+  {
+   "t": 5.7217,
+   "event": "observe",
+   "epoch": 3
+  },
+  {
+   "t": 6.7952,
+   "event": "first_token",
+   "epoch": 3
+  },
+  {
+   "t": 6.9089,
+   "event": "applied",
+   "epoch": 3,
+   "op": "T"
+  },
+  {
+   "t": 7.7264,
+   "event": "frame",
+   "index": 6
+  },
+  {
+   "t": 7.7264,
+   "event": "observe",
+   "epoch": 4
+  },
+  {
+   "t": 8.8553,
+   "event": "first_token",
+   "epoch": 4
+  },
+  {
+   "t": 9.2897,
+   "event": "applied",
+   "epoch": 4,
+   "op": "T"
+  },
+  {
+   "t": 10.193,
+   "event": "frame",
+   "index": 7
+  },
+  {
+   "t": 10.1932,
+   "event": "observe",
+   "epoch": 5
+  },
+  {
+   "t": 11.3003,
+   "event": "first_token",
+   "epoch": 5
+  },
+  {
+   "t": 11.384,
+   "event": "applied",
+   "epoch": 5,
+   "op": "B"
+  },
+  {
+   "t": 11.9871,
+   "event": "frame",
+   "index": 8
+  },
+  {
+   "t": 12.2431,
+   "event": "applied",
+   "epoch": 5,
+   "op": "B",
+   "guarded": true
+  },
+  {
+   "t": 12.5594,
+   "event": "frame",
+   "index": 9
+  },
+  {
+   "t": 12.5595,
+   "event": "observe",
+   "epoch": 6
+  },
+  {
+   "t": 13.6797,
+   "event": "first_token",
+   "epoch": 6
+  },
+  {
+   "t": 14.8673,
+   "event": "applied",
+   "epoch": 6,
+   "op": "N"
+  },
+  {
+   "t": 15.0189,
+   "event": "frame",
+   "index": 10
+  },
+  {
+   "t": 15.019,
+   "event": "observe",
+   "epoch": 7
+  },
+  {
+   "t": 16.0105,
+   "event": "first_token",
+   "epoch": 7
+  },
+  {
+   "t": 17.2475,
+   "event": "applied",
+   "epoch": 7,
+   "op": "N"
+  },
+  {
+   "t": 17.3801,
+   "event": "frame",
+   "index": 11
+  },
+  {
+   "t": 17.3802,
+   "event": "observe",
+   "epoch": 8
+  },
+  {
+   "t": 18.4075,
+   "event": "first_token",
+   "epoch": 8
+  },
+  {
+   "t": 18.6202,
+   "event": "applied",
+   "epoch": 8,
+   "op": "T"
+  },
+  {
+   "t": 19.1145,
+   "event": "frame",
+   "index": 12
+  },
+  {
+   "t": 19.1146,
+   "event": "observe",
+   "epoch": 9
+  },
+  {
+   "t": 20.1345,
+   "event": "first_token",
+   "epoch": 9
+  },
+  {
+   "t": 20.4484,
+   "event": "applied",
+   "epoch": 9,
+   "op": "T"
+  },
+  {
+   "t": 21.35,
+   "event": "frame",
+   "index": 13
+  },
+  {
+   "t": 21.3501,
+   "event": "observe",
+   "epoch": 10
+  },
+  {
+   "t": 22.3647,
+   "event": "first_token",
+   "epoch": 10
+  },
+  {
+   "t": 22.4157,
+   "event": "applied",
+   "epoch": 10,
+   "op": "B"
+  },
+  {
+   "t": 23.1378,
+   "event": "frame",
+   "index": 14
+  },
+  {
+   "t": 23.4061,
+   "event": "applied",
+   "epoch": 10,
+   "op": "B",
+   "guarded": true
+  },
+  {
+   "t": 23.626,
+   "event": "frame",
+   "index": 15
+  },
+  {
+   "t": 23.626,
+   "event": "observe",
+   "epoch": 11
+  },
+  {
+   "t": 24.7495,
+   "event": "first_token",
+   "epoch": 11
+  },
+  {
+   "t": 25.9691,
+   "event": "applied",
+   "epoch": 11,
+   "op": "N"
+  },
+  {
+   "t": 26.1018,
+   "event": "frame",
+   "index": 16
+  },
+  {
+   "t": 26.1019,
+   "event": "observe",
+   "epoch": 12
+  },
+  {
+   "t": 27.0674,
+   "event": "first_token",
+   "epoch": 12
+  },
+  {
+   "t": 28.246,
+   "event": "applied",
+   "epoch": 12,
+   "op": "N"
+  },
+  {
+   "t": 28.344,
+   "event": "frame",
+   "index": 17
+  },
+  {
+   "t": 28.344,
+   "event": "observe",
+   "epoch": 13
+  },
+  {
+   "t": 29.2912,
+   "event": "first_token",
+   "epoch": 13
+  },
+  {
+   "t": 29.3959,
+   "event": "applied",
+   "epoch": 13,
+   "op": "T"
+  },
+  {
+   "t": 29.8864,
+   "event": "frame",
+   "index": 18
+  },
+  {
+   "t": 29.8865,
+   "event": "observe",
+   "epoch": 14
+  },
+  {
+   "t": 30.798,
+   "event": "first_token",
+   "epoch": 14
+  },
+  {
+   "t": 31.3098,
+   "event": "applied",
+   "epoch": 14,
+   "op": "T"
+  },
+  {
+   "t": 32.204,
+   "event": "frame",
+   "index": 19
+  },
+  {
+   "t": 32.2041,
+   "event": "observe",
+   "epoch": 15
+  },
+  {
+   "t": 32.4406,
+   "event": "handoff_check",
+   "epoch": 15,
+   "advanced": true
+  },
+  {
+   "t": 32.5041,
+   "event": "review_start",
+   "epoch": 15
+  },
+  {
+   "t": 32.5042,
+   "event": "review_evidence",
+   "epoch": 15,
+   "frames": 8
+  },
+  {
+   "t": 38.1865,
+   "event": "review_pass",
+   "epoch": 15
+  },
+  {
+   "t": 38.5122,
+   "event": "end"
+  }
+ ],
+ "deep2": [
+  {
+   "t": 0.0003,
+   "event": "start"
+  },
+  {
+   "t": 0.0647,
+   "event": "frame",
+   "index": 1
+  },
+  {
+   "t": 0.0648,
+   "event": "observe",
+   "epoch": 0
+  },
+  {
+   "t": 1.9526,
+   "event": "first_token",
+   "epoch": 0
+  },
+  {
+   "t": 2.438,
+   "event": "applied",
+   "epoch": 0,
+   "op": "T"
+  },
+  {
+   "t": 2.9172,
+   "event": "frame",
+   "index": 2
+  },
+  {
+   "t": 2.9172,
+   "event": "observe",
+   "epoch": 1
+  },
+  {
+   "t": 4.1668,
+   "event": "first_token",
+   "epoch": 1
+  },
+  {
+   "t": 4.5064,
+   "event": "applied",
+   "epoch": 1,
+   "op": "T"
+  },
+  {
+   "t": 5.4188,
+   "event": "frame",
+   "index": 3
+  },
+  {
+   "t": 5.419,
+   "event": "observe",
+   "epoch": 2
+  },
+  {
+   "t": 5.6525,
+   "event": "collect_check",
+   "epoch": 2,
+   "advanced": true
+  },
+  {
+   "t": 5.7286,
+   "event": "applied",
+   "epoch": 2,
+   "op": "B"
+  },
+  {
+   "t": 6.4761,
+   "event": "frame",
+   "index": 4
+  },
+  {
+   "t": 6.7687,
+   "event": "applied",
+   "epoch": 2,
+   "op": "B",
+   "guarded": true
+  },
+  {
+   "t": 7.1138,
+   "event": "frame",
+   "index": 5
+  },
+  {
+   "t": 7.1138,
+   "event": "observe",
+   "epoch": 3
+  },
+  {
+   "t": 8.5317,
+   "event": "first_token",
+   "epoch": 3
+  },
+  {
+   "t": 8.7311,
+   "event": "applied",
+   "epoch": 3,
+   "op": "T"
+  },
+  {
+   "t": 9.3058,
+   "event": "frame",
+   "index": 6
+  },
+  {
+   "t": 9.3058,
+   "event": "observe",
+   "epoch": 4
+  },
+  {
+   "t": 10.6051,
+   "event": "first_token",
+   "epoch": 4
+  },
+  {
+   "t": 11.0984,
+   "event": "applied",
+   "epoch": 4,
+   "op": "T"
+  },
+  {
+   "t": 12.0026,
+   "event": "frame",
+   "index": 7
+  },
+  {
+   "t": 12.0027,
+   "event": "observe",
+   "epoch": 5
+  },
+  {
+   "t": 12.2593,
+   "event": "collect_check",
+   "epoch": 5,
+   "advanced": true
+  },
+  {
+   "t": 12.3227,
+   "event": "applied",
+   "epoch": 5,
+   "op": "B"
+  },
+  {
+   "t": 13.0346,
+   "event": "frame",
+   "index": 8
+  },
+  {
+   "t": 13.3216,
+   "event": "applied",
+   "epoch": 5,
+   "op": "B",
+   "guarded": true
+  },
+  {
+   "t": 13.6612,
+   "event": "frame",
+   "index": 9
+  },
+  {
+   "t": 13.6613,
+   "event": "observe",
+   "epoch": 6
+  },
+  {
+   "t": 14.9325,
+   "event": "first_token",
+   "epoch": 6
+  },
+  {
+   "t": 16.1205,
+   "event": "applied",
+   "epoch": 6,
+   "op": "N"
+  },
+  {
+   "t": 16.2664,
+   "event": "frame",
+   "index": 10
+  },
+  {
+   "t": 16.2665,
+   "event": "observe",
+   "epoch": 7
+  },
+  {
+   "t": 17.3953,
+   "event": "first_token",
+   "epoch": 7
+  },
+  {
+   "t": 18.5855,
+   "event": "applied",
+   "epoch": 7,
+   "op": "N"
+  },
+  {
+   "t": 18.726,
+   "event": "frame",
+   "index": 11
+  },
+  {
+   "t": 18.7261,
+   "event": "observe",
+   "epoch": 8
+  },
+  {
+   "t": 19.8843,
+   "event": "first_token",
+   "epoch": 8
+  },
+  {
+   "t": 21.1029,
+   "event": "applied",
+   "epoch": 8,
+   "op": "N"
+  },
+  {
+   "t": 21.2271,
+   "event": "frame",
+   "index": 12
+  },
+  {
+   "t": 21.2271,
+   "event": "observe",
+   "epoch": 9
+  },
+  {
+   "t": 22.2534,
+   "event": "first_token",
+   "epoch": 9
+  },
+  {
+   "t": 22.4221,
+   "event": "applied",
+   "epoch": 9,
+   "op": "T"
+  },
+  {
+   "t": 23.1426,
+   "event": "frame",
+   "index": 13
+  },
+  {
+   "t": 23.1427,
+   "event": "observe",
+   "epoch": 10
+  },
+  {
+   "t": 24.352,
+   "event": "first_token",
+   "epoch": 10
+  },
+  {
+   "t": 24.7426,
+   "event": "applied",
+   "epoch": 10,
+   "op": "T"
+  },
+  {
+   "t": 25.6487,
+   "event": "frame",
+   "index": 14
+  },
+  {
+   "t": 25.6488,
+   "event": "observe",
+   "epoch": 11
+  },
+  {
+   "t": 25.8497,
+   "event": "collect_check",
+   "epoch": 11,
+   "advanced": true
+  },
+  {
+   "t": 25.9162,
+   "event": "applied",
+   "epoch": 11,
+   "op": "B"
+  },
+  {
+   "t": 26.506,
+   "event": "frame",
+   "index": 15
+  },
+  {
+   "t": 26.7715,
+   "event": "applied",
+   "epoch": 11,
+   "op": "B",
+   "guarded": true
+  },
+  {
+   "t": 27.0493,
+   "event": "frame",
+   "index": 16
+  },
+  {
+   "t": 27.0494,
+   "event": "observe",
+   "epoch": 12
+  },
+  {
+   "t": 28.1013,
+   "event": "first_token",
+   "epoch": 12
+  },
+  {
+   "t": 29.3113,
+   "event": "applied",
+   "epoch": 12,
+   "op": "N"
+  },
+  {
+   "t": 29.4329,
+   "event": "frame",
+   "index": 17
+  },
+  {
+   "t": 29.433,
+   "event": "observe",
+   "epoch": 13
+  },
+  {
+   "t": 30.6961,
+   "event": "first_token",
+   "epoch": 13
+  },
+  {
+   "t": 30.8243,
+   "event": "applied",
+   "epoch": 13,
+   "op": "T"
+  },
+  {
+   "t": 31.333,
+   "event": "frame",
+   "index": 18
+  },
+  {
+   "t": 31.3331,
+   "event": "observe",
+   "epoch": 14
+  },
+  {
+   "t": 32.7042,
+   "event": "first_token",
+   "epoch": 14
+  },
+  {
+   "t": 33.0099,
+   "event": "applied",
+   "epoch": 14,
+   "op": "T"
+  },
+  {
+   "t": 33.8912,
+   "event": "frame",
+   "index": 19
+  },
+  {
+   "t": 33.8913,
+   "event": "observe",
+   "epoch": 15
+  },
+  {
+   "t": 34.134,
+   "event": "handoff_check",
+   "epoch": 15,
+   "advanced": true
+  },
+  {
+   "t": 34.2026,
+   "event": "review_start",
+   "epoch": 15
+  },
+  {
+   "t": 34.2027,
+   "event": "review_evidence",
+   "epoch": 15,
+   "frames": 8
+  },
+  {
+   "t": 39.4712,
+   "event": "review_pass",
+   "epoch": 15
+  },
+  {
+   "t": 39.5628,
+   "event": "end"
+  }
+ ],
+ "deep3": [
+  {
+   "t": 0.0003,
+   "event": "start"
+  },
+  {
+   "t": 0.0649,
+   "event": "frame",
+   "index": 1
+  },
+  {
+   "t": 0.065,
+   "event": "observe",
+   "epoch": 0
+  },
+  {
+   "t": 1.9376,
+   "event": "first_token",
+   "epoch": 0
+  },
+  {
+   "t": 2.5138,
+   "event": "applied",
+   "epoch": 0,
+   "op": "T"
+  },
+  {
+   "t": 3.1184,
+   "event": "frame",
+   "index": 2
+  },
+  {
+   "t": 3.1184,
+   "event": "observe",
+   "epoch": 1
+  },
+  {
+   "t": 4.3923,
+   "event": "first_token",
+   "epoch": 1
+  },
+  {
+   "t": 4.7612,
+   "event": "applied",
+   "epoch": 1,
+   "op": "T"
+  },
+  {
+   "t": 5.682,
+   "event": "frame",
+   "index": 3
+  },
+  {
+   "t": 5.6822,
+   "event": "observe",
+   "epoch": 2
+  },
+  {
+   "t": 7.222,
+   "event": "first_token",
+   "epoch": 2
+  },
+  {
+   "t": 7.3106,
+   "event": "applied",
+   "epoch": 2,
+   "op": "B"
+  },
+  {
+   "t": 7.9053,
+   "event": "frame",
+   "index": 4
+  },
+  {
+   "t": 8.1741,
+   "event": "applied",
+   "epoch": 2,
+   "op": "B",
+   "guarded": true
+  },
+  {
+   "t": 8.5096,
+   "event": "frame",
+   "index": 5
+  },
+  {
+   "t": 8.5097,
+   "event": "observe",
+   "epoch": 3
+  },
+  {
+   "t": 9.7198,
+   "event": "first_token",
+   "epoch": 3
+  },
+  {
+   "t": 9.9102,
+   "event": "applied",
+   "epoch": 3,
+   "op": "T"
+  },
+  {
+   "t": 10.494,
+   "event": "frame",
+   "index": 6
+  },
+  {
+   "t": 10.4941,
+   "event": "observe",
+   "epoch": 4
+  },
+  {
+   "t": 11.7681,
+   "event": "first_token",
+   "epoch": 4
+  },
+  {
+   "t": 12.1146,
+   "event": "applied",
+   "epoch": 4,
+   "op": "T"
+  },
+  {
+   "t": 13.0482,
+   "event": "frame",
+   "index": 7
+  },
+  {
+   "t": 13.0484,
+   "event": "observe",
+   "epoch": 5
+  },
+  {
+   "t": 13.3099,
+   "event": "collect_check",
+   "epoch": 5,
+   "advanced": true
+  },
+  {
+   "t": 13.3789,
+   "event": "applied",
+   "epoch": 5,
+   "op": "B"
+  },
+  {
+   "t": 13.9926,
+   "event": "frame",
+   "index": 8
+  },
+  {
+   "t": 14.2495,
+   "event": "applied",
+   "epoch": 5,
+   "op": "B",
+   "guarded": true
+  },
+  {
+   "t": 14.5921,
+   "event": "frame",
+   "index": 9
+  },
+  {
+   "t": 14.5921,
+   "event": "observe",
+   "epoch": 6
+  },
+  {
+   "t": 14.595,
+   "event": "resume_match",
+   "epoch": 6,
+   "op": "N"
+  },
+  {
+   "t": 15.9781,
+   "event": "applied",
+   "epoch": 6,
+   "op": "N"
+  },
+  {
+   "t": 16.1016,
+   "event": "frame",
+   "index": 10
+  },
+  {
+   "t": 16.1017,
+   "event": "observe",
+   "epoch": 7
+  },
+  {
+   "t": 17.3033,
+   "event": "first_token",
+   "epoch": 7
+  },
+  {
+   "t": 17.5674,
+   "event": "applied",
+   "epoch": 7,
+   "op": "T"
+  },
+  {
+   "t": 18.2646,
+   "event": "frame",
+   "index": 11
+  },
+  {
+   "t": 18.2648,
+   "event": "observe",
+   "epoch": 8
+  },
+  {
+   "t": 19.6517,
+   "event": "first_token",
+   "epoch": 8
+  },
+  {
+   "t": 19.9396,
+   "event": "applied",
+   "epoch": 8,
+   "op": "T"
+  },
+  {
+   "t": 20.1666,
+   "event": "dim_overlay"
+  },
+  {
+   "t": 20.7636,
+   "event": "frame",
+   "index": 12
+  },
+  {
+   "t": 20.7638,
+   "event": "observe",
+   "epoch": 9
+  },
+  {
+   "t": 21.016,
+   "event": "handoff_check",
+   "epoch": 9,
+   "advanced": true
+  },
+  {
+   "t": 21.0633,
+   "event": "review_start",
+   "epoch": 9
+  },
+  {
+   "t": 21.0634,
+   "event": "review_evidence",
+   "epoch": 9,
+   "frames": 6
+  },
+  {
+   "t": 26.4126,
+   "event": "review_pass",
+   "epoch": 9
+  },
+  {
+   "t": 26.8051,
+   "event": "end"
+  }
+ ],
+ "deep4": [
+  {
+   "t": 0.0003,
+   "event": "start"
+  },
+  {
+   "t": 0.0666,
+   "event": "frame",
+   "index": 1
+  },
+  {
+   "t": 0.0666,
+   "event": "observe",
+   "epoch": 0
+  },
+  {
+   "t": 1.5669,
+   "event": "first_token",
+   "epoch": 0
+  },
+  {
+   "t": 1.7695,
+   "event": "applied",
+   "epoch": 0,
+   "op": "T"
+  },
+  {
+   "t": 2.5455,
+   "event": "frame",
+   "index": 2
+  },
+  {
+   "t": 2.5456,
+   "event": "observe",
+   "epoch": 1
+  },
+  {
+   "t": 3.8198,
+   "event": "first_token",
+   "epoch": 1
+  },
+  {
+   "t": 4.1186,
+   "event": "applied",
+   "epoch": 1,
+   "op": "T"
+  },
+  {
+   "t": 5.0087,
+   "event": "frame",
+   "index": 3
+  },
+  {
+   "t": 5.0088,
+   "event": "observe",
+   "epoch": 2
+  },
+  {
+   "t": 5.2484,
+   "event": "collect_check",
+   "epoch": 2,
+   "advanced": true
+  },
+  {
+   "t": 5.3277,
+   "event": "applied",
+   "epoch": 2,
+   "op": "B"
+  },
+  {
+   "t": 5.9315,
+   "event": "frame",
+   "index": 4
+  },
+  {
+   "t": 6.2019,
+   "event": "applied",
+   "epoch": 2,
+   "op": "B",
+   "guarded": true
+  },
+  {
+   "t": 6.5211,
+   "event": "frame",
+   "index": 5
+  },
+  {
+   "t": 6.5212,
+   "event": "observe",
+   "epoch": 3
+  },
+  {
+   "t": 7.6135,
+   "event": "first_token",
+   "epoch": 3
+  },
+  {
+   "t": 7.7914,
+   "event": "applied",
+   "epoch": 3,
+   "op": "T"
+  },
+  {
+   "t": 8.7617,
+   "event": "frame",
+   "index": 6
+  },
+  {
+   "t": 8.7617,
+   "event": "observe",
+   "epoch": 4
+  },
+  {
+   "t": 10.0318,
+   "event": "first_token",
+   "epoch": 4
+  },
+  {
+   "t": 10.3509,
+   "event": "applied",
+   "epoch": 4,
+   "op": "T"
+  },
+  {
+   "t": 10.5986,
+   "event": "dim_overlay"
+  },
+  {
+   "t": 11.1966,
+   "event": "frame",
+   "index": 7
+  },
+  {
+   "t": 11.1966,
+   "event": "observe",
+   "epoch": 5
+  },
+  {
+   "t": 11.4097,
+   "event": "collect_check",
+   "epoch": 5,
+   "advanced": true
+  },
+  {
+   "t": 11.4668,
+   "event": "applied",
+   "epoch": 5,
+   "op": "B"
+  },
+  {
+   "t": 12.0649,
+   "event": "frame",
+   "index": 8
+  },
+  {
+   "t": 12.3325,
+   "event": "applied",
+   "epoch": 5,
+   "op": "B",
+   "guarded": true
+  },
+  {
+   "t": 12.622,
+   "event": "frame",
+   "index": 9
+  },
+  {
+   "t": 12.6221,
+   "event": "observe",
+   "epoch": 6
+  },
+  {
+   "t": 12.6249,
+   "event": "resume_match",
+   "epoch": 6,
+   "op": "T"
+  },
+  {
+   "t": 12.9101,
+   "event": "applied",
+   "epoch": 6,
+   "op": "T"
+  },
+  {
+   "t": 13.6717,
+   "event": "frame",
+   "index": 10
+  },
+  {
+   "t": 13.6718,
+   "event": "observe",
+   "epoch": 7
+  },
+  {
+   "t": 14.8263,
+   "event": "first_token",
+   "epoch": 7
+  },
+  {
+   "t": 15.292,
+   "event": "applied",
+   "epoch": 7,
+   "op": "T"
+  },
+  {
+   "t": 16.2166,
+   "event": "frame",
+   "index": 11
+  },
+  {
+   "t": 16.2168,
+   "event": "observe",
+   "epoch": 8
+  },
+  {
+   "t": 16.4818,
+   "event": "handoff_check",
+   "epoch": 8,
+   "advanced": true
+  },
+  {
+   "t": 16.5373,
+   "event": "review_start",
+   "epoch": 8
+  },
+  {
+   "t": 16.5373,
+   "event": "review_evidence",
+   "epoch": 8,
+   "frames": 6
+  },
+  {
+   "t": 20.8194,
+   "event": "review_pass",
+   "epoch": 8
+  },
+  {
+   "t": 20.903,
+   "event": "end"
+  }
+ ]
+}

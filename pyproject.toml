@@ -1,0 +1,26 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "phonedive-android"
+version = "0.3.0a1"
+description = "Skydive-inspired, streaming visual agent for Android over USB"
+requires-python = ">=3.10"
+readme = "README.md"
+license = "MIT"
+dependencies = ["Pillow>=10,<13", "numpy>=1.26,<3", "httpx[http2]>=0.27,<1", "av>=14,<17", "filelock>=3.14,<4"]
+[project.optional-dependencies]
+voice = ["sherpa-onnx>=2.0.4,<3", "sounddevice>=0.5.5,<1"]
+bench = ["playwright>=1.49,<2"]
+mlx = ["mlx-vlm==0.8.5"]
+[project.scripts]
+phonedive = "phonedive.cli:main"
+phonedive-voice = "phonedive.voice:main"
+phonedive-agent = "phonedive.agent:main"
+phonedive-studio = "phonedive.studio:main"
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+phonedive = ["*.swift", "studio.html"]

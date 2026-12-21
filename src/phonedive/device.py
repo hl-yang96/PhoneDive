@@ -1,0 +1,122 @@
+import contextlib
+import hashlib
+import io
+import os
+import re
+import subprocess
+import tempfile
+import urllib.request
+from pathlib import Path
+
+from filelock import FileLock
+from PIL import Image
+
+CACHE = Path(os.getenv("PHONEDIVE_HOME", str(Path.home() / ".phonedive")))
+JAR = CACHE / "scrcpy-server-v5.0.1"
+DIGEST = "764eb6f79811d5211fe9df341120882ba9994c7a61b897d7bf3fb662e53bc536"
+URL = "https://github.com/Genymobile/scrcpy/releases/download/v5.0.1/" + JAR.name
+LICENSE_VIEW = "com.android.htmlviewer/com.android.settings.SettingsLicenseActivity"
+
+
+def verify(data):
+    if hashlib.sha256(data).hexdigest() != DIGEST:
+        raise RuntimeError("scrcpy server checksum mismatch")
+
+
+def server(fetch=False):
+    if not JAR.exists():
+        if not fetch:
+            raise RuntimeError("run phonedive setup first")
+        CACHE.mkdir(parents=True, exist_ok=True, mode=0o700)
+        with urllib.request.urlopen(URL, timeout=30) as r:
+            data = r.read(2_000_000)
+        verify(data)
+        with tempfile.NamedTemporaryFile(dir=CACHE, delete=False) as tmp:
+            tmp.write(data)
+        os.replace(tmp.name, JAR)
+    verify(JAR.read_bytes())
+    return JAR
+
+
+def select(serial):
+    devices = [
+        s.split()[0]
+        for s in subprocess.check_output(
+            ["adb", "devices"], timeout=8, text=True
+        ).splitlines()
+        if s.split()[1:2] == ["device"]
+    ]
+    if serial is None and len(devices) == 1:
+        serial = devices[0]
+    if not serial or serial not in devices:
+        raise RuntimeError("select exactly one authorized device with --serial")
+    return serial
+
+
+class NoFocus(RuntimeError):
+    """No foreground app yet. Only observe, never inject in this state."""
+
+
+class Phone:
+    def __init__(self, serial, package):
+        self.serial = serial
+        self.package = package
+        self.window = None
+
+    @contextlib.contextmanager
+    def lease(self):
+        CACHE.mkdir(parents=True, exist_ok=True, mode=0o700)
+        with FileLock(
+            str(CACHE / (hashlib.sha256(self.serial.encode()).hexdigest() + ".lock")),
+            timeout=0,
+        ):
+            yield
+
+    def adb(self, *args):
+        return subprocess.check_output(["adb", "-s", self.serial, *args], timeout=8)
+
+    def check(self):
+        raw = self.adb("shell", "dumpsys", "window", "displays").decode(
+            errors="replace"
+        )
+        hits = re.findall(r"mCurrentFocus=Window\{([^}]+)", raw)
+        if not hits and "mCurrentFocus=null" in raw:
+            raise NoFocus("no focused window")
+        if len(hits) != 1:
+            raise RuntimeError("ambiguous window, locked or overlay")
+        component = hits[0].split()[-1]
+        if component.split("/")[0] != self.package or "/" not in component:
+            raise RuntimeError("unexpected app or overlay")
+        if self.package == "com.android.htmlviewer" and component != LICENSE_VIEW:
+            raise RuntimeError("expected system licenses")
+        if self.window is not None and hits[0] != self.window:
+            raise RuntimeError("window replaced")
+        self.window = hits[0]
+
+    def png(self):
+        return Image.open(io.BytesIO(self.adb("exec-out", "screencap", "-p"))).convert(
+            "RGB"
+        )
+
+    def send(self, op, arg, size):
+        w, h = self.display
+        if op == "T":
+            if self.package != "com.android.htmlviewer":
+                raise RuntimeError("tap outside fixture")
+            x, y = arg
+            if not 0 < x < size[0] or not 0.08 * size[1] < y < 0.935 * size[1]:
+                raise RuntimeError("invalid target")
+            action = ["tap", str(round(x * w / size[0])), str(round(y * h / size[1]))]
+        elif op in ("D", "U"):
+            a, b = (0.76, 0.36) if op == "D" else (0.36, 0.76)
+            action = [
+                "swipe",
+                str(w // 2),
+                str(int(a * h)),
+                str(w // 2),
+                str(int(b * h)),
+                "340",
+            ]
+        else:
+            raise RuntimeError("unsupported action")
+        self.adb("shell", "input", *action)

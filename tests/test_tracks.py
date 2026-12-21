@@ -1,0 +1,318 @@
+"""Invariants of the Studio controller. No network or phone required."""
+
+import asyncio
+import time
+import unittest
+from dataclasses import replace
+from types import SimpleNamespace
+
+import httpx
+from PIL import Image, ImageDraw
+
+from phonedive.duplex import Frame, run
+from phonedive.tracks import Strategy, Tracks, compatible
+
+
+class TrackTests(unittest.IsolatedAsyncioTestCase):
+    def setUp(self):
+        self.events = []
+        self.driver = SimpleNamespace(p=SimpleNamespace(package="allowed"))
+        self.frame = Frame(
+            1, time.monotonic(), Image.new("RGB", (300, 600), "white"), "list"
+        )
+        self.next = replace(self.frame, seq=2, window="detail")
+        self.tr = Tracks(None, "model", "task", self.driver, self.log, slow=False)
+
+    async def asyncTearDown(self):
+        await self.tr.close()
+
+    def log(self, kind, **fields):
+        self.events.append((kind, fields))
+
+    def prepare(self, frame, history):
+        body = {
+            "input": [
+                {"content": [{}, {"type": "input_image", "image_url": "data:fake"}]}
+            ]
+        }
+        turn = self.tr.request(frame, history)
+        turn.prepare(body, "goal", history)
+        self.tr.turn = turn
+        return body["input"]
+
+    def test_commit_and_compact(self):
+        history = []
+        first = self.prepare(self.frame, [("Reserved", "temporary context")])
+        history.append(("T 80 90", "a fact"))
+        self.tr.commit(self.frame, history)
+        second = self.prepare(self.next, history)
+        self.assertEqual(second[:1], first)
+        self.assertEqual(second[1]["content"], "T 80 90|a fact;")
+        self.assertNotIn("a fact", second[-1]["content"][0]["text"])
+        history.append(("W", ""))
+        self.tr.commit(self.next, history)
+        third = self.prepare(self.next, history)
+        self.assertEqual(third[:3], second)
+        self.assertEqual(len(third[-1]["content"]), 1)
+        self.assertEqual(self.events[-1][1]["images"], 0)
+        history.append(("B", "other"))
+        self.tr.commit(self.next, history)
+        short = self.prepare(self.frame, history)
+        self.assertEqual(len(short), 1)
+        self.assertIn("a fact", short[0]["content"][0]["text"])
+        self.assertIn("goal", short[0]["content"][0]["text"])
+        self.assertNotIn("Reserved", str(short))
+
+    def test_idle_timeout_and_change(self):
+        self.prepare(self.frame, [])
+        self.tr.commit(self.frame, [("W", "")])
+        self.assertTrue(self.tr.still_waiting(self.frame))
+        self.assertTrue(self.tr.still_waiting(self.frame))
+        self.assertFalse(self.tr.still_waiting(self.frame))
+        self.assertFalse(self.tr.still_waiting(self.next))
+        modified = self.frame.image.copy()
+        modified.putpixel((70, 90), (0, 0, 0))
+        self.assertFalse(self.tr.still_waiting(replace(self.frame, image=modified)))
+
+    def test_uncommitted_is_not_history(self):
+        self.prepare(self.frame, [])
+        self.assertEqual(len(self.prepare(self.next, [])), 1)
+        self.assertEqual(self.tr.journal, [])
+
+    async def test_slow_suggestion(self):
+        clock = [0]
+        gate = asyncio.Event()
+        content = ["Compare alternatives"]
+
+        async def handler(request):
+            await gate.wait()
+            return httpx.Response(
+                200,
+                json={
+                    "status": "completed",
+                    "output": [
+                        {
+                            "type": "message",
+                            "content": [{"type": "output_text", "text": content[0]}],
+                        }
+                    ],
+                },
+            )
+
+        async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as c:
+            s = Strategy(c, "model", "task", self.log, lambda: clock[0])
+            self.tr.strategy = s
+            self.prepare(self.frame, [])
+            await asyncio.sleep(0)
+            self.assertFalse(s.job.done())
+            self.tr.commit(self.frame, [("B", "evidence")])
+            gate.set()
+            await s.job
+            self.assertEqual(s.peek(), "")
+            self.assertEqual(self.events[-1][0], "strategy_stale")
+            clock[0] = 9
+            s.tick([], "allowed")
+            await s.job
+            self.prepare(self.frame, [])
+            self.assertIn("Compare", self.tr.turn.hint)
+            clock[0] = 20
+            self.assertTrue(self.tr.expired())
+            content[0] = "R 100 200;"
+            s.tick([], "allowed")
+            await s.job
+            self.assertEqual(s.peek(), "")
+            self.assertEqual(self.events[-1][0], "strategy_invalid")
+            clock[0] = 40
+            gate.clear()
+            s.tick([], "allowed")
+            await s.close()
+            self.assertTrue(s.job.done())
+            self.assertFalse(s.peek())
+
+    async def test_preview_fallback(self):
+        async def preview(f):
+            raise RuntimeError("window replaced")
+
+        self.driver.preview = preview
+        self.tr.prepare_next(reply, self.frame, "B", [("B", "")])
+        await asyncio.sleep(0)
+        await self.tr.consume(reply, self.frame, [], False)
+        self.assertIn("preview_unavailable", [k for k, _ in self.events])
+
+    async def test_preview_hit_and_one_pixel_change(self):
+        async def preview(f):
+            return self.next
+
+        self.driver.preview = preview
+        history = [("T 100 200", "")]
+        self.tr.prepare_next(reply, self.frame, "T 100 200", list(history))
+        await self.tr.scout
+        stream = await self.tr.consume(reply, self.next, history, False)
+        self.assertEqual(await anext(stream), "!;")
+        self.assertIn("preview_hit", [k for k, _ in self.events])
+        self.tr.prepare_next(reply, self.frame, "T 100 200", list(history))
+        await self.tr.scout
+        modified = self.next.image.copy()
+        modified.putpixel((50, 60), (0, 0, 0))
+        changed = replace(self.next, image=modified)
+        self.assertFalse(compatible(changed, self.next))
+        await self.tr.consume(reply, changed, history, False)
+        self.assertIn("preview_miss", [k for k, _ in self.events])
+        self.assertEqual(self.tr.journal, [])
+
+    async def test_reserved_visual_return(self):
+        draw = ImageDraw.Draw(self.frame.image)
+        for y in (40, 140, 240):
+            draw.rectangle((40, y, 175, y + 50), fill="black")
+        calls = []
+        tr = self.tr
+        tr.early = False
+        d = self.driver
+        d.latest = lambda: replace(
+            self.frame,
+            seq=len(calls) + 1,
+            window="detail" if len(calls) % 2 else "list",
+        )
+
+        async def obs(_):
+            return d.latest()
+
+        async def act(f, cmd):
+            calls.append(cmd)
+            return True
+
+        async def resume(f, reservation):
+            self.assertTrue(reservation.matches(f))
+            return await act(f, reservation.command)
+
+        async def valid(*_):
+            return True
+
+        async def settle():
+            pass
+
+        async def plan(*args):
+            yield {0: "V 130 90 130 190;", 1: "R 44 76|seen;", 3: "!;"}[len(calls)]
+
+        async def review(*args):
+            return "FINAL checked"
+
+        d.observe, d.act, d.resume_checked, d.valid, d.settle = (
+            obs,
+            act,
+            resume,
+            valid,
+            settle,
+        )
+        result = await run(
+            d, plan, "duplex", 6, self.log, reviewer=review, resume=True, tracks=tr
+        )
+        self.assertEqual(result, "F checked")
+        self.assertEqual(calls, ["T 130 90", "T 44 76", "T 130 190"])
+        self.assertIn("visual_return", [k for k, _ in self.events])
+
+    async def test_preview_during_unfinished_input(self):
+        await self.check_input_overlap(False)
+
+    async def test_review_only_cannot_tap(self):
+        await self.check_input_overlap(True)
+
+    async def check_input_overlap(self, changed):
+        sent = asyncio.Event()
+        calls = []
+        d = self.driver
+
+        async def preview(f):
+            return self.next
+
+        async def act(frame, cmd):
+            self.assertEqual(cmd, "I query")
+            d.on_motion()
+            await asyncio.wait_for(sent.wait(), 2)
+            self.assertEqual(calls, [])
+            calls.append(cmd)
+            return True
+
+        async def plan(im, h, b, req):
+            if not h:
+                yield "I query;"
+            else:
+                sent.set()
+                yield "T 50 70;" if changed and req.serial == 2 else "!;"
+
+        async def review(*args):
+            return "FINAL evidence"
+
+        async def valid(*args):
+            return True
+
+        async def obs(base):
+            return d.latest()
+
+        async def settle():
+            pass
+
+        final = replace(self.next, image=self.next.image.copy())
+        if changed:
+            final.image.putpixel((50, 70), (0, 0, 0))
+        d.latest = lambda: final if calls else self.frame
+        d.preview, d.act, d.observe, d.valid, d.settle = (
+            preview,
+            act,
+            obs,
+            valid,
+            settle,
+        )
+        result = await run(
+            d, plan, "duplex", 3, self.log, reviewer=review, tracks=self.tr
+        )
+        self.assertEqual(result, "F evidence")
+        names = [k for k, _ in self.events]
+        self.assertLess(names.index("preview_start"), names.index("applied"))
+        if changed:
+            self.assertIn("preview_review_only", names)
+            self.assertIn(
+                ("discard", "preview_requires_review"),
+                [(e, data.get("reason")) for e, data in self.events],
+            )
+        else:
+            self.assertLess(names.index("applied"), names.index("preview_hit"))
+        self.assertEqual(calls, ["I query"])
+
+    async def test_preview_failure_verification_stops(self):
+        async def preview(f):
+            raise RuntimeError("verification required")
+
+        self.driver.preview = preview
+        self.tr.prepare_next(reply, self.frame, "T 1 1", [("T 1 1", "")])
+        await asyncio.sleep(0)
+        with self.assertRaisesRegex(RuntimeError, "verification required"):
+            await self.tr.consume(reply, self.next, [], False)
+
+    async def test_late_hint_after_completion(self):
+        async def respond(request):
+            await asyncio.sleep(0)
+            return httpx.Response(
+                200,
+                json={
+                    "status": "completed",
+                    "output": [
+                        {
+                            "type": "message",
+                            "content": [{"type": "output_text", "text": "old advice"}],
+                        }
+                    ],
+                },
+            )
+
+        async with httpx.AsyncClient(transport=httpx.MockTransport(respond)) as c:
+            s = Strategy(c, "model", "task", self.log)
+            rev = s.revision
+            await s.close()
+            await s.plan(rev, s.clock(), [], "allowed")
+            self.assertEqual(s.peek(), "")
+            self.assertEqual(self.events[-1][0], "strategy_stale")
+
+
+async def reply(*args):
+    yield "!;"

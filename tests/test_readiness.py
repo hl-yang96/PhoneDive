@@ -1,0 +1,38 @@
+import time
+import unittest
+from unittest.mock import Mock
+
+from PIL import Image, ImageDraw
+
+from phonedive.agent import Android
+from phonedive.duplex import Frame
+from phonedive.readiness import placeholders
+
+
+class ReadinessTest(unittest.IsolatedAsyncioTestCase):
+    def setUp(self):
+        self.text = Image.new("RGB", (144, 288), "white")
+        draw = ImageDraw.Draw(self.text)
+        for i in range(4):
+            draw.text((10, 40 + i * 12), "ABC 123", fill="black")
+        self.sheet = self.text.copy()
+        draw = ImageDraw.Draw(self.sheet)
+        for i in range(6):
+            y = 140 + i * 12
+            draw.rectangle((12, y, 114, y + 2), fill=(239, 239, 239))
+
+    def test_modal_and_real_text(self):
+        self.assertTrue(placeholders(self.sheet))
+        self.assertFalse(placeholders(self.text))
+        self.assertFalse(placeholders(Image.new("RGB", (144, 288), "white")))
+
+    async def test_rechecks_after_loading_or_deadline(self):
+        before = Frame(5, time.monotonic(), self.sheet, "app")
+        after = Frame(6, time.monotonic(), self.text, "app")
+        for budget in (0, 0.2):
+            driver = Mock()
+            driver.latest.return_value = after
+            driver.fresh.return_value = after
+            self.assertIs(await Android.wait_for_content(driver, before, budget), after)
+            driver.fresh.assert_called_once()
+            driver.act.assert_not_called()

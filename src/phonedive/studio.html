@@ -1,0 +1,51 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><title>PhoneDive · 实时控制台</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f3f5f8;color:#17283a;font:15px -apple-system,"PingFang SC",sans-serif}main{display:grid;grid-template-columns:45% 55%;height:100dvh}aside{background:radial-gradient(ellipse at 50% 50%,#30475a,#0c1623);color:#f5fafd;display:flex;align-items:center;flex-direction:column;justify-content:center;gap:12px;min-height:0}#screen{display:block;max-height:calc(100vh - 116px);max-width:94%;object-fit:contain;border-radius:19px;box-shadow:0 0 0 5px #070c12,0 10px 48px #0006;user-select:none;touch-action:none;cursor:default}#screen[hidden]{display:none}
+#off{color:#d4e2eb;white-space:pre-line;text-align:center;line-height:2}aside header,aside footer{display:flex;align-items:center;gap:14px;color:#aec0d1;font-size:13px}aside header{margin-bottom:4px;color:#effffe}.dot{width:8px;height:8px;border-radius:50%;background:#48eac4;display:inline-block}aside button{color:white;background:#314253;border:0}section{display:flex;flex-direction:column;gap:16px;padding:30px 6%;min-height:0;overflow:auto}h1,h2,p{margin:0}h1{font-size:24px;letter-spacing:-.8px}h2{font-size:16px}header{display:flex;justify-content:space-between;align-items:center}small,#meta{color:#647385;font-size:13px}button,select,textarea{font:inherit;color:inherit;border:1px solid #dce2e9;border-radius:10px;background:#fff}button,select{cursor:pointer;padding:9px 13px;font-size:14px}button:disabled{opacity:.44;cursor:default}button:hover:not(:disabled){filter:brightness(.95)}button:focus-visible,textarea:focus,select:focus{outline:2px solid #168879}#go{background:#007d6a;color:white;border:0;padding:12px 22px;font-weight:600}#stop{color:#b33b2a}#task{width:100%;height:105px;resize:vertical;padding:13px;line-height:1.65;display:block;margin:12px 0}.panel{background:white;border-radius:18px;padding:18px;border:1px solid #e2e7ec}#result{white-space:pre-wrap;overflow:auto;line-height:1.7;user-select:text;min-height:48px;max-height:30vh}#log{margin-top:10px;line-height:1.9;overflow:auto;max-height:18vh;font-size:14px;color:#415366}#log span{font:12px ui-monospace,monospace;color:#73879a;margin-right:14px}#progress{display:flex;flex-direction:column;min-height:125px;flex:1}#status{color:#08705d;font-weight:600}#time{font-variant-numeric:tabular-nums}#hint{font-size:12px;line-height:1.6;color:#708194}.tools{display:flex;align-items:center;gap:8px;flex-wrap:wrap}#auto{color:#526279;font-size:13px}aside footer button{padding:6px 14px}#sample{border:none;color:#007d6a;padding:2px}#lamp{color:#16786e}#result:empty:after{content:"任务完成后，答案会显示在这里。";color:#82909d}
+@media(max-height:740px){section{padding:16px 5%;gap:10px}.panel{padding:12px}#task{height:72px;margin:7px 0}#progress{min-height:96px}#log{max-height:14vh}}
+#speech{display:flex;align-items:center;gap:12px;margin-bottom:14px;font-size:13px;color:#486175}#speech[hidden]{display:none}#mic{color:#007562;background:#e8faf4;border:0;font-weight:600}#mic.live{background:#fff1e6;color:#9d3e07}#earlyBox{margin-left:auto}
+</style>
+<main><aside><header><i class=dot></i><b id=device>Android · USB</b><span id=rate></span></header>
+<img id=screen alt="手机实时画面" draggable=false hidden><div id=off>正在连接…</div>
+<footer><button id=wake>唤醒</button><span>USB 实时投屏 · 仅预览</span></footer></aside>
+<section><header><h1>PhoneDive <small> / 实时控制台</small></h1><small>ANDROID  /  USB</small></header>
+<div class=panel id=autoPanel><header><h2>让手机做什么？</h2><button id=sample>填入示例</button></header>
+<textarea id=task placeholder="输入要在当前 App 内完成的查询任务…" maxlength=1200></textarea>
+<div id=speech hidden><button id=mic>语音指令</button><span>或按住 Ctrl + 空格</span><label id=earlyBox hidden><input type=checkbox id=early>说完前允许切换 App</label></div>
+<header><div class=tools><select id=provider aria-label="模型连接"></select><label id=auto><input type=checkbox id=deep checked>加强核验</label></div><div class=tools><button id=stop disabled>停止</button><button id=go>开始任务 ↵</button></div></header></div>
+<div class=panel id=progress><header><h2 id=status>等待输入</h2><b id=time>0.0 s</b></header><div id=log></div></div>
+<div class=panel><header><h2>任务结果</h2><small id=count></small></header><div id=result></div></div>
+<p id=hint>仅浏览已授权 App 的公开内容。语音在本机转写，说完自动执行，Esc 取消。运行时将画面发给所选模型，请勿同时操作手机。按 ⌘ Enter 开始，Esc 停止。切换 App 或出现验证请先停止。关闭窗口释放设备。</p>
+</section></main>
+<script>
+const $=id=>document.getElementById(id),send=(op,...args)=>window.bridge(op,...args)
+let busy=false,active=false,stamp=0,t0=0,frames=0,prev=performance.now()
+const screenEl=$('screen')
+function frame(src,seq){stamp=seq;screenEl.hidden=!src;$('off').hidden=!!src;if(src){screenEl.src='data:image/jpeg;base64,'+src;frames++}else screenEl.removeAttribute('src')}
+function info(t){$('off').textContent=t}
+function providers(api,cli){for(const [v,label,ok] of [['api','Terra · API 流式',api],['cli','Terra · Codex 登录',cli]])if(ok)$('provider').add(new Option(label,v));$('go').disabled=!(api||cli);if(!api&&!cli)info('请配置模型连接')}
+function log(t){let a=document.createElement('div'),b=document.createElement('span');b.textContent=new Date().toLocaleTimeString('zh-CN',{hour12:false});a.append(b,document.createTextNode(t));$('log').append(a);$('log').scrollTop=1e6}
+function tick(){if(active)$('time').textContent=((performance.now()-t0)/1000).toFixed(1)+' s'}
+function start(){active=true;t0=performance.now();$('log').replaceChildren();$('result').textContent='';$('count').textContent='';tick()}
+function finish(){tick();active=false}
+let listening=false,holding=false
+function enableVoice(n){$('speech').hidden=false;$('earlyBox').hidden=n<2}
+function listen(x){listening=x;$('mic').textContent=x?'结束并执行':'语音指令';$('mic').classList.toggle('live',x);$('mic').disabled=busy&&!x}
+function speak(held){
+ if(busy||$('speech').hidden)return
+ holding=held;lock(true);start();listen(true);$('task').value='';update({status:'准备麦克风…'})
+ send('voice',$('provider').value,$('deep').checked,held,$('early').checked)
+}
+$('mic').onclick=()=>listening?send('end_voice'):speak(false)
+onkeyup=e=>{if(holding&&e.code==='Space'){holding=false;if(listening)send('end_voice')}}
+onblur=()=>{if(holding){holding=false;send('stop')}}
+function lock(x){$('early').disabled=x;$('mic').disabled=x;busy=x;for(let id of ['task','provider','deep','sample','wake'])$(id).disabled=x;$('go').disabled=x||!$('provider').value;$('stop').disabled=!x}
+function update(e){if(e.transcript!==undefined)$('task').value=e.transcript;if(e.listening===false||e.done){holding=false;listen(false)}if(e.log)log(e.log);if(e.status)$('status').textContent=e.status;if(e.name)$('device').textContent=e.name;if(e.count!==undefined)$('count').textContent=e.count+' 次操作';if(e.done){finish();lock(false);$('result').textContent=e.done}}
+$('go').onclick=async()=>{if(busy)return;let q=$('task').value.trim();if(!q){$('task').focus();return}lock(true);start();update({status:'正在检查手机…'});await send('run',q,$('provider').value,$('deep').checked)}
+$('sample').onclick=()=>{$('task').value='查看当前电影榜第一名，打开影片资料，告诉我完整片名、导演、评分和片长。只浏览，不标记。';$('task').focus()}
+$('stop').onclick=()=>send('stop')
+$('wake').onclick=()=>send('wake')
+onkeydown=e=>{if(e.ctrlKey&&e.code==='Space'&&!e.repeat&&!busy){e.preventDefault();speak(true)}if(e.key==='Escape'&&busy)send('stop');if((e.metaKey||e.ctrlKey)&&e.key==='Enter'&&!busy)$('go').click()}
+setInterval(tick,100);setInterval(()=>{let t=performance.now();$('rate').textContent=frames?Math.round(frames*1000/(t-prev))+' fps':'静止';frames=0;prev=t},1000)
+</script></html>
