@@ -173,3 +173,61 @@ class FlashTests(unittest.IsolatedAsyncioTestCase):
                 else:
                     with self.assertRaises(ValueError):
                         await anext(actor.tokens(body, req, []))
+
+    async def test_only_committed_distinct_previous_image_before_current(self):
+        import json
+
+        captured = []
+
+        def respond(request):
+            captured.append(json.loads(request.content)["messages"][-1]["content"])
+            return httpx.Response(
+                200,
+                text='data: {"choices":[{"delta":{"content":"Z 500 250"},"finish_reason":"stop"}]}\n\n',
+            )
+
+        def block(data):
+            return {
+                "type": "input_image",
+                "image_url": "data:image/jpeg;base64," + data,
+            }
+
+        actor = Flash(
+            "https://dashscope.aliyuncs.com",
+            "test",
+            "qwen3.8-flash",
+            lambda *a, **kw: None,
+        )
+        await actor.close()
+        frame = SimpleNamespace(image=SimpleNamespace(size=(576, 1280)))
+        req = SimpleNamespace(serial=2, app="app", frame=frame)
+        prev = SimpleNamespace(
+            serial=1,
+            app="app",
+            frame=frame,
+            cursor=0,
+            messages=[(1, [{"content": [block("AA==")]}], frame)],
+        )
+        async with httpx.AsyncClient(
+            transport=httpx.MockTransport(respond)
+        ) as actor.client:
+            for parent, action, data, count in [
+                (None, "T", "AQ==", 1),
+                (prev, "T", "AQ==", 2),
+                (prev, "W", "AQ==", 1),
+                (prev, "T", "AA==", 1),
+            ]:
+                actor.parent = parent
+                body = {"input": [{"content": [block(data)]}]}
+                self.assertEqual(
+                    await anext(actor.tokens(body, req, [(action, "")])), "Z 288 320;"
+                )
+                images = [
+                    b["image_url"]["url"]
+                    for b in captured[-1]
+                    if b["type"] == "image_url"
+                ]
+                self.assertEqual(len(images), count)
+                self.assertTrue(images[-1].endswith(data))
+                if count == 2:
+                    self.assertTrue(images[0].endswith("AA=="))

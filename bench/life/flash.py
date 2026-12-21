@@ -96,6 +96,7 @@ class Flash:
         )
         self.url = base.rstrip("/") + "/compatible-mode/v1/chat/completions"
         self.model, self.event = model, event
+        self.parent = None
         self.navigation_limit = navigation_limit
         self.escalate = escalate
 
@@ -149,6 +150,40 @@ class Flash:
                 )
             else:
                 raise ValueError("expected local JPEG")
+        # Tracks.commit sets parent only after dispatch. A discarded proposal,
+        # speculative preview or failed guard must never supply visual history.
+        parent = self.parent
+        if (
+            parent is not None
+            and parent.messages
+            and parent.app == request.app
+            and parent.frame.image.size == request.frame.image.size
+            and parent.cursor < len(history)
+            and user
+            and user[-1]["type"] == "image_url"
+        ):
+            prior = parent.messages[-1][1][0]["content"][-1]
+            op = history[parent.cursor][0].split(" ", 1)[0]
+            if (
+                op in ("T", "B", "N", "P")
+                and prior["type"] == "input_image"
+                and prior["image_url"].startswith("data:image/jpeg;base64,")
+                and prior["image_url"] != user[-1]["image_url"]["url"]
+            ):
+                user[-1:-1] = [
+                    {
+                        "type": "text",
+                        "text": "上一张历史画面，仅用于识别已查到的资料。",
+                    },
+                    {"type": "image_url", "image_url": {"url": prior["image_url"]}},
+                    {
+                        "type": "text",
+                        "text": f"已执行 {op}。下面是唯一当前画面。依据历史和当前已有证据，只查缺少的条件。若仅缺展开说明则用 Z 点说明文字，勿返回。",
+                    },
+                ]
+                self.event(
+                    "catalog_history", request=request.serial, previous=parent.serial
+                )
         payload = {
             "model": self.model,
             "stream": True,
