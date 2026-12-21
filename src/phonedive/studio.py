@@ -25,6 +25,7 @@ from .runtime import grid, mask
 from .scan import delta
 from .tracks import Tracks, compatible
 from .video import Video
+from .vision import vision_tool
 from .voice import OPEN, STOP, Voice, target
 
 MODEL = "gpt-6.1-terra"
@@ -1058,22 +1059,6 @@ async def launch(p, tool, companion=None):
                 raise
         finally:
             await browser.close()
-
-
-def vision_tool():
-    CACHE.mkdir(exist_ok=True, parents=True, mode=0o700)
-    tool = CACHE / "vision-v1"
-    if not tool.exists():
-        subprocess.run(
-            [
-                "swiftc",
-                str(Path(__file__).with_name("ocr-screen.swift")),
-                "-o",
-                str(tool),
-            ],
-            check=True,
-        )
-    return str(tool)
 
 
 def main():

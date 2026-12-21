@@ -6,8 +6,6 @@ import json
 import os
 import re
 import struct
-import subprocess
-import tempfile
 import time
 import xml.etree.ElementTree as ET
 from contextlib import nullcontext
@@ -35,16 +33,8 @@ from .review import check_answer
 from .runtime import grid, mask
 from .scan import delta
 from .video import Video
+from .vision import inspect_screen, vision_tool
 from .wheel import drag_path
-
-
-def inspect_screen(im, tool):
-    with tempfile.TemporaryDirectory() as tmp:
-        path = Path(tmp) / "screen.png"
-        im.save(path)
-        return json.loads(subprocess.check_output([tool, str(path)], timeout=5))[
-            "items"
-        ]
 
 
 def focused_text_matches(raw, package, expected):
@@ -1064,17 +1054,7 @@ def main():
     os.umask(0o077)
     CACHE.mkdir(exist_ok=True, parents=True)
     if not a.ocr:
-        a.ocr = str(CACHE / "vision-v1")
-        if not Path(a.ocr).exists():
-            subprocess.run(
-                [
-                    "swiftc",
-                    str(Path(__file__).with_name("ocr-screen.swift")),
-                    "-o",
-                    a.ocr,
-                ],
-                check=True,
-            )
+        a.ocr = vision_tool()
     root = Path(a.out) / str(time.time_ns())
     root.mkdir(parents=True, mode=0o700)
     print(root, flush=True)

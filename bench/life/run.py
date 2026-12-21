@@ -21,7 +21,15 @@ from supervisor import TAOBAO, Supervisor
 from phonedive.codex_stream import CodexTransport
 from phonedive.continuation import api_key
 from phonedive.record import Recording
-from phonedive.studio import CACHE, MODEL, Console, Phone, StudioDriver, Video, server
+from phonedive.studio import (
+    MODEL,
+    Console,
+    Phone,
+    StudioDriver,
+    Video,
+    server,
+    vision_tool,
+)
 from phonedive.voice import LABELS
 
 
@@ -110,10 +118,9 @@ class Life(Real):
         with p.lease():
             p.check()
             p.display = p.png().size
-            if not (CACHE / "vision-v1").is_file():
-                raise ValueError("Launch Studio once before testing")
+            tool = vision_tool()
             with Video(p.serial, server(), size=1280, control=True) as v:
-                r = Runner(p, v, None, str(CACHE / "vision-v1"), apps[1:])
+                r = Runner(p, v, None, tool, apps[1:])
                 r.driver_class = Driver
                 self.device = Driver(p, v, r.tool, self.log)
                 self.device.apps = apps
