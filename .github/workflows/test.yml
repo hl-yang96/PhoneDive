@@ -23,6 +23,7 @@ jobs:
       - run: phonedive replay demo.jsonl
       - run: python bench/live/recheck.py fixed-pairs
       - run: python bench/paired/verify.py
+      - run: python bench/field/verify.py
       - run: python demo.py --save build/replay.html
   studio:
     runs-on: ubuntu-latest

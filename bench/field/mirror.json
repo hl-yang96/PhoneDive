@@ -1,0 +1,39 @@
+{
+  "brief": "4b8f35855c13e964",
+  "controller": "Skydive",
+  "transport": "standalone scrcpy mirror",
+  "state": "done",
+  "reason": "success",
+  "active": 1797868233.6066592,
+  "inactive": 1797868437.1760585,
+  "duration": 203.569,
+  "frames_s": [
+    25,
+    39,
+    40,
+    83,
+    106,
+    135,
+    153,
+    182,
+    201
+  ],
+  "model": null,
+  "score": 95,
+  "usage": null,
+  "points": [
+    2,
+    2,
+    2,
+    2,
+    1,
+    2,
+    2,
+    2,
+    2,
+    2
+  ],
+  "answer_source": "Desktop overlay recovered after one text-only recall. Grade the long answer, not the shorter recall.",
+  "recall_seconds": 9.886,
+  "setup_interruption_seconds": 9.314
+}
