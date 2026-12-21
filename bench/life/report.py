@@ -1,4 +1,4 @@
-"""Regenerate both READMEs from reviewed recordings. Run from repository root."""
+"""Regenerate standalone historical reports from reviewed recordings. Run from repository root."""
 
 import json
 from pathlib import Path
@@ -259,12 +259,12 @@ def tables(rows, zh):
 def main():
     rows = read_rows()
     for zh in (True, False):
-        p = Path("README.zh-CN.md" if zh else "README.md")
-        text = p.read_text(encoding="utf-8")
-        p.write_text(
-            text[: text.index("### 01")]
-            + tables(rows, zh)
-            + text[text.index("## 项目亮点" if zh else "## Highlights") :],
+        name = "legacy.zh-CN.md" if zh else "legacy.md"
+        title = "历史评测" if zh else "Historical benchmark"
+        Path("bench/life", name).write_text(
+            f"# {title} · Life v2\n\n"
+            + tables(rows, zh).replace("](bench/life/", "](").rstrip()
+            + "\n",
             encoding="utf-8",
         )
 
