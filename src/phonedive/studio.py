@@ -113,7 +113,7 @@ async def cli_turn(im, task, history, deep, prior=()):
             await asyncio.wait_for(proc.communicate(prompt.encode()), 55)
             if proc.returncode or not (path / "out.txt").exists():
                 raise RuntimeError("Codex CLI 未能返回结果，请检查登录与模型权限")
-            yield (path / "out.txt").read_text().strip()
+            yield (path / "out.txt").read_text(encoding="utf-8").strip()
         finally:
             if proc.returncode is None:
                 with contextlib.suppress(ProcessLookupError):
@@ -714,7 +714,9 @@ class Console:
 
         await page.expose_binding("bridge", binding)
         page.on("framenavigated", lambda _: self.stop.set())
-        await page.set_content(Path(__file__).with_name("studio.html").read_text())
+        await page.set_content(
+            Path(__file__).with_name("studio.html").read_text(encoding="utf-8")
+        )
         await page.evaluate(
             "([a,c,n])=>{providers(a,c);update({name:n,log:'设备已连接，等待任务'});}",
             [self.api, self.cli, self.p.package],

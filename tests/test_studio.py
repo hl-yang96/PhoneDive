@@ -15,7 +15,9 @@ class StudioTest(unittest.IsolatedAsyncioTestCase):
             await self.c.bridge(op, 0.5, 0.5, 99)
         self.c.p.adb.assert_not_called()
         self.c.v._control.sendall.assert_not_called()
-        html = Path(studio.__file__).with_name("studio.html").read_text()
+        html = (
+            Path(studio.__file__).with_name("studio.html").read_text(encoding="utf-8")
+        )
         self.assertNotIn("onpointer", html)
         self.assertNotIn("onwheel", html)
 

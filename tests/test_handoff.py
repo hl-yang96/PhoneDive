@@ -13,6 +13,7 @@ from phonedive.video import Video
 class Stack:
     def __init__(self):
         self.level = 0
+        self.start = time.monotonic() - 1
         self.sent = []
         self.same = False
         self.readable = True
@@ -23,7 +24,7 @@ class Stack:
     def latest(self):
         return Frame(
             len(self.sent),
-            time.monotonic(),
+            self.start + len(self.sent) * 0.01,
             self.images[self.level],
             "root" if self.same else str(self.level),
         )

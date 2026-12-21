@@ -20,7 +20,7 @@ from phonedive.record import Recording
 from phonedive.studio import CACHE, MODEL, Console, Phone, StudioDriver, Video, server
 from phonedive.voice import LABELS
 
-TASKS = json.loads((HERE / "tasks.json").read_text())
+TASKS = json.loads((HERE / "tasks.json").read_text(encoding="utf-8"))
 
 
 class Life(Real):
@@ -28,7 +28,7 @@ class Life(Real):
         spec = TASKS[a.case]
         apps = spec["apps"]
         task = spec["goal"].format(
-            **json.loads(a.places.read_text()) if a.places else {}
+            **json.loads(a.places.read_text(encoding="utf-8")) if a.places else {}
         )
         if a.case == "soy":
             raise RuntimeError("Cart requires an independently supervised write gate")

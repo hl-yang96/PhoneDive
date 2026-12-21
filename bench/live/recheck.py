@@ -142,6 +142,6 @@ if __name__ == "__main__":
     args = parser.parse_args()
     verify(
         json.loads((HERE / (args.series + "-events.json")).read_text(encoding="utf-8")),
-        json.loads((HERE / (args.series + ".json")).read_text()),
+        json.loads((HERE / (args.series + ".json")).read_text(encoding="utf-8")),
         args.charts,
     )

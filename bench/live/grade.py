@@ -9,7 +9,7 @@ from statistics import mean
 
 from phonedive.reset import load, verify_run
 
-CASES = json.loads(Path(__file__).with_name("cases.json").read_text())
+CASES = json.loads(Path(__file__).with_name("cases.json").read_text(encoding="utf-8"))
 
 
 def score(case, review, duration):
@@ -42,8 +42,13 @@ def score(case, review, duration):
 
 
 def read(path):
-    meta = json.loads((path / "review.json").read_text())
-    events = list(map(json.loads, (path / "run/trace.jsonl").read_text().splitlines()))
+    meta = json.loads((path / "review.json").read_text(encoding="utf-8"))
+    events = list(
+        map(
+            json.loads,
+            (path / "run/trace.jsonl").read_text(encoding="utf-8").splitlines(),
+        )
+    )
     start = next(e for e in events if e["event"] == "start")
     end = next((e for e in events if e["event"] == "end"), None)
     duration = (end or events[-1])["t"] - start["t"]
@@ -52,7 +57,7 @@ def read(path):
     case = CASES[meta["case"]]
     result = score(case, meta, duration)
     answer = path / "run/result.txt"
-    answer = answer.read_text().strip() if answer.exists() else ""
+    answer = answer.read_text(encoding="utf-8").strip() if answer.exists() else ""
     expected = hashlib.sha256(case["task"].encode()).hexdigest()
     result["protocol_match"] = start.get("task_hash") == expected
     result["backend"] = start.get("page_backend")
@@ -98,9 +103,13 @@ def paired(one, two):
         from turn_game import comparable_game, same_balatro_edition
 
         def game(trial, result):
-            first = json.loads((trial / "run/trace.jsonl").read_text().splitlines()[0])
+            first = json.loads(
+                (trial / "run/trace.jsonl").read_text(encoding="utf-8").splitlines()[0]
+            )
             state = load(trial / "state/start/before")[0]
-            data = json.loads((trial / "review.json").read_text()).get("game", {})
+            data = json.loads((trial / "review.json").read_text(encoding="utf-8")).get(
+                "game", {}
+            )
             if not isinstance(data, dict):
                 data = {}
             return first, dict(data, duration=result["seconds"]), state
