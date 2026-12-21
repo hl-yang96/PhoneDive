@@ -18,7 +18,7 @@ import httpx
 from .agent import Android, inspect_screen, protect
 from .continuation import Continuation, PlannerContinuation, api_key
 from .device import CACHE, NoFocus, Phone, select, server
-from .duplex import RULE, Frame, run, stream
+from .duplex import RULE, Frame, run, stable_page_body, stream
 from .readiness import placeholders
 from .review import check_answer, checked_synthesis
 from .runtime import grid, mask
@@ -311,6 +311,18 @@ class StudioDriver(Android):
                 or delta(grid(frame.image), grid(latest.image)) <= 0.004
             ):
                 return frame
+            # Do not spend a third audit on autoplay when two audited
+            # observations and the latest video agree on a populated body.
+            # This schedules inference only. All dispatch guards still apply.
+            if (
+                attempt
+                and stable_page_body(previous, frame)
+                and stable_page_body(frame, latest)
+                and stable_page_body(previous, latest)
+            ):
+                self.event("stable_body_observed")
+                return frame
+            previous = frame
             if attempt == 2:
                 # Bound waits on carousels. The main drift and dispatch
                 # checks still apply and never authorize a tap on stale data.

@@ -423,6 +423,25 @@ class Android:
             and time.monotonic() - f.stamp < ttl
             and changed(f, new, cmd)
         ):
+            # A playing header can invalidate even Android's coordinate-free
+            # Back. Require an unchanged, populated body on three samples,
+            # the same window, and a new safety audit. Never applies to taps.
+            if (
+                not self.pending_resume
+                and not getattr(self, "supervised_cart", False)
+                and stable_page_body(f, new)
+            ):
+                rows = await asyncio.to_thread(inspect_screen, new.image, self.tool)
+                protect(rows, "B")
+                last = await asyncio.to_thread(self.fresh)
+                if (
+                    time.monotonic() - f.stamp < ttl
+                    and stable_page_body(f, last)
+                    and stable_page_body(new, last)
+                ):
+                    self.event("header_back")
+                    return True
+                return False
             # Back only: a carousel may replace the entire content area.
             # Confirm the old and current screens both have the same visible
             # discussion bar. Never extend this to taps, typing or swipes.

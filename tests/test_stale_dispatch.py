@@ -299,3 +299,46 @@ class LabelTest(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual(await driver.valid(a, cmd), text == "配置")
         ImageDraw.Draw(b.image).rectangle((501, 550, 504, 554), fill="white")
         self.assertFalse(static_label_target(a, b, cmd))
+
+
+class HeaderBackTest(unittest.IsolatedAsyncioTestCase):
+    async def test_header_reaudit_back_only(self):
+        from unittest.mock import patch
+        from PIL import ImageDraw
+
+        def sample(i, color, window="detail"):
+            im = Image.new("RGB", (288, 576), "white")
+            draw = ImageDraw.Draw(im)
+            draw.rectangle((10, 260, 200, 305), fill="black")
+            draw.rectangle((0, 32, 287, 162), fill=color)
+            return Frame(i, time.monotonic() - 1 + i * 0.1, im, window)
+
+        old = sample(1, "white")
+        new = sample(2, "black")
+        last = sample(3, "red")
+        events = []
+        d = Android(
+            None,
+            SimpleNamespace(latest=lambda: (1, old.stamp, old.image)),
+            None,
+            lambda kind, **kw: events.append(kind),
+        )
+        d.audit = asyncio.Future()
+        d.audit.set_result([{"text": "OK"}])
+        with patch(
+            "phonedive.agent.inspect_screen",
+            return_value=[{"text": "OK", "bounds": [0, 0, 10, 10]}],
+        ) as audit:
+            for end in (last, sample(3, "red", "modal"), sample(3, "red")):
+                if end is not last and end.window == "detail":
+                    ImageDraw.Draw(end.image).rectangle(
+                        (8, 388, 267, 469), fill="black"
+                    )
+                d.fresh = iter((new, end)).__next__
+                self.assertEqual(await d.valid(old, "B"), end is last)
+            d.fresh = lambda: new
+            self.assertFalse(await d.valid(old, "T 80 90"))
+            audit.return_value = [{"text": "安全验证"}]
+            with self.assertRaisesRegex(RuntimeError, "verification required"):
+                await d.valid(old, "B")
+        self.assertEqual(events.count("header_back"), 1)
