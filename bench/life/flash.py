@@ -6,6 +6,7 @@ adapter, not an automatic provider change for Studio.
 """
 
 import json
+import re
 from urllib.parse import urlsplit
 
 import httpx
@@ -145,4 +146,12 @@ For this experiment the ONLY permitted forms are T x y|label; B|label; N|label; 
             self.event(
                 "flash_delimiter", count=text.count(";"), trailing=text.endswith(";")
             )
+        # A successful provider finish is a second, unambiguous boundary.
+        # Never complete a partial tap, a second command, or prose.
+        if ";" not in text and re.fullmatch(
+            r"(?:[BNPW!]|T [0-9]{1,3} [0-9]{1,3})(?:\|[\w .，、（）()¥-]{1,32})?；?",
+            text,
+        ):
+            text = text.removesuffix("；") + ";"
+            self.event("flash_eos", request=request.serial)
         yield command(text, request.frame.image.size)

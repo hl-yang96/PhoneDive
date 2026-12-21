@@ -68,7 +68,7 @@ class FlashTests(unittest.IsolatedAsyncioTestCase):
             def respond(request, reason=reason):
                 return httpx.Response(
                     200,
-                    text='data: {"choices":[{"delta":{"content":"T 500 500;"},"finish_reason":"'
+                    text='data: {"choices":[{"delta":{"content":"T 500 500"},"finish_reason":"'
                     + reason
                     + '"}]}\n\ndata: [DONE]\n',
                 )
