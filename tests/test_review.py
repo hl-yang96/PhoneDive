@@ -9,6 +9,62 @@ from phonedive.review import check_answer
 
 
 class ReviewTest(unittest.IsolatedAsyncioTestCase):
+    async def test_streamed_synthesis_never_delivers_a_partial_verdict(self):
+        import httpx
+        import json
+
+        events = []
+        attempts = []
+
+        def serve(request):
+            attempts.append(json.loads(request.content))
+            packets = [
+                {"type": "response.output_text.delta", "delta": "FINAL unverified"}
+            ]
+            if len(attempts) == 2:
+                packets.append(
+                    {
+                        "type": "response.completed",
+                        "response": {
+                            "status": "completed",
+                            "output": [
+                                {
+                                    "type": "message",
+                                    "content": [
+                                        {
+                                            "type": "output_text",
+                                            "text": "FINAL verified",
+                                        }
+                                    ],
+                                }
+                            ],
+                        },
+                    }
+                )
+            return httpx.Response(
+                200,
+                text="".join("data: " + json.dumps(x) + "\n\n" for x in packets)
+                + "data: [DONE]\n",
+            )
+
+        async with httpx.AsyncClient(transport=httpx.MockTransport(serve)) as client:
+            result = await check_answer(
+                client,
+                "m",
+                "goal",
+                [],
+                "",
+                synthesize=True,
+                stream_final=True,
+                event=lambda name, **kw: events.append(name),
+            )
+        self.assertEqual(result, "FINAL verified")
+        self.assertEqual(attempts[0], attempts[1])
+        self.assertTrue(attempts[0]["stream"])
+        self.assertEqual(events.count("synthesis_first_delta"), 2)
+        self.assertEqual(events.count("synthesis_transport_retry"), 1)
+        self.assertEqual(events.count("usage"), 1)
+
     async def test_read_only_retry_never_replays_actions_or_audit(self):
         import httpx
 

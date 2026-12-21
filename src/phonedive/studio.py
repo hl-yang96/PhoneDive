@@ -738,6 +738,7 @@ class Console:
                         images,
                         deliberate=deep,
                         controller=bool(slow),
+                        stream_final=mode == "api",
                         event=self.event,
                     )
 
@@ -753,6 +754,7 @@ class Console:
                         deliberate=True,
                         closeout=True,
                         controller=bool(slow),
+                        stream_final=mode == "api",
                         event=self.event,
                     )
 
