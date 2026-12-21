@@ -652,6 +652,7 @@ async def run(
     on_evidence=None,
     closeout=None,
     deadline=None,
+    visual_evidence=False,
 ):
     """Only the consumer can inject. Each generation owns a private bounded queue."""
     if tracks and (mode != "duplex" or not reviewer or hedge_after):
@@ -1418,7 +1419,13 @@ async def run(
                     parents.clear()
                 if (
                     reviewer
-                    and note
+                    # Command-only visual actors cannot supply notes. Retain
+                    # only audited pre-action frames after confirmed navigation.
+                    # Never include waits, rejected commands or text entry.
+                    and (
+                        note
+                        or (visual_evidence and cmd.split()[0] in ("T", "B", "N", "P"))
+                    )
                     and (
                         not sources
                         or not same_evidence(grid(sources[-1]), grid(origin.image))

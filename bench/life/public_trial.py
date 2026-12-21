@@ -24,6 +24,8 @@ from .flash import MODELS, Flash
 
 
 class Driver(StudioDriver):
+    visual_evidence = True
+
     async def observe(self, base):
         frame = await super().observe(base)
         rows = await self.audit

@@ -139,6 +139,39 @@ class ReviewTest(unittest.IsolatedAsyncioTestCase):
         await run(driver, plan, "duplex", 3, lambda *a, **k: None, reviewer=reviewer)
         self.assertEqual(reviewer.await_args.args[2], images)
 
+    async def test_visual_evidence_is_independent_of_action_notes(self):
+        for flag, op, count in [
+            (True, "T 45 78", 2),
+            (False, "T 45 78", 1),
+            (True, "W", 1),
+        ]:
+            driver = AsyncMock()
+            images = [
+                Image.new("RGB", (100, 200), shade) for shade in ("white", "black")
+            ]
+            frames = [
+                Frame(i, time.monotonic(), im, "app") for i, im in enumerate(images)
+            ]
+            driver.observe.side_effect = frames
+            driver.valid.return_value = driver.act.return_value = True
+            driver.latest = Mock(return_value=frames[-1])
+
+            async def plan(im, h, b, command=op):
+                yield "F done;" if h else command + ";"
+
+            reviewer = AsyncMock(return_value="OK")
+            await run(
+                driver,
+                plan,
+                "duplex",
+                3,
+                lambda *a, **k: None,
+                reviewer=reviewer,
+                visual_evidence=flag,
+            )
+            self.assertEqual(reviewer.await_args.args[2], images[-count:])
+            self.assertEqual(reviewer.await_args.args[0], [(op, "")])
+
     async def test_final_text_cannot_dispatch(self):
         driver = AsyncMock()
         driver.observe.return_value = Frame(
