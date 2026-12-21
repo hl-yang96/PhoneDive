@@ -270,6 +270,24 @@ def packages(primary, extra=None):
     return apps
 
 
+class Findings:
+    """Task-local data, never persisted by Studio or returned as commands."""
+
+    def __init__(self):
+        self.items = {}
+
+    def add(self, index, note):
+        clean = " ".join(note.split())
+        if clean:
+            self.items.setdefault(clean, index)
+
+    def incomplete(self, reason):
+        if not self.items:
+            return reason
+        rows = [f"第 {i} 步 · {note}" for note, i in self.items.items()]
+        return reason + "\n\n任务未完成。以下是模型摘录，未经最终核验。\n" + "\n".join(rows)
+
+
 class Console:
     def __init__(self, p, v, page, tool, companion=None):
         self.apps = packages(p.package, companion)
@@ -479,6 +497,7 @@ class Console:
         dev.page_backend = "adb"
         status = "已停止"
         result = "任务已取消"
+        findings = Findings()
         try:
             if (
                 mode == "api"
@@ -577,6 +596,7 @@ class Console:
                             handoff=use_api,
                             collect=use_api,
                             tracks=tracks,
+                            on_evidence=findings.add,
                         ),
                         self.timeout,
                     )
@@ -586,6 +606,8 @@ class Console:
                 result = answer[2:] if answer.startswith(("F ", "X ")) else answer
                 if answer.startswith("F "):
                     status = "已完成"
+                elif answer.startswith("X "):
+                    result = findings.incomplete(result)
         except asyncio.CancelledError:
             pass
         except (
@@ -627,6 +649,8 @@ class Console:
                 if "Codex CLI" in msg or isinstance(exc, httpx.HTTPError)
                 else "请检查前台应用和画面。任务已停止，未重放任何操作。"
             )
+            if msg == "step limit" or isinstance(exc, TimeoutError):
+                result = findings.incomplete("已达到动作或时间上限。")
         finally:
             self.recent = []
             self.pending = None

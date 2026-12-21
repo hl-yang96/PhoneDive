@@ -366,6 +366,9 @@ async def stream(
             "Avoid needless detail visits when lists already provide evidence. Do not open search if a visible direct entry works. "
             "Use !; to send evidence for final verification. W; only while loading. One action per turn. "
             "When an active reservation is marked Reserved, R x y|facts; may tap the visible back/close control instead of B. "
+            "Do not drop other stages if a nonessential filter, date picker or secondary detail is unavailable. "
+            "Record what the source actually shows and what could not be verified, then move on. "
+            "If an earlier stage is infeasible, inspect the remaining independent requirements. "
             "Keep exact names from lists. For separate apps, use A directly when the current subgoal is met, without rewinding."
         )
         request.prepare(body, task, history)
@@ -500,6 +503,7 @@ async def run(
     handoff=False,
     collect=False,
     tracks=None,
+    on_evidence=None,
 ):
     """Only the consumer can inject. Each generation owns a private bounded queue."""
     if tracks and (mode != "duplex" or not reviewer or hedge_after):
@@ -956,6 +960,10 @@ async def run(
                             "evidence interrupted after navigation, do not replay"
                         )
                 history.append((cmd, note))
+                if on_evidence and note and cmd[0] in "TBPNAR" and not automatic:
+                    # Only data attached to committed observations. Do not
+                    # forward transient hints, drafts or rejected operations.
+                    on_evidence(applied, note)
                 if tracks:
                     tracks.commit(origin, history)
                 if explicit_return:

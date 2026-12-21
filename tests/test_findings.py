@@ -1,0 +1,46 @@
+import time
+import unittest
+from unittest.mock import AsyncMock, Mock
+
+from PIL import Image
+
+from phonedive.duplex import Frame, run
+from phonedive.studio import Findings
+from phonedive.tracks import planner_context
+
+
+class FindingsTest(unittest.IsolatedAsyncioTestCase):
+    async def test_committed_data_only(self):
+        for accepted in (True, False):
+            frame = Frame(1, time.monotonic(), Image.new("RGB", (200, 400)), "app")
+            driver = Mock()
+            driver.observe = AsyncMock(return_value=frame)
+            driver.latest.return_value = frame
+            driver.act = AsyncMock(return_value=accepted)
+            driver.settle = AsyncMock()
+            output = iter(["T 80 120|sample;", "X blocked;"])
+
+            async def plan(*args):
+                yield next(output)
+
+            findings = Findings()
+            ans = await run(driver, plan, "duplex", 4, Mock(), on_evidence=findings.add)
+            self.assertEqual(ans, "X blocked")
+            self.assertEqual(findings.items, {"sample": 1} if accepted else {})
+            driver.act.assert_awaited_once()
+
+    def test_partial_label_and_dedup(self):
+        items = Findings()
+        self.assertEqual(items.incomplete("stop"), "stop")
+        items.add(1, "sample")
+        items.add(2, "  sample ")
+        out = items.incomplete("stop")
+        self.assertEqual(out.count("sample"), 1)
+        self.assertIn("未经最终核验", out)
+        self.assertIn("第 1 步", out)
+        self.assertFalse(Findings().items)
+
+    def test_planner_keeps_older_evidence_and_bounds_history(self):
+        history = [("Withheld", "discard"), ("B", "fact")] + [("N", "")] * 25
+        self.assertEqual(planner_context(history), [("B", "fact")] + history[-18:])
+        self.assertEqual(len(planner_context([("P", "fact")] * 40)), 30)
