@@ -128,6 +128,29 @@ def fixed_tab(a, b, cmd):
     return all(hi < 36 for _, hi in diff.reduce(3).getextrema())
 
 
+def stable_page_body(a, b):
+    """Bounded next-page drag stays below 40% even with the top carousel moving."""
+    if (
+        not a.window
+        or a.window != b.window
+        or a.image.size != b.image.size
+        or a.seq > b.seq
+        or a.stamp >= b.stamp
+        or a.image.height < 400
+    ):
+        return False
+    from PIL import ImageStat
+
+    old, new = grid(a.image), grid(b.image)
+    body = (0, round(old.height * 0.33), old.width, old.height)
+    panel = old.crop(body)
+    return (
+        delta(old, new) <= 0.30
+        and ImageStat.Stat(panel).stddev[0] > 14
+        and delta(panel, new.crop(body)) < 0.0008
+    )
+
+
 def stable_form(a, b, cmd):
     """An unchanged, populated centre panel with motion only outside it."""
     if (
@@ -431,6 +454,25 @@ class Android:
                     self.event("animated_back")
                     return True
         valid = time.monotonic() - f.stamp < ttl and not changed(f, new, cmd)
+        if (
+            not valid
+            and cmd == "N"
+            and self.page_backend == "bounded"
+            and self.pending_resume is None
+            and not getattr(self, "supervised_cart", False)
+            and time.monotonic() - f.stamp < ttl
+            and stable_page_body(f, new)
+        ):
+            rows = await asyncio.to_thread(inspect_screen, new.image, self.tool)
+            protect(rows, cmd)
+            last = await asyncio.to_thread(self.fresh)
+            if (
+                time.monotonic() - f.stamp < ttl
+                and stable_page_body(f, last)
+                and stable_page_body(new, last)
+            ):
+                self.event("page_revalidated")
+                valid = True
         tab = not valid and fixed_tab(f, new, cmd)
         dual = not valid and isolated_banner(f, new, cmd, dual=True)
         header = not valid and isolated_banner(f, new, cmd)
@@ -498,7 +540,11 @@ class Android:
                     else "header_revalidated"
                 )
                 new, valid = last, True
-        if not valid and cmd.startswith("T ") and self.pending_resume is None:
+        if (
+            not valid
+            and (cmd.startswith("T ") or cmd in ("N", "P"))
+            and self.pending_resume is None
+        ):
             self.stale_before_dispatch = True
             self.event(
                 "stale_target",

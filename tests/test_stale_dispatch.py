@@ -233,3 +233,18 @@ class FormTest(unittest.TestCase):
         self.assertFalse(stable_form(a, b, "T 500 100"))
         ImageDraw.Draw(b.image).point((502, 318), fill="red")
         self.assertFalse(stable_form(a, b, cmd))
+
+    def test_page_needs_static_populated_body(self):
+        from PIL import ImageDraw
+
+        from phonedive.agent import stable_page_body
+
+        a = Image.new("RGB", (288, 576), "white")
+        ImageDraw.Draw(a).rectangle((10, 260, 200, 305), fill="black")
+        b = a.copy()
+        ImageDraw.Draw(b).rectangle((0, 32, 287, 162), fill="black")
+        old = Frame(1, 1, a, "detail")
+        self.assertTrue(stable_page_body(old, Frame(2, 2, b, "detail")))
+        self.assertFalse(stable_page_body(old, Frame(2, 2, b, "modal")))
+        ImageDraw.Draw(b).rectangle((42, 422, 76, 432), fill="red")
+        self.assertFalse(stable_page_body(old, Frame(2, 2, b, "detail")))

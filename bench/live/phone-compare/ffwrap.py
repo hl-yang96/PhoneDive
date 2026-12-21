@@ -148,7 +148,7 @@ async def runff(dev, client, model, task, log, *, life=False):
             stale = (
                 not ok
                 and life
-                and v == "click"
+                and v in ("click", "scroll")
                 and dev.stale_before_dispatch
                 and not dev.supervised_cart
                 and frame.stamp > before.stamp
