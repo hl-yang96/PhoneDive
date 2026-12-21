@@ -1036,14 +1036,28 @@ class Tracks:
         if self.strategy and getattr(self.driver, "dispatch_veto", None) == self.veto:
             self.driver.dispatch_veto = None
         self.discard_preview()
-        if self.strategy:
-            await self.strategy.close()
-        jobs = list(self.work)
-        for job in jobs:
-            job.cancel()
-        await asyncio.gather(*jobs, return_exceptions=True)
-        if self.continuation:
-            await self.continuation.close()
-        self.journal.clear()
-        self.last_prediction = self.feedback = None
-        self.candidate = self.turn = self.wait = None
+
+        async def close_actor():
+            jobs = list(self.work)
+            for job in jobs:
+                job.cancel()
+            await asyncio.gather(*jobs, return_exceptions=True)
+            if self.continuation:
+                await self.continuation.close()
+
+        # Drain each lane's readers before its own socket. Neither handshake
+        # depends on the other, and both must finish even on transport failure.
+        try:
+            if self.strategy:
+                results = await asyncio.gather(
+                    self.strategy.close(), close_actor(), return_exceptions=True
+                )
+                for result in results:
+                    if isinstance(result, BaseException):
+                        raise result
+            else:
+                await close_actor()
+        finally:
+            self.journal.clear()
+            self.last_prediction = self.feedback = None
+            self.candidate = self.turn = self.wait = None

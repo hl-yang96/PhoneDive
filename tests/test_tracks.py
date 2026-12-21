@@ -40,6 +40,33 @@ class TrackTests(unittest.IsolatedAsyncioTestCase):
         self.tr.turn = turn
         return body["input"]
 
+    async def test_lane_shutdown_overlaps_and_drains_on_failure(self):
+        started = asyncio.Event()
+        closed = asyncio.Event()
+
+        async def planner_close():
+            await started.wait()
+            closed.set()
+
+        async def actor_close():
+            started.set()
+            raise OSError("transport")
+
+        tr = Tracks(
+            None,
+            "model",
+            "task",
+            self.driver,
+            self.log,
+            continuation=SimpleNamespace(close=actor_close),
+            planner_continuation=SimpleNamespace(close=planner_close),
+        )
+        tr.journal.append("private")
+        with self.assertRaises(OSError):
+            await asyncio.wait_for(tr.close(), 1)
+        self.assertTrue(closed.is_set())
+        self.assertFalse(tr.journal)
+
     def test_commit_and_compact(self):
         history = []
         first = self.prepare(self.frame, [("Reserved", "temporary context")])
