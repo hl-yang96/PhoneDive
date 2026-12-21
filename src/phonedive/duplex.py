@@ -801,7 +801,7 @@ async def run(
                         log("cancel", reason="visual_drift", seq=current.seq)
                         producer.cancel()
                         if tracks and tracks.turn:
-                            tracks.active.cancel()
+                            tracks.revoke(tracks.active)
                         await driver.settle()
                         break
                     continue
@@ -837,7 +837,7 @@ async def run(
                 if tracks and tracks.turn and tracks.turn.review_only:
                     if cmd not in ("!", "F ready") and not cmd.startswith("X "):
                         log("discard", reason="preview_requires_review")
-                        tracks.active.cancel()
+                        tracks.revoke(tracks.active)
                         break
                     if not cmd.startswith("X "):
                         log("preview_review_accepted", request=tracks.turn.serial)

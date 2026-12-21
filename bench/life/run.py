@@ -55,6 +55,10 @@ class Life(Real):
                 return frame
 
         class Runner(Console):
+            # Count real usage for discarded model calls when possible. A
+            # single detached reader can finish, but never issue a command.
+            meter_retired = True
+
             def event(self, kind, **fields):
                 log(kind, **fields)
                 super().event(kind, **fields)

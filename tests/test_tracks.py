@@ -356,6 +356,45 @@ class TrackTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(s.peek(), "")
             self.assertEqual(self.events[-1][0], "strategy_stale")
 
+    async def test_retired_request_can_only_deliver_usage(self):
+        release = asyncio.Event()
+        started = asyncio.Event()
+
+        async def plan(im, history, batch, req):
+            if req.serial == 1:
+                started.set()
+                await release.wait()
+                yield "T 80 90;"
+                self.log("usage", request=req.serial)
+            else:
+                yield "!;"
+
+        self.tr.meter_retired = True
+        req = self.tr.request(self.frame, [])
+        stream, job = self.tr.pump(plan, req, [])
+        await started.wait()
+        await stream.aclose()
+        self.tr.revoke(job)
+        current = await self.tr.consume(plan, self.next, [], False)
+        self.assertEqual(await anext(current), "!;")
+        release.set()
+        await job
+        self.assertEqual(self.events[-1], ("usage", {"request": 1}))
+        self.assertEqual(self.tr.turn.serial, 2)
+        self.assertEqual(self.tr.journal, [])
+
+    async def test_revoke_is_bounded_and_shutdown_cancels_readers(self):
+        sleeper = asyncio.Event()
+        jobs = [self.tr.launch(sleeper.wait()) for _ in range(3)]
+        self.tr.revoke(jobs[0])
+        self.tr.meter_retired = True
+        self.tr.revoke(jobs[1])
+        self.tr.revoke(jobs[2])
+        await asyncio.sleep(0)
+        self.assertEqual([j.cancelled() for j in jobs], [True, False, True])
+        await self.tr.close()
+        self.assertTrue(jobs[1].cancelled())
+
     def test_budget_tracks_speculation_without_modifying_history(self):
         self.tr.budget = (24, 35, time.monotonic() + 480)
         msg = self.prepare(self.frame, [])

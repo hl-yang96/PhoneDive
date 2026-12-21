@@ -230,6 +230,7 @@ class Tracks:
         slow=True,
         early=True,
         planner_model=None,
+        meter_retired=False,
     ):
         self.driver, self.event = driver, event
         self.scout = None
@@ -245,6 +246,8 @@ class Tracks:
         self.serial = 0
         self.turn = None
         self.work = set()
+        self.meter_retired = meter_retired
+        self.retired = None
         self.candidate = None
         self.wait = None
         self.idle_count = 0
@@ -418,6 +421,24 @@ class Tracks:
 
         self.scout = self.launch(scout())
 
+    def revoke(self, job):
+        """The caller has dropped the consumer. Only wait for usage in metered trials."""
+        if job.done():
+            return
+        if (
+            not self.meter_retired
+            or self.done
+            or (self.retired and not self.retired.done())
+        ):
+            job.cancel()
+            return
+        # One reader can finish in the third worker while actor and strategy
+        # continue. Do not retry it or hand its output back to the controller.
+        self.retired = job
+        self.event("meter_retired")
+        timer = asyncio.get_running_loop().call_later(8, job.cancel)
+        job.add_done_callback(lambda _: timer.cancel())
+
     def discard_preview(self):
         self.driver.on_motion = None
         if self.scout:
@@ -426,7 +447,7 @@ class Tracks:
                 self.scout.exception()
             self.scout = None
         if self.candidate:
-            self.candidate[2].cancel()
+            self.revoke(self.candidate[2])
             self.candidate = None
 
     async def consume(self, planner, frame, history, skip):
@@ -485,7 +506,7 @@ class Tracks:
                 self.turn = req
                 self.active = job
                 return source
-            job.cancel()
+            self.revoke(job)
             self.event("preview_miss", request=req.serial, reason=reason)
         if not skip:
             self.turn = self.request(frame, history)

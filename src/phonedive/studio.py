@@ -296,6 +296,8 @@ class Findings:
 
 
 class Console:
+    meter_retired = False
+
     def __init__(self, p, v, page, tool, companion=None):
         self.apps = packages(p.package, companion)
         self.steps = 100
@@ -540,6 +542,7 @@ class Console:
                         query,
                         dev,
                         self.event,
+                        meter_retired=self.meter_retired,
                         planner_model=os.getenv("PHONEDIVE_PLANNER_MODEL", "").strip(),
                         limit=int(os.getenv("PHONEDIVE_WINDOW", "3")),
                         slow=engine not in ("memory", "early"),
