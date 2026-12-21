@@ -26,6 +26,17 @@ class ReadinessTest(unittest.IsolatedAsyncioTestCase):
         self.assertFalse(placeholders(self.text))
         self.assertFalse(placeholders(Image.new("RGB", (144, 288), "white")))
 
+    def test_irregular_skeleton_versus_price_rows(self):
+        im = Image.new("L", (144, 288), 255)
+        draw = ImageDraw.Draw(im)
+        for i in range(12):
+            y = 40 + 16 * i
+            draw.rectangle((10, y, 48 + i, y + 4), fill=235)
+        self.assertTrue(placeholders(im))
+        for i in range(12):
+            draw.text((12, 37 + 16 * i), "50", fill=20)
+        self.assertFalse(placeholders(im))
+
     async def test_rechecks_after_loading_or_deadline(self):
         before = Frame(5, time.monotonic(), self.sheet, "app")
         after = Frame(6, time.monotonic(), self.text, "app")

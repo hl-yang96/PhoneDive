@@ -79,6 +79,68 @@ class TrackTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(len(self.prepare(self.next, [])), 1)
         self.assertEqual(self.tr.journal, [])
 
+    async def test_phase_delivery_after_evidence_and_boundaries(self):
+        now = [0]
+        response = [
+            "DONE old\nNOW quote\nOPEN cost\nNEXT Compare totals then verify gaps"
+        ]
+
+        async def respond(request):
+            return httpx.Response(
+                200,
+                json={
+                    "status": "completed",
+                    "output": [
+                        {
+                            "type": "message",
+                            "content": [{"type": "output_text", "text": response[0]}],
+                        }
+                    ],
+                },
+            )
+
+        async with httpx.AsyncClient(transport=httpx.MockTransport(respond)) as c:
+            s = self.tr.strategy = Strategy(
+                c, "model", "task", self.log, lambda: now[0]
+            )
+            s.progress = "updated"
+            s.advance()
+            now[0] = 12
+            await s.plan(0, 0, [], "allowed")
+            self.assertEqual(s.progress, "updated")
+            self.assertFalse(s.peek())
+            self.assertFalse(s.phase("different")[0])
+            s.stamp = now[0]
+            body = self.prepare(self.frame, [])
+            self.assertIn("Compare totals", body[-1]["content"][0]["text"])
+            self.assertEqual(self.events[-1][1]["objective_id"], 1)
+            s.advance()
+            self.assertFalse(self.tr.expired())
+            now[0] = 29
+            self.assertTrue(s.phase("allowed")[0])
+            now[0] = 31
+            self.assertFalse(s.phase("allowed")[0])
+            await s.plan(s.revision, 31, [], "allowed")
+            for _ in range(3):
+                s.advance()
+            self.assertTrue(s.phase("allowed")[0])
+            s.advance()
+            self.assertFalse(s.phase("allowed")[0])
+            rev = s.revision
+            await s.plan(rev, 31, [], "allowed")
+            s.advance(boundary=True)
+            await s.plan(rev, 31, [], "allowed")
+            self.assertFalse(s.phase("allowed")[0])
+            self.assertEqual(self.events[-1][0], "strategy_stale")
+            rev = s.revision
+            s.advance()
+            response[0] = "DONE old\nNOW quote\nOPEN cost\nNEXT REVIEW"
+            await s.plan(rev, 31, [], "allowed")
+            self.assertFalse(s.review or s.peek() or s.phase("allowed")[0])
+            response[0] = "STOP"
+            await s.plan(rev, 31, [], "allowed")
+            self.assertTrue(s.halted)
+
     async def test_slow_suggestion(self):
         clock = [0]
         gate = asyncio.Event()

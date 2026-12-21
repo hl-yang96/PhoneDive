@@ -1,6 +1,7 @@
 import asyncio
 import io
 import json
+import time
 
 from freefall.act.events import HeldState
 from freefall.act.executor import ExecResult
@@ -17,7 +18,9 @@ from freefall.types import DisplayGeometry, Frame
 from phonedive.duplex import changed
 
 
-async def runff(dev, client, model, task, log, *, life=False):
+async def runff(dev, client, model, task, log, *, life=False, deadline=None):
+    from mobile_input import ActionFence, with_clock
+
     from phonedive.tracks import usage
 
     clock = SessionClock()
@@ -51,6 +54,7 @@ async def runff(dev, client, model, task, log, *, life=False):
         supports_audio_in = False
 
         async def stream(self, messages, *, images=(), tools=(), max_tokens=800):
+            fence = ActionFence() if deadline and self.lane == "actor" else None
             self.timing = StreamTiming()
             log("request", lane=self.lane)
             data = {
@@ -59,7 +63,9 @@ async def runff(dev, client, model, task, log, *, life=False):
                 "store": False,
                 "stream": True,
                 "max_output_tokens": max_tokens,
-                "input": inputs(messages, images),
+                "input": with_clock(
+                    inputs(messages, images), deadline if self.lane == "actor" else None
+                ),
             }
             async with client.stream(
                 "POST", "https://api.openai.com/v1/responses", json=data
@@ -74,28 +80,51 @@ async def runff(dev, client, model, task, log, *, life=False):
                         if not self.timing.first_token_at:
                             log("first_token")
                         self.timing.mark_token()
-                        yield e["delta"]
+                        delta = fence.feed(e["delta"]) if fence else e["delta"]
+                        if delta:
+                            yield delta
                     elif e["type"] == "response.completed":
                         usage(log, self.lane, e.get("response", {}))
+                        if fence and fence.discarded:
+                            log("stale_tail_dropped")
                         self.timing.mark_done()
                         return
                 raise RuntimeError("incomplete provider response")
 
     class PhoneBrain(Brain):
+        async def _finalize(self, cmd, assessed):
+            initial = assessed.action
+            verdict = await super()._finalize(cmd, assessed)
+            if verdict.action != "allow":
+                log("ff_refusal", op=cmd.verb, initial=initial, risk=verdict.risk)
+            return verdict
+
+        async def _verify_done(self, summary):
+            # A single last frame cannot attest to the entire cross-app report.
+            # Keep the final response explicitly unverified at the write deadline.
+            if deadline and deadline - time.monotonic() <= 90:
+                self._verify_held = None
+                return None
+            return await super()._verify_done(summary)
+
         def _stop_on_refused(self, cmd, why):
             # Match server/dispatch.py for an unposted stale_target only.
             # The sink already pushed a new audited observation. Drop the
             # remainder of this turn, including any premature done.
             if (
                 life
-                and why == f"{cmd.verb} failed: stale_target"
+                and why
+                in (f"{cmd.verb} failed: stale_target", "open failed: unknown app")
                 and cmd.verb in ("click", "type", "press", "scroll", "open")
             ):
                 self._done_summary = None
                 self._refused_turn = True
                 self.interrupt("command rejected")
                 self.feedback.append(
-                    "Command not posted. Decide again on the new frame."
+                    "Command not posted. Use open with one of these exact packages: "
+                    + ", ".join(dev.apps)
+                    if why == "open failed: unknown app"
+                    else "Command not posted. Decide again on the new frame."
                 )
                 log("ff_reobserve")
                 return
@@ -132,7 +161,14 @@ async def runff(dev, client, model, task, log, *, life=False):
             elif life and v in ("type", "open"):
                 from mobile_input import convert
 
-                c = convert(v, a["text"], dev.apps)
+                try:
+                    c = convert(v, a["text"], dev.apps)
+                except ValueError:
+                    if v != "open" or not deadline:
+                        raise
+                    log("ff_unknown_app")
+                    await observe()
+                    return ExecResult(cmd, error="unknown app")
             elif v == "wait":
                 c = "W"
                 await asyncio.sleep(min(2, a["ms"] / 1000))
@@ -148,7 +184,7 @@ async def runff(dev, client, model, task, log, *, life=False):
             stale = (
                 not ok
                 and life
-                and v in ("click", "scroll")
+                and v in ("click", "scroll", "press")
                 and dev.stale_before_dispatch
                 and not dev.supervised_cart
                 and frame.stamp > before.stamp
@@ -161,21 +197,47 @@ async def runff(dev, client, model, task, log, *, life=False):
             )
 
     await observe()
+
     # The offline keyword decider cannot see what a pixel tap targets.
     # Use the upstream visual classifier for live life tasks. Preserve
     # upstream thresholds and denials, including all confirmation stops.
+    class PhoneGate(SafetyGate):
+        async def assess(self, cmd, ref=None, context="", **kw):
+            # Upstream asks for focus metadata when typing a space. Supply
+            # actual Android focus, never a synthetic permission or verdict.
+            if (
+                deadline
+                and cmd.verb == "type"
+                and " " in cmd.args["text"]
+                and cmd.args["text"].isprintable()
+                and not kw.get("targets")
+                and ref is key
+            ):
+                from mobile_input import search_focus
+
+                raw = await asyncio.to_thread(
+                    dev.p.adb, "exec-out", "uiautomator", "dump", "/dev/tty"
+                )
+                target = search_focus(raw, dev.p.package, dev.p.display[1])
+                if target and await asyncio.to_thread(dev.focus) == frame.window:
+                    kw["targets"] = [target]
+                    log("ff_focus_verified")
+            return await super().assess(cmd, ref, context, **kw)
+
     safety = Provider()
     safety.lane = "safety"
     gate = (
-        SafetyGate(StructuredDecider(safety), live=True, timeout_s=16)
+        PhoneGate(StructuredDecider(safety), live=True, timeout_s=16)
         if life
         else SafetyGate(live=True)
     )
+    verifier = Provider()
+    verifier.lane = "verifier"
     brain = PhoneBrain(
         provider=Provider(),
         ring=ring,
         executor=Sink(),
-        decider=None,
+        decider=StructuredDecider(verifier) if deadline else None,
         clock=clock,
         gate=gate,
         killswitch=ks,
@@ -186,7 +248,7 @@ async def runff(dev, client, model, task, log, *, life=False):
             coordinate_space="pixels",
             max_turns=100 if life else 32,
             max_seconds=1200 if life else 155,
-            verify_done=False,
+            verify_done=bool(deadline),
             early_done_threshold=None,
         ),
         printer=lambda msg: None,
@@ -195,5 +257,22 @@ async def runff(dev, client, model, task, log, *, life=False):
         task
         + '\nYou control the Android phone image directly. Use click X Y, press escape for Android Back, scroll X Y 0 DY for one page, wait, note "facts" before leaving details, and done "full final answer". Only the specified phone inputs. Output only one mobile command per turn. Never combine a tap with typing. Reobserve after each navigation. Coordinates are screenshot pixels.'
     )
+    if result.status == "error":
+        safe_errors = (
+            "protected action",
+            "verification required",
+            "input focus changed",
+            "bounds",
+            "unexpected app or overlay",
+            "two pages without progress",
+            "search input unconfirmed",
+            "screen did not settle",
+            "not an authorized input",
+            "invalid command",
+        )
+        reason = next((k for k in safe_errors if k in str(result.error)), "unknown")
+        log("ff_error", reason=reason)
+        if reason == "verification required":
+            raise RuntimeError(reason)
     log("ff_result", status=result.status, turns=result.turns)
     return result.status + " " + result.summary

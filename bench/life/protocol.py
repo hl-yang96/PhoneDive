@@ -25,3 +25,50 @@ def prompt(case, places):
         + "\n验收项："
         + "、".join(spec["checks"])
     )
+
+
+PAIRED_CHECKS = {
+    "rental": TASKS["rental"]["checks"],
+    "date": [
+        "两家候选影院及折中依据",
+        "指定电影、日期、分店一致",
+        "晚场开场时刻和票价条件",
+        "甲出发地及影院终点核实",
+        "甲路线、换乘、时长",
+        "乙出发地及影院终点核实",
+        "乙路线、换乘、时长",
+        "不同交通方案的比较",
+        "18点出发、预计到达、两人余量",
+        "最终取舍、时段依据及风险",
+    ],
+}
+
+
+def paired_prompt(case, places, *, unavailable=()):
+    """Short, phone-only tasks. The same brief is used for every controller."""
+    if case == "rental":
+        apps = ["ctrip.android.view", "com.sankuai.meituan", "com.Qunar"]
+        task = (
+            TASKS[case]["goal"]
+            + "可用平台仅携程、美团、去哪儿，携程和去哪儿均已预填取还条件，请核对两边实际显示后比较，争取三平台覆盖。尽早核对第二来源，遇普通登录门槛不登录，换可公开查询的平台。最高保障可据基础合计加三天差价估算，必须标明非最终价。"
+        )
+    elif case == "date":
+        apps = ["com.sankuai.movie", "com.autonavi.minimap"]
+        task = (
+            "2026年12月22日周二在北京，两人18:00分别从{origin_a}和{origin_b}下班，去看《复仇者联盟5》。选折中且两人都赶得上的影院和场次，比较两家候选影院。查猫眼具体分店、片名、日期、开场和价格条件。若未找到指定电影的有效排片，注明查询范围，另选有排片的影片做明确标注的替代方案，仍需完成交通部分。用高德核实两人各自到推荐影院的路线，分别比较地铁或打车等不同方案，给出换乘、用时、到达时间和进场余量。可以用当前地图估时加高峰缓冲并标明依据。不需要晚餐和回家路线。"
+        ).format(**places)
+    else:
+        raise ValueError("Only rental and date are paired tasks")
+    if unavailable:
+        if case != "rental" or set(unavailable) != {"com.sankuai.meituan"}:
+            raise ValueError("Only the verified Meituan challenge is supported")
+        apps.remove("com.sankuai.meituan")
+        task = task.replace(
+            "争取三平台覆盖",
+            "本轮美团已触发验证，禁止进入，核查携程和去哪儿并在结论标明美团未查",
+        )
+    return (
+        apps,
+        task
+        + " 全程5分钟，约3分半停止探索并整理中文答复。先覆盖各任务环节，再补充细节。不在同一界面反复尝试。只查公开信息，禁止登录、授权、领券、预订、下单、选座、付款或开始导航，勿使用搜索历史捷径。出现验证或风险立即停止操作。不可核实的条件请写明，按已有证据交付，切勿编造。",
+    )

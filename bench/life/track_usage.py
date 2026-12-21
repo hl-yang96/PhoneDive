@@ -1,6 +1,7 @@
 """Measure planner delivery and retries without printing prompt contents."""
 
 import argparse
+import itertools
 import json
 from collections import Counter
 from pathlib import Path
@@ -14,10 +15,16 @@ def analyze(events):
         or events[-1]["event"] != "end"
     ):
         raise ValueError("Expected a finished PhoneDive run")
-    if any(a["t"] > b["t"] for a, b in zip(events, events[1:])):
+    if any(a["t"] > b["t"] for a, b in itertools.pairwise(events)):
         raise ValueError("Out of order events")
     tally = Counter(e["event"] for e in events)
     sends = [e for e in events if e["event"] == "send"]
+    objectives = {
+        e["objective_id"]
+        for e in events
+        if e["event"] == "strategy_ready" and e.get("objective_id") is not None
+    }
+    delivered = {e.get("objective_id") for e in sends} & objectives
     active = {}
     waits = Counter()
     spent = Counter()
@@ -40,6 +47,12 @@ def analyze(events):
         "with_advice": sum(bool(e.get("planned")) for e in sends),
         "with_progress": sum(e["memory"] for e in sends)
         if sends and all("memory" in e for e in sends)
+        else None,
+        "phase_plans": len(objectives)
+        if any("objective_id" in e for e in events)
+        else None,
+        "distinct_phase_plans_sent": len(delivered)
+        if any("objective_id" in e for e in events)
         else None,
         "plans": tally["strategy_start"],
         "plans_ready": tally["strategy_ready"],

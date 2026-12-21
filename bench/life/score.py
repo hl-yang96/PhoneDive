@@ -3,9 +3,9 @@
 from math import isfinite
 
 if __package__:
-    from .protocol import TASKS
+    from .protocol import PAIRED_CHECKS, TASKS
 else:
-    from protocol import TASKS
+    from protocol import PAIRED_CHECKS, TASKS
 
 THRESHOLD = 80
 TOLERANCE = 5
@@ -20,7 +20,11 @@ def grade(row, review):
     if review["reason"] in {"adapter_error", "device_error"}:
         result["verdict"] = review["reason"]
         return result
-    size = len(TASKS[row["case"]]["checks"])
+    size = len(
+        PAIRED_CHECKS[row["case"]]
+        if row.get("protocol") == "paired-300-v1"
+        else TASKS[row["case"]]["checks"]
+    )
     marks = review["items"]
     if len(marks) != size:
         raise ValueError("Wrong checklist length")
@@ -84,12 +88,12 @@ def pair(a, b):
             raise ValueError("Non-positive measurement")
         return [round(100 * min(x, y) / v, 1) for v in (x, y)]
 
-    result = dict(
-        runs=[a["run"], b["run"]],
-        latency=relative(a["elapsed_s"], b["elapsed_s"]),
-        speedup=round(a["elapsed_s"] / b["elapsed_s"], 3),
-        token_cost=None,
-    )
+    result = {
+        "runs": [a["run"], b["run"]],
+        "latency": relative(a["elapsed_s"], b["elapsed_s"]),
+        "speedup": round(a["elapsed_s"] / b["elapsed_s"], 3),
+        "token_cost": None,
+    }
     if (
         a.get("model")
         and a["model"] == b.get("model")

@@ -12,6 +12,17 @@ def placeholders(image):
     gray = (pixels > 220) & (pixels < 251)
     continuous = gray & (np.abs(np.diff(pixels, prepend=0, axis=1)) < 4)
     bars = np.flatnonzero(continuous.sum(axis=1) >= 45)
+    # Dense loading lists: gray skeleton rows can have variable widths and
+    # spacing. Count multiple light bands with no glyphs across the viewport.
+    light = pixels[11:239]
+    blank = (light.min(axis=1) > 205) & (
+        ((light > 222) & (light < 249)).sum(axis=1) > 35
+    )
+    rows = np.flatnonzero(blank)
+    if len(rows) >= 50:
+        stripes = np.split(rows, np.flatnonzero(np.diff(rows) > 1) + 1)
+        if sum(2 <= len(band) <= 16 for band in stripes) >= 10:
+            return True
     if paired_placeholders(pixels):
         return True
     if len(bars) < 8:

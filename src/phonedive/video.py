@@ -15,9 +15,12 @@ import time
 
 
 class Video:
-    def __init__(self, serial, server, size=1080, fps=30, control=False):
+    def __init__(
+        self, serial, server, size=1080, fps=30, control=False, stay_awake=False
+    ):
         if int(size) < 0 or int(fps) <= 0:
             raise ValueError("size must be nonnegative and fps must be positive")
+        self.stay_awake = stay_awake
         self.server = pathlib.Path(server)
         self.serial, self.size, self.fps = serial, int(size), int(fps)
         self._lock = threading.Lock()
@@ -106,6 +109,7 @@ class Video:
                 "scid=%08x" % scid,
                 "tunnel_forward=true",
                 "power_on=false",
+                "stay_awake=" + str(self.stay_awake).lower(),
                 "audio=false",
                 "control=" + str(self.control).lower(),
                 "clipboard_autosync=false",

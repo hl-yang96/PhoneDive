@@ -6,7 +6,9 @@ import os
 import re
 
 
-async def runlinger(dev, client, model, task, log, *, life=False):
+async def runlinger(dev, client, model, task, log, *, life=False, deadline=None):
+    from mobile_input import ActionFence, with_clock
+
     from phonedive.tracks import usage
 
     proc = await asyncio.create_subprocess_exec(
@@ -21,7 +23,11 @@ async def runlinger(dev, client, model, task, log, *, life=False):
     frame = None
     n = 0
 
+    finished = False
+
     async def send(**data):
+        if finished:
+            return
         proc.stdin.write(json.dumps(data).encode() + b"\n")
         await proc.stdin.drain()
 
@@ -56,8 +62,9 @@ async def runlinger(dev, client, model, task, log, *, life=False):
             "store": False,
             "stream": True,
             "max_output_tokens": 3200 if life else 1200,
-            "input": inputs,
+            "input": with_clock(inputs, deadline),
         }
+        fence = ActionFence() if deadline else None
         first = True
         log("request")
         async with client.stream(
@@ -72,12 +79,22 @@ async def runlinger(dev, client, model, task, log, *, life=False):
                     if first:
                         log("first_token")
                         first = False
-                    await send(type="delta", id=obj["id"], text=e["delta"])
+                    delta = fence.feed(e["delta"]) if fence else e["delta"]
+                    if delta:
+                        await send(type="delta", id=obj["id"], text=delta)
                 elif e["type"] == "response.completed":
+                    if fence and fence.discarded:
+                        log("stale_tail_dropped")
                     usage(log, "actor", e.get("response", {}))
                     await send(type="completed", id=obj["id"])
                     return
             raise RuntimeError("incomplete response")
+
+    async def reject(obj, reason):
+        log("linger_reobserve", reason=reason)
+        await send(
+            type="reply", ok=False, id=obj["id"], error=reason, frame=await observe()
+        )
 
     calls = []
     try:
@@ -107,6 +124,9 @@ async def runlinger(dev, client, model, task, log, *, life=False):
             kind = obj["type"]
             if kind == "request":
                 calls.append(asyncio.create_task(ask(obj)))
+            elif kind == "refresh":
+                log("linger_refresh")
+                await send(type="frame", frame=await observe())
             elif kind == "action":
                 if len(obj["cmds"]) != 1:
                     raise RuntimeError("batch denied")
@@ -118,9 +138,7 @@ async def runlinger(dev, client, model, task, log, *, life=False):
                     await send(type="reply", ok=True, id=obj["id"])
                     continue
                 if obj.get("seq") != n:
-                    await send(
-                        type="reply", ok=False, id=obj["id"], error="stale frame"
-                    )
+                    await reject(obj, "stale frame")
                     continue
                 if (
                     v == "click"
@@ -130,24 +148,23 @@ async def runlinger(dev, client, model, task, log, *, life=False):
                     c = f"T {item['target']['x']} {item['target']['y']}"
                 elif v == "press" and item["line"] in ("press esc", "press escape"):
                     c = "B"
-                elif v == "scroll" and int(a[-1]):
-                    c = "N" if int(a[-1]) > 0 else "P"
+                elif v == "scroll" and len(a) == 4 and a[2] == 0 and a[3]:
+                    c = "N" if a[3] > 0 else "P"
                 elif life and v in ("type", "open"):
                     from mobile_input import convert
 
                     if len(a) != 1 or not isinstance(a[0], str):
                         raise ValueError("ambiguous phone input")
-                    c = convert(v, a[0], dev.apps)
+                    try:
+                        c = convert(v, a[0], dev.apps)
+                    except ValueError:
+                        await reject(obj, "invalid phone input")
+                        continue
                 elif v == "wait":
                     c = "W"
                     await asyncio.sleep(min(2, int(a[0]) / 1000))
                 else:
-                    await send(
-                        type="reply",
-                        ok=False,
-                        id=obj["id"],
-                        error="unsupported phone input",
-                    )
+                    await reject(obj, "unsupported phone input")
                     continue
                 ok = await dev.act(frame, c)
                 if ok:
@@ -155,11 +172,21 @@ async def runlinger(dev, client, model, task, log, *, life=False):
                     await dev.settle()
                 await send(type="reply", ok=ok, id=obj["id"], frame=await observe())
             elif kind == "result":
+                finished = True
+                # An upstream parse abort can leave a billed SSE stream.
+                # No more commands can run. Drain for usage while still on the clock.
+                if calls:
+                    done, pending_calls = await asyncio.wait(calls, timeout=8)
+                    for job in done:
+                        job.result()
+                    if pending_calls:
+                        log("receipt_timeout", count=len(pending_calls))
                 log(
                     "linger_result",
                     ok=obj["ok"],
                     error=obj.get("code"),
                     turns=obj.get("turns"),
+                    errors=obj.get("errors"),
                 )
                 return str(obj["ok"]) + " " + str(obj.get("summary"))
             else:

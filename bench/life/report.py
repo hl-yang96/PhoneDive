@@ -136,10 +136,10 @@ def tables(rows, zh):
             tr("### 02 · 桌面与手机控制器", "### 02 · Desktop and mobile controllers"),
             "",
             tr(
-                "|控制器|接入方式|达标题数 / 已测|交付分（约会 / 租车 / 选购）|配对延迟分|实收 token（百万）|",
-                "|Controller|Integration|Passed / tested|Delivery (date / rental / shop)|Matched latency score|Reported tokens (M)|",
+                "|控制器|接入方式|达标题数 / 已测|交付分（约会 / 租车 / 选购）|用时（秒）|配对延迟分|实收 token（百万）|",
+                "|Controller|Integration|Passed / tested|Delivery (date / rental / shop)|Elapsed (s)|Matched latency score|Reported tokens (M)|",
             ),
-            "|---|---|---|---|---|---|",
+            "|---|---|---|---|---|---|---|",
         ]
     )
     for mode, kind in zip(
@@ -156,10 +156,13 @@ def tables(rows, zh):
             if present
             else "—"
         )
-        speed, usage = [], []
+        speed, usage, times = [], [], []
         for name, task, r in zip(labels, tasks, attempts):
             recent = trials(task, mode)
             ref_run = r or (recent[0] if recent else None)
+            if ref_run:
+                label = "" if r and r.get("delivered") else tr(" 中断", " stop")
+                times.append(f"{name} {ref_run['elapsed_s']:.1f}{label}")
             if ref_run and all(
                 ref_run.get(k) is not None for k in ("input_tokens", "output_tokens")
             ):
@@ -190,7 +193,7 @@ def tables(rows, zh):
                         )
         points = " / ".join(f"{r['completion']:g}" if r else "—" for r in attempts)
         lines.append(
-            f"|{NAMES[mode]}|{kind}|{status}|{points}|{'<br>'.join(speed) or '—'}|{'<br>'.join(usage) or '—'}|"
+            f"|{NAMES[mode]}|{kind}|{status}|{points}|{'<br>'.join(times) or '—'}|{'<br>'.join(speed) or '—'}|{'<br>'.join(usage) or '—'}|"
         )
     lines.extend(
         [
@@ -201,8 +204,8 @@ def tables(rows, zh):
             ),
             "",
             tr(
-                "[评分细则](bench/life/README.md) · [逐项记录](bench/life/runs.json)",
-                "[Scoring](bench/life/README.md) · [Per-check records](bench/life/runs.json)",
+                "[528 秒耗时拆解](bench/life/latency.md) · [评分细则](bench/life/README.md) · [逐项记录](bench/life/runs.json)",
+                "[528-second audit](bench/life/latency.md) · [Scoring](bench/life/README.md) · [Per-check records](bench/life/runs.json)",
             ),
             "",
             tr(

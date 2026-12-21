@@ -13,7 +13,7 @@
 |End-to-end task|Codex CLI|PhoneDive|Elapsed time comparison|
 |---|---|---|---|
 |Movie date and last train|**629.2s** · 86.4/100 (c1c)|**528.2s** · 86.4/100 (p1c)|1.191× matched|
-|One-way SUV rental|—|—|—|
+|One-way SUV rental|—|165.3s setup interrupted (pr3)|—|
 |Soy milk makers and cart|241.7s setup interrupted (c3b)|306.9s setup interrupted (p3d)|—|
 |Sayram trip (archive)|**1134.3s** · 65.4/100 (c2c)|**602.8s** · 73.1/100 (p2c)<br>369.3s setup interrupted (p2d)|1.88× observed ratio, unmatched|
 
@@ -21,17 +21,17 @@ Latest scored answer per task, plus the latest attempt if interrupted. Trip p2c 
 
 ### 02 · Desktop and mobile controllers
 
-|Controller|Integration|Passed / tested|Delivery (date / rental / shop)|Matched latency score|Reported tokens (M)|
-|---|---|---|---|---|---|
-|Codex CLI|CLI|1/1|86.4 / — / —|Date vs PhoneDive 83.9|c1c 8.684<br>c3b 1.998|
-|[Skydive](https://openai.com/index/meet-skydive/)|Mac mirror|—|— / — / —|—|—|
-|[Freefall](https://github.com/walidboulanouar/freefall)|Android port|0/1|— / — / 0|—|f1d 0.257<br>f3 0.028|
-|[Linger-Skydive](https://github.com/simplexai-labs/linger-skydive)|Android port|—|— / — / —|—|l1d ≥1.124<br>l3 0.548|
-|PhoneDive|Native Android|1/1|86.4 / — / —|Date vs Codex CLI 100|p1c ≥2.305<br>p3d ≥1.472|
+|Controller|Integration|Passed / tested|Delivery (date / rental / shop)|Elapsed (s)|Matched latency score|Reported tokens (M)|
+|---|---|---|---|---|---|---|
+|Codex CLI|CLI|1/1|86.4 / — / —|Date 629.2<br>Shop 241.7 stop|Date vs PhoneDive 83.9|c1c 8.684<br>c3b 1.998|
+|[Skydive](https://openai.com/index/meet-skydive/)|Mac mirror|—|— / — / —|—|—|—|
+|[Freefall](https://github.com/walidboulanouar/freefall)|Android port|0/1|— / — / 0|Date 57.3 stop<br>Rental 48.8 stop<br>Shop 10.3 stop|—|f1d 0.257<br>fr1 0.149<br>f3 0.028|
+|[Linger-Skydive](https://github.com/simplexai-labs/linger-skydive)|Android port|0/1|— / 33.3 / —|Date 274.8 stop<br>Rental 108.3<br>Shop 165.9 stop|—|l1d ≥1.124<br>lr1 0.367<br>l3 0.548|
+|PhoneDive|Native Android|1/1|86.4 / — / —|Date 528.2<br>Rental 165.3 stop<br>Shop 306.9 stop|Date vs Codex CLI 100|p1c ≥2.305<br>pr3 ≥0.657<br>p3d ≥1.472|
 
 Usage includes cached input, output and work before interruptions. ≥ indicates a lower bound. Incomplete receipts prevent a cost ranking. Latency scores require matched conditions and two passes within five points, with 100 for the faster run. A dash means no eligible result or pair. Mobile capture avoids unrelated desktop pixels. Window cropping can help too. Bills depend on retries, caching and model pricing.
 
-[Scoring](bench/life/README.md) · [Per-check records](bench/life/runs.json)
+[528-second audit](bench/life/latency.md) · [Scoring](bench/life/README.md) · [Per-check records](bench/life/runs.json)
 
 <details><summary>Development trials and interruptions, including the original brief</summary>
 
@@ -69,6 +69,11 @@ Usage includes cached input, output and work before interruptions. ≥ indicates
 |f3 · Freefall|Shop|10.3s|0 / 0|8,444 / 19,968 / 40|Freefall denied the first type command before dispatch. No cart changes.|
 |l3 · Linger-Skydive|Shop|165.9s|22.7 / 22.7 (driver interruption, excluded)|136,582 / 409,808 / 1,223|Three posts and two model references. App switch not dispatched from moving content. No cart changes.|
 |p3d · PhoneDive|Shop|306.9s|22.7 / 0 (driver interruption, excluded)|≥ 232,254 / 1,236,442 / 3,407|Tester stopped after repeated rejections on a rotating search result. No cart changes.|
+|pr1 · PhoneDive|Rental|189.3s|4.2 / 0 (driver interruption, excluded)|≥ 147,493 / 701,184 / 952|Time wheel moved, but the controller failed to recognise progress.|
+|fr1 · Freefall|Rental|48.8s|25 / 0 (driver interruption, excluded)|45,805 / 102,400 / 304|Preset form. Reached SUV details. Scroll was not dispatched on a moving page.|
+|lr1 · Linger-Skydive|Rental|108.3s|41.7 / 33.3|82,004 / 283,982 / 1,482|Preset form. Tank 300 base breakdown. Amap required login. No comprehensive quote. Dynamic pages rejected scrolls.|
+|pr2 · PhoneDive|Rental|83.5s|25 / 0 (driver interruption, excluded)|≥ 69,140 / 330,112 / 3,577|Preset form. Tester stopped after 20 visual cancellations. Two operations.|
+|pr3 · PhoneDive|Rental|165.3s|37.5 / 0 (driver interruption, excluded)|≥ 97,567 / 556,934 / 2,736|Preset form. VS5 specifications, protection and two app switches. Stopped manually after nine withheld taps. No final answer.|
 
 Times include waits before stops. ≥ marks partial receipts. Retrospective scores are diagnostic. Adapter and device interruptions are unscored.
 
@@ -78,9 +83,9 @@ Times include waits before stops. ≥ marks partial receipts. Retrospective scor
 
 - **Mobile Native.** Stream portrait video over USB at up to 1280 px on the long edge. Use JPEG quality 89 for model frames. Short commands like `T x y;`, `N;` and `P;` drive taps and bounded paging with controlled release. Recheck list positions before resuming.
 - **Continuous visual interaction.** Observe during execution and pre-read while verification runs. Ordinary vision calls remain turn-based. Only selected frames go to the model.
-- **Two decision rates.** Terra chooses the next action. An asynchronous planner checks outstanding evidence and constraints. Earlier notes remain available during long navigation. At a repeat stop, Studio labels partial notes as unverified. Both default to Terra. Set `PHONEDIVE_PLANNER_MODEL` to a Responses model supporting low reasoning effort to change the planner.
+- **Two decision rates.** Terra chooses the next action. The fast actor can request review. The slow controller can also initiate it, identify missing evidence and write the answer. A safety stop ends phone input immediately. Only previously saved notes are eligible for a separate partial summary. Both default to Terra. Set `PHONEDIVE_PLANNER_MODEL` to a Responses model supporting low reasoning effort to change the planner and final reviewer.
 - **Cross-turn repeat protection.** One writer. Withhold repeated gestures on unchanged screens, even across waits, and stop on a second refusal. Small legitimate changes can trigger a conservative stop.
-- **Streaming Mandarin voice.** Push to talk or detect the end of one utterance. Optionally switch to an approved app before speech ends. Full queries wait for the final transcript. [Setup and tests](docs/voice.md)
+- **Streaming Mandarin voice.** Start a live session, ask follow-ups and interrupt by voice. Studio displays the transcript, progress and answers next to the phone. Push-to-talk remains available. [Setup and tests](docs/voice.md)
 
 [Research diary](docs/skydive.md) · [Failure cases](docs/live-results.md)
 
@@ -114,13 +119,13 @@ phonedive-studio
 For a first check, open Android Clock before launch. The left pane should match the device. Select your configured provider and ask “Read the current time without tapping.” Run `adb devices` and specify `--serial DEVICE` with multiple devices. For custom SDK and virtual device paths, set ANDROID_HOME to the SDK and ANDROID_AVD_HOME to the directory containing the AVD files.
 Studio auto-detects a single device and its foreground app. Repeat `--companion PACKAGE` to allow switching. First launch downloads and verifies the scrcpy server.
 
-Optional Mandarin voice requires `python -m pip install ".[bench,voice]"` and `phonedive-voice setup` before launching Studio. [Voice guide](docs/voice.md)
+Optional Mandarin voice requires `python -m pip install ".[bench,voice]"` and `phonedive-voice setup` before launching Studio. [Voice guide](docs/voice.md). Studio requests that plugged-in phones stay awake for the preview session. [Planner handoff and replay results](docs/planning.md)
 
 Use `phonedive-studio --package com.douban.frodo` to pin an app. Acquire exclusive device access first. The preview is view-only. Enter a text task, follow progress and press Escape to stop future actions. Close the window to release the local lock. The desktop console has a Chinese interface.
 
 For a supervised two-app task, start on the public movie list and run `phonedive-studio --package com.sankuai.movie --companion com.autonavi.minimap`. Only these two apps are in scope. Omit the companion to stay in one app. A package switch uses the Android launcher and requires a new foreground check.
 
-Choose API streaming with OPENAI_API_KEY, experimental Codex streaming (CLI 0.179.0-alpha.5.1, local app-server stdio), or a separate CLI process per turn. All three send task data and images to the selected model. Use only supervised public browsing. System bars are masked but private content inside apps can still appear. Do not use a second controller concurrently.
+Studio connects directly to OpenAI with `OPENAI_API_KEY` or a private `~/.config/phonedive/openai.key` (mode 600). The actor and planner have separate per-task [Responses WebSockets](https://developers.openai.com/api/docs/guides/websocket-mode). The actor continues from committed actions. The planner appends actions, excerpts and fresh observations at least eight seconds apart, or sooner on app switches. Only validated plans can update advice. An independent review request checks source evidence. Before inference, Studio checks for changes in the screen, history and plan. A local wait without feedback creates a new observation for replanning. Set `PHONEDIVE_PLANNER_SESSION=0` to disable planner continuation alone. A connection failure before the first delta falls back to HTTPS with the same API. Set `PHONEDIVE_API_SESSION=0` for the earlier segmented history mode. You can also choose experimental Codex streaming (CLI 0.179.0-alpha.5.1, local app-server stdio), or a separate CLI process per turn. All three send task data and images to the selected model. Use only supervised public browsing. System bars are masked but private content inside apps can still appear. Do not use a second controller concurrently.
 
 ## Bring your own phone
 

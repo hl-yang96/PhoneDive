@@ -1,0 +1,218 @@
+import asyncio
+import unittest
+from unittest.mock import AsyncMock, Mock, patch
+
+import numpy as np
+
+from phonedive.duplex import action_deadline
+from phonedive.live_voice import LiveSession, Segmenter, classify, decode_live
+from phonedive.studio import Console
+from phonedive.voice import BLOCK
+
+zero = np.zeros(BLOCK, "float32")
+loud = np.full(BLOCK, 0.15, "float32")
+
+
+class SpeechTests(unittest.TestCase):
+    def test_short_task_keeps_execution_time(self):
+        with patch("phonedive.duplex.time.monotonic", return_value=10):
+            self.assertEqual(action_deadline(72, True), 56.5)
+            self.assertEqual(action_deadline(1210, True), 1120)
+            self.assertEqual(action_deadline(72, None), 72)
+
+    def test_boundaries(self):
+        vad = Segmenter()
+        seq = (
+            [loud] * 2
+            + [zero] * 10
+            + [loud] * 4
+            + [zero] * 10
+            + [loud] * 4
+            + [zero] * 16
+        )
+        events = [vad.push(b) for b in seq]
+        self.assertEqual(
+            [k for k, _ in events if k not in ("idle", "speech")], ["start", "end"]
+        )
+        self.assertEqual(events[-1][0], "end")
+        self.assertEqual(len(events[14][1]), BLOCK * 8)
+
+    def test_constant_noise_does_not_reopen(self):
+        vad = Segmenter()
+        self.assertEqual([vad.push(loud)[0] for _ in range(150)].count("start"), 1)
+
+    def test_no_commit_on_missing_audio(self):
+        engine = Mock()
+        engine.is_ready.return_value = False
+        engine.get_result.return_value = "帮我打开猫眼"
+        events = list(decode_live(engine, [loud] * 5))
+        self.assertEqual([e[0] for e in events], ["start", "partial"])
+
+    def test_utterances_have_distinct_decoders(self):
+        engine = Mock()
+        engine.is_ready.return_value = False
+        engine.get_result.return_value = "打开猫眼"
+        events = list(decode_live(engine, ([loud] * 5 + [zero] * 20) * 2))
+        self.assertEqual([e[0] for e in events], ["start", "partial", "final"] * 2)
+        self.assertEqual(engine.create_stream.call_count, 2)
+
+    def test_addressing(self):
+        for phrase in ("还在那边吗", "帮我打开", "再看看评分", ""):
+            self.assertEqual(classify(phrase, False), "ignore")
+        self.assertEqual(classify("再看看评分", True), "request")
+        self.assertEqual(classify("结束对话", True), "end")
+        self.assertEqual(classify("停止", True), "stop")
+
+
+class TurnTests(unittest.IsolatedAsyncioTestCase):
+    def setUp(self):
+        self.c = Console(
+            Mock(package="com.douban.frodo"),
+            Mock(),
+            Mock(),
+            "none",
+            "com.sankuai.movie",
+        )
+        self.c.ready = True
+        self.c.execute = AsyncMock(return_value=("电影甲", "已完成"))
+        self.c.open_app = AsyncMock()
+        self.s = LiveSession(self.c, "api", True, True)
+        self.h = self.s.handle
+
+    async def say(self, text):
+        await self.h("start", "")
+        await self.h("final", text)
+        await asyncio.sleep(0)
+
+    async def test_history_and_stop(self):
+        await self.say("帮我看第一部电影")
+        await self.say("再看它的评分")
+        self.assertIn("电影甲", self.c.execute.await_args.args[0])
+        await self.say("结束对话")
+        self.assertTrue(self.s.closed)
+        self.assertEqual(self.c.execute.await_count, 2)
+
+    async def test_early_only_authorized_once(self):
+        await self.h("start", "")
+        await self.h("partial", "帮我打开猫眼")
+        self.c.open_app.assert_not_called()
+        await self.h("partial", "帮我打开猫眼告")
+        await asyncio.sleep(0)
+        self.c.open_app.assert_awaited_once_with("com.sankuai.movie")
+        self.c.execute.assert_not_called()
+        await self.h("final", "帮我打开猫眼告诉我第一部电影")
+        await self.c.task
+        self.c.open_app.assert_awaited_once()
+        self.c.execute.assert_awaited_once()
+        await self.say("打开淘宝")
+        self.c.execute.assert_awaited_once()
+        self.c.open_app.assert_awaited_once()
+
+    async def test_revised_open_does_not_continue(self):
+        await self.h("start", "")
+        await self.h("partial", "打开猫眼")
+        await self.h("partial", "打开猫眼看看")
+        await self.h("final", "打开豆瓣")
+        self.c.execute.assert_not_called()
+        self.assertTrue(self.c.task.done())
+
+    async def test_interrupt_before_next_execution(self):
+        order = []
+
+        async def work(text, *_):
+            if text == "帮我看看电影":
+                try:
+                    await asyncio.Event().wait()
+                finally:
+                    await asyncio.sleep(0)
+                    order.append("stopped")
+            order.append("new")
+            return "乙", "已完成"
+
+        self.c.execute.side_effect = work
+        await self.say("帮我看看电影")
+        await self.say("改成只看明天")
+        self.assertEqual(order, ["stopped", "new"])
+        self.assertIn("帮我看看电影", self.c.execute.await_args.args[0])
+
+    async def test_stop_during_execution(self):
+        async def wait(*args):
+            await asyncio.Event().wait()
+
+        self.c.execute.side_effect = wait
+        await self.say("帮我看看电影")
+        await self.h("start", "")
+        await self.h("partial", "停止")
+        self.assertTrue(self.c.task.done())
+        await self.h("final", "停止然后打开猫眼")
+        self.c.open_app.assert_not_called()
+        self.assertFalse(self.s.closed)
+        self.assertFalse(self.s.history)
+
+    async def test_session_owns_dispatch_and_releases_mic(self):
+        active = asyncio.Event()
+        closed = asyncio.Event()
+
+        async def stream(*_, **kwargs):
+            self.assertTrue(kwargs["live"])
+            try:
+                yield "ready", "", 0
+                active.set()
+                await asyncio.Event().wait()
+            finally:
+                closed.set()
+
+        self.c.voice = Mock(listen=stream)
+        await self.c.bridge("live", "api", True, False)
+        await asyncio.wait_for(active.wait(), 1)
+        await self.c.bridge("run", "ignored", "api", True)
+        self.c.execute.assert_not_called()
+        await self.c.bridge("stop")
+        self.assertTrue(closed.is_set())
+        self.assertTrue(self.c.live.done())
+
+    async def test_button_stops_work_without_closing_stream(self):
+        started = asyncio.Event()
+
+        async def stream(*args, **kwargs):
+            yield "start", "", 0
+            yield "final", "帮我看看电影", 1
+            await asyncio.Event().wait()
+
+        async def work(*args):
+            started.set()
+            await asyncio.Event().wait()
+
+        self.c.voice = Mock(listen=stream)
+        self.c.execute.side_effect = work
+        await self.c.bridge("live", "api", True, False)
+        await asyncio.wait_for(started.wait(), 1)
+        await self.c.bridge("interrupt")
+        await asyncio.wait_for(asyncio.shield(self.c.task), 1)
+        self.assertFalse(self.c.live.done())
+        await self.c.bridge("stop")
+        self.assertTrue(self.c.live.done())
+
+    async def test_monitor_waits_only_for_transient_no_focus(self):
+        from phonedive import studio
+        from phonedive.device import NoFocus
+
+        self.c.page.evaluate = AsyncMock()
+        self.c.task = asyncio.create_task(asyncio.sleep(10))
+
+        def check():
+            if phone.check.call_count == 1:
+                raise NoFocus()
+            self.c.stop.set()
+
+        with patch.object(studio, "Phone") as constructor:
+            phone = constructor.return_value
+            phone.check.side_effect = check
+            phone.window = "test/Activity"
+            phone.package = "com.douban.frodo"
+            await self.c.monitor()
+        self.assertFalse(self.c.task.done())
+        self.assertTrue(self.c.ready)
+        self.assertFalse(self.c.focus_pending)
+        self.c.task.cancel()
+        await asyncio.gather(self.c.task, return_exceptions=True)

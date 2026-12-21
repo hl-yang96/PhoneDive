@@ -1,0 +1,218 @@
+"""Independent task-scoped Responses WebSockets for action and planning."""
+
+import asyncio
+import contextlib
+import json
+import os
+import stat
+from pathlib import Path
+
+from websockets.asyncio.client import connect
+from websockets.exceptions import WebSocketException
+
+from .tracks import usage
+
+
+def api_key():
+    value = os.getenv("OPENAI_API_KEY", "").strip()
+    if value:
+        return value
+    path = Path.home() / ".config/phonedive/openai.key"
+    try:
+        with path.open(encoding="utf-8") as f:
+            info = os.fstat(f.fileno())
+            if (
+                not stat.S_ISREG(info.st_mode)
+                or info.st_uid != os.getuid()
+                or info.st_mode & 0o077
+            ):
+                return ""
+            return f.read(8192).strip()
+    except (OSError, UnicodeError):
+        return ""
+
+
+class _Socket:
+    def __init__(self, key, log):
+        self.key = key
+        self.log = log
+        self.socket = None
+        self.parent = None
+        self.disabled = False
+        self.busy = False
+
+    async def reset(self):
+        self.parent = None
+        sock, self.socket = self.socket, None
+        if sock:
+            with contextlib.suppress(OSError, WebSocketException, asyncio.TimeoutError):
+                await sock.close()
+
+    async def close(self):
+        self.key = ""
+        await self.reset()
+
+    async def send(self, packet, lane, serial):
+        if not self.socket:
+            self.socket = await connect(
+                "wss://api.openai.com/v1/responses",
+                additional_headers={"Authorization": "Bearer " + self.key},
+                compression=None,
+                open_timeout=8,
+                close_timeout=1,
+                max_size=8 << 20,
+            )
+        raw = json.dumps(packet, ensure_ascii=False)
+        self.log(
+            "api_socket_request",
+            images=sum(
+                b["type"] == "input_image"
+                for m in packet["input"]
+                for b in m["content"]
+            ),
+            request=serial,
+            lane=lane,
+            continued="previous_response_id" in packet,
+            size=len(raw.encode()),
+        )
+        await asyncio.wait_for(self.socket.send(raw), 10)
+
+    async def receive(self):
+        return json.loads(await asyncio.wait_for(self.socket.recv(), 32))
+
+
+class PlannerContinuation(_Socket):
+    """One outstanding request. Only a completed, validated plan may be reused."""
+
+    async def complete(self, body, parent, serial):
+        packet = {**body, "type": "response.create", "store": False}
+        if parent:
+            packet["previous_response_id"] = parent
+        emitted = False
+        try:
+            await self.send(packet, "strategy", serial)
+            while True:
+                event = await self.receive()
+                kind = event.get("type")
+                if kind == "response.output_text.delta" and event.get("delta"):
+                    if not emitted:
+                        self.log("strategy_first_delta", request=serial)
+                        emitted = True
+                elif kind == "response.completed":
+                    return event["response"]
+                elif kind in ("error", "response.failed", "response.incomplete"):
+                    raise RuntimeError("Incomplete planner turn")
+        except (
+            OSError,
+            asyncio.TimeoutError,
+            WebSocketException,
+            RuntimeError,
+            ValueError,
+            KeyError,
+        ) as exc:
+            self.log(
+                "api_socket_failure",
+                lane="strategy",
+                error=type(exc).__name__,
+                partial=emitted,
+            )
+            await self.reset()
+            if emitted:
+                raise RuntimeError("Planner interrupted after output") from None
+            return None
+        except asyncio.CancelledError:
+            await self.reset()
+            raise
+
+
+class Continuation(_Socket):
+    """Only committed decisions may be parents. Never retry after a delta."""
+
+    last_completed_id = None
+
+    async def tokens(self, body, request, history):
+        # The ordinary body is always a complete standalone HTTP recovery point.
+        if self.disabled:
+            return
+        # A committed gesture can beat response.completed by a few ms.
+        # Wait only for the transport tail, without serializing device work.
+        if self.busy:
+            until = asyncio.get_running_loop().time() + 0.12
+            while self.busy and asyncio.get_running_loop().time() < until:
+                await asyncio.sleep(0.008)
+            if self.busy or self.disabled:
+                return
+        self.busy = True
+        emitted = completed = False
+        try:
+            packet = {**body, "type": "response.create", "store": False}
+            del packet["stream"]
+            parent = self.parent
+            if (
+                parent
+                and parent.response_id
+                and parent.response_id != self.last_completed_id
+            ):
+                # A discarded prediction also consumes the one-response socket cache.
+                # Restart from confirmed history. Never inherit the discarded guess.
+                self.log("api_branch_reset", lane="actor", request=request.serial)
+                parent = self.parent = None
+            if parent and parent.response_id:
+                packet["previous_response_id"] = parent.response_id
+                packet["input"] = request.increment(history, parent)
+            await self.send(packet, "actor", request.serial)
+            tail = ""
+            while True:
+                event = await self.receive()
+                kind = event.get("type")
+                if kind == "response.output_text.delta" and event.get("delta"):
+                    emitted = True
+                    tail += event["delta"]
+                    yield event["delta"]
+                elif kind == "response.completed":
+                    response = event["response"]
+                    if response.get("status") != "completed" or not emitted:
+                        raise RuntimeError("Incomplete API turn")
+                    self.last_completed_id = response.get("id")
+                    usage(self.log, "actor", response, request=request.serial)
+                    u = response.get("usage") or {}
+                    size = u.get("input_tokens", 0) + u.get("output_tokens", 0)
+                    # Keep space for the next image and output, including slow-plan updates.
+                    if ";" in tail and tail.partition(";")[2].strip():
+                        self.log("api_invalid_tail", request=request.serial)
+                    elif size and size < 945_000:
+                        request.response_id = response.get("id")
+                    else:
+                        self.log("api_context_reset", tokens=size)
+                    completed = True
+                    return
+                elif kind in ("error", "response.failed", "response.incomplete"):
+                    code = (event.get("error") or {}).get("code")
+                    self.log(
+                        "api_rejected",
+                        lane="actor",
+                        missing_parent=code == "previous_response_not_found",
+                    )
+                    raise RuntimeError("Responses stream rejected")
+        except (
+            OSError,
+            asyncio.TimeoutError,
+            WebSocketException,
+            RuntimeError,
+            ValueError,
+            KeyError,
+        ) as exc:
+            self.log(
+                "api_socket_failure",
+                lane="actor",
+                error=type(exc).__name__,
+                partial=emitted,
+            )
+            if emitted:
+                raise ConnectionError("API stream interrupted after output") from None
+            # Retry once via the independent HTTPS path, never via Codex.
+            self.disabled = not isinstance(exc, RuntimeError)
+        finally:
+            self.busy = False
+            if not completed:
+                await self.reset()

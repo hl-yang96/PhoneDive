@@ -1,0 +1,83 @@
+[
+  {
+    "case": "cold",
+    "rpc": 0,
+    "cold": true,
+    "boot_ms": 36.0,
+    "thread_ms": 27.98,
+    "submit_ms": 3.31,
+    "response_ms": 4897.49
+  },
+  {
+    "case": "single",
+    "rpc": 1,
+    "cold": false,
+    "boot_ms": 0.0,
+    "thread_ms": 36.19,
+    "submit_ms": 4.66,
+    "response_ms": 3152.81
+  },
+  {
+    "case": "history",
+    "rpc": 2,
+    "cold": false,
+    "boot_ms": 0.0,
+    "thread_ms": 11.54,
+    "submit_ms": 7.66,
+    "response_ms": 5377.5
+  },
+  {
+    "case": "history",
+    "rpc": 3,
+    "cold": false,
+    "boot_ms": 0.0,
+    "thread_ms": 16.08,
+    "submit_ms": 12.47,
+    "response_ms": 5450.83
+  },
+  {
+    "case": "single",
+    "rpc": 4,
+    "cold": false,
+    "boot_ms": 0.0,
+    "thread_ms": 15.78,
+    "submit_ms": 9.96,
+    "response_ms": 3846.04
+  },
+  {
+    "case": "single",
+    "rpc": 5,
+    "cold": false,
+    "boot_ms": 0.0,
+    "thread_ms": 15.8,
+    "submit_ms": 10.06,
+    "response_ms": 3124.41
+  },
+  {
+    "case": "history",
+    "rpc": 6,
+    "cold": false,
+    "boot_ms": 0.0,
+    "thread_ms": 15.78,
+    "submit_ms": 12.64,
+    "response_ms": 4386.82
+  },
+  {
+    "case": "history",
+    "rpc": 7,
+    "cold": false,
+    "boot_ms": 0.0,
+    "thread_ms": 15.63,
+    "submit_ms": 13.5,
+    "response_ms": 4310.36
+  },
+  {
+    "case": "single",
+    "rpc": 8,
+    "cold": false,
+    "boot_ms": 0.0,
+    "thread_ms": 15.92,
+    "submit_ms": 9.62,
+    "response_ms": 3023.18
+  }
+]

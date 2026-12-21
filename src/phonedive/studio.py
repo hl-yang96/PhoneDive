@@ -16,6 +16,7 @@ from pathlib import Path
 import httpx
 
 from .agent import Android, inspect_screen, protect
+from .continuation import Continuation, PlannerContinuation, api_key
 from .device import CACHE, NoFocus, Phone, select, server
 from .duplex import RULE, Frame, run, stream
 from .readiness import placeholders
@@ -29,6 +30,10 @@ from .voice import OPEN, STOP, Voice, target
 MODEL = "gpt-6.1-terra"
 LABELS = {
     "repeat_block": "画面没有明显变化，已拦截重复动作",
+    "actor_review_request": "操作轨请求收尾，等待慢轨判断",
+    "dispatch_veto": "慢轨已叫停，撤销未发出的操作",
+    "strategy_final": "慢轨核验并交付",
+    "safe_summary": "已停止操作，仅整理此前的摘录",
     "strategy_start": "后台规划中",
     "strategy_review": "规划建议收尾，独立核对已查信息",
     "strategy_stop": "规划发现风险，已停止",
@@ -216,7 +221,7 @@ class StudioDriver(Android):
         component = raw.decode().strip().split("\n")[-1]
         if not re.fullmatch(re.escape(target) + r"/[.a-zA-Z0-9_$]+", component):
             raise RuntimeError("app unavailable")
-        if not await self.recheck_switch(f, cmd):
+        if not await self.recheck_switch(f, cmd) or not self.allow_dispatch():
             return False
         self.dispatch_frame = None
         self.p.package = target
@@ -291,9 +296,29 @@ class StudioDriver(Android):
         return None
 
     async def observe(self, base):
-        frame = await super().observe(base)
-        protect(await self.audit, "F")
-        return frame
+        # Audit while the video settles. An intermediate slide or fade must
+        # not be promoted to the current screen just because OCR completed.
+        for attempt in range(3):
+            frame = await super().observe(base)
+            protect(await self.audit, "F")
+            if base or not self.coalesce_fades:
+                return frame
+            if (left := 0.095 - (time.monotonic() - frame.stamp)) > 0:
+                await asyncio.sleep(left)
+            latest = self.latest()
+            if (
+                latest.seq == frame.seq
+                or delta(grid(frame.image), grid(latest.image)) <= 0.004
+            ):
+                return frame
+            if attempt == 2:
+                # Bound waits on carousels. The main drift and dispatch
+                # checks still apply and never authorize a tap on stale data.
+                self.event("motion_limit")
+                return frame
+            self.event("animation_deferred", seq=frame.seq)
+            await self.settle()
+        raise AssertionError("unreachable")
 
 
 def packages(primary, extra=None):
@@ -322,6 +347,25 @@ class Findings:
         if clean:
             self.items.setdefault(clean, index)
 
+    async def summarize_stopped(self, closeout, event, timeout):
+        # No screen, actor draft, stop text, or proposed action enters this
+        # terminal request. A STOP applies to the device unconditionally.
+        if not self.items or timeout <= 0:
+            return None
+        history = [(f"Observation {i}", text) for text, i in self.items.items()]
+        event("safe_summary", notes=len(history))
+        try:
+            text = await asyncio.wait_for(closeout(history, []), min(30, timeout))
+        except (TimeoutError, RuntimeError, ValueError, httpx.HTTPError):
+            event("safe_summary_failed")
+            return None
+        if text.startswith("PARTIAL ") and text[8:].strip():
+            return (
+                "PARTIAL 手机操作已停止。以下仅按此前摘录整理，未完成最终核验。\n"
+                + text[8:].strip()
+            )
+        return None
+
     def incomplete(self, reason):
         if not self.items:
             return reason
@@ -343,13 +387,14 @@ class Console:
         self.driver_class = StudioDriver
         self.p, self.v, self.page, self.tool = p, v, page, tool
         self.task = None
-        self.voice = self.finish_voice = None
+        self.focus_pending = False
+        self.live = self.session = self.voice = self.finish_voice = None
         self.messages = asyncio.Queue()
         self.count = 0
         self.last_use = time.monotonic()
         self.stop = asyncio.Event()
         self.ready = False
-        self.api = bool(os.getenv("OPENAI_API_KEY"))
+        self.api = bool(api_key())
         self.cli = bool(shutil.which("codex"))
 
     def event(self, kind, **fields):
@@ -367,7 +412,23 @@ class Console:
     async def bridge(self, op, *args):
         self.last_use = time.monotonic()
         running = self.task and not self.task.done()
-        if op == "stop" and running:
+        if self.live and not self.live.done():
+            if op == "stop":
+                await self.stop_live()
+            elif op == "interrupt":
+                self.session.interrupt.set()
+            return
+        if op == "live":
+            from .live_voice import LiveSession
+
+            if running or not self.ready or self.stop.is_set() or not args[0]:
+                self.messages.put_nowait(
+                    {"liveEnd": True, "status": "请检查模型连接并打开指定应用"}
+                )
+                return
+            self.session = LiveSession(self, *args)
+            self.live = asyncio.create_task(self.session.run())
+        elif op == "stop" and running:
             job = self.task
             job.cancel()
             await asyncio.gather(job, return_exceptions=True)
@@ -400,6 +461,14 @@ class Console:
                 return
             self.task = asyncio.create_task(self.execute(query, mode, deep))
 
+    async def stop_live(self):
+        if self.live and not self.live.done():
+            job = self.live
+            job.cancel()
+            await asyncio.gather(job, return_exceptions=True)
+            if job.cancelled():
+                self.messages.put_nowait({"liveEnd": True, "status": "连续对话已关闭"})
+
     async def open_app(self, package):
         if package not in self.apps or not self.ready or self.stop.is_set():
             raise RuntimeError("unexpected foreground")
@@ -425,9 +494,8 @@ class Console:
                 rows = await dev.audit
                 if rows:
                     protect(rows, "A")
-                if not loading_app(frame, rows):
-                    if await dev.valid(frame, "A"):
-                        return
+                if not loading_app(frame, rows) and await dev.valid(frame, "A"):
+                    return
                 await asyncio.sleep(0.2)
             raise RuntimeError("app launch unconfirmed")
         finally:
@@ -559,16 +627,31 @@ class Console:
             self.p.display = (await asyncio.to_thread(self.p.png)).size
             self.p.window = None
             await asyncio.to_thread(self.p.check)
-            headers = (
-                {"Authorization": "Bearer " + os.environ["OPENAI_API_KEY"]}
-                if mode == "api"
-                else {}
-            )
+            key = api_key() if mode == "api" else ""
+            if mode == "api" and not key:
+                raise RuntimeError("API key required")
+            headers = {"Authorization": "Bearer " + key} if mode == "api" else {}
             from .codex_stream import CodexTransport
 
             transport = CodexTransport(self.event) if mode == "codex" else None
+
+            async def record_api(_request):
+                self.event("api_http_request")
+
+            persistent = (
+                mode == "api" and os.getenv("PHONEDIVE_API_SESSION", "1") == "1"
+            )
+            self.event(
+                "provider",
+                channel=mode,
+                persistent=persistent and os.getenv("PHONEDIVE_ENGINE") != "classic",
+            )
             async with httpx.AsyncClient(
-                http2=True, headers=headers, timeout=32, transport=transport
+                event_hooks={"request": [record_api]} if mode == "api" else {},
+                http2=True,
+                headers=headers,
+                timeout=32,
+                transport=transport,
             ) as client:
                 engine = os.getenv("PHONEDIVE_ENGINE", "twin")
                 if engine not in ("classic", "twin", "memory", "strategy", "early"):
@@ -581,6 +664,14 @@ class Console:
                         dev,
                         self.event,
                         meter_retired=self.meter_retired,
+                        continuation=Continuation(key, self.event)
+                        if persistent
+                        else None,
+                        planner_continuation=PlannerContinuation(key, self.event)
+                        if persistent
+                        and engine in ("twin", "strategy")
+                        and os.getenv("PHONEDIVE_PLANNER_SESSION", "1") == "1"
+                        else None,
                         planner_model=os.getenv("PHONEDIVE_PLANNER_MODEL", "").strip(),
                         limit=int(
                             os.getenv(
@@ -621,22 +712,26 @@ class Console:
                         collect=True,
                     )
 
+                slow = tracks.strategy if tracks else None
+                final_model = slow.model if slow else MODEL
+
                 async def review(h, answer, images):
                     return await checked_synthesis(
                         client,
-                        MODEL,
+                        final_model,
                         query,
                         h,
                         answer,
                         images,
                         deliberate=deep,
+                        controller=bool(slow),
                         event=self.event,
                     )
 
                 async def closeout(h, images):
                     return await check_answer(
                         client,
-                        MODEL,
+                        final_model,
                         query,
                         h,
                         "",
@@ -644,10 +739,12 @@ class Console:
                         synthesize=True,
                         deliberate=True,
                         closeout=True,
+                        controller=bool(slow),
                         event=self.event,
                     )
 
                 use_api = mode != "cli"
+                deadline = time.monotonic() + self.timeout
                 try:
                     answer = await asyncio.wait_for(
                         run(
@@ -663,13 +760,37 @@ class Console:
                             tracks=tracks,
                             on_evidence=findings.add,
                             closeout=closeout if use_api else None,
-                            deadline=time.monotonic() + self.timeout,
+                            deadline=deadline,
                         ),
                         self.timeout,
                     )
+                except RuntimeError as error:
+                    if not (
+                        slow
+                        and findings.items
+                        and str(error)
+                        in (
+                            "protected action",
+                            "verification required",
+                            "step limit",
+                            "two pages without progress",
+                            "screen did not settle",
+                            "search input unconfirmed, do not submit",
+                        )
+                    ):
+                        raise
+                    self.event("device_halt", reason=str(error))
+                    answer = "X " + str(error)
                 finally:
                     if tracks:
                         await tracks.close()
+                if slow and answer.startswith("X "):
+                    # User cancellation raises CancelledError and never gets here.
+                    partial = await findings.summarize_stopped(
+                        closeout, self.event, deadline - time.monotonic() - 2
+                    )
+                    if partial:
+                        answer = partial
                 result = answer[2:] if answer.startswith(("F ", "X ")) else answer
                 if answer.startswith("F "):
                     status = "已完成"
@@ -679,7 +800,8 @@ class Console:
                 elif answer.startswith("X "):
                     result = findings.incomplete(result)
         except asyncio.CancelledError:
-            pass
+            if self.live and not self.live.done():
+                raise
         except (
             RuntimeError,
             OSError,
@@ -727,15 +849,21 @@ class Console:
             await dev.stop_precheck()
             if dev.audit:
                 await asyncio.gather(dev.audit, return_exceptions=True)
-            self.messages.put_nowait({"done": result, "status": status, "log": status})
+            if not self.live or self.live.done():
+                self.messages.put_nowait(
+                    {"done": result, "status": status, "log": status}
+                )
             self.last_use = time.monotonic()
+        return result, status
 
     async def monitor(self):
         previous = None
+        shown = None
         while not self.stop.is_set():
 
             def focused():
-                check = Phone(self.p.serial, self.p.package)
+                primary = self.p.package
+                check = Phone(self.p.serial, primary)
                 try:
                     check.check()
                 except NoFocus:
@@ -744,12 +872,14 @@ class Console:
                     if len(self.apps) < 2:
                         raise
                     for other in self.apps:
-                        if other == self.p.package:
+                        if other == primary:
                             continue
                         check = Phone(self.p.serial, other)
                         try:
                             check.check()
                             break
+                        except NoFocus:
+                            raise
                         except RuntimeError:
                             continue
                     else:
@@ -760,17 +890,35 @@ class Console:
                 if not public_window(check.window):
                     raise RuntimeError("verification required")
 
+                return check.package
+
             try:
-                await asyncio.to_thread(focused)
+                # Android can momentarily report no focused window during a
+                # normal Activity transition. Hide it and retry only NoFocus.
+                # The driver still checks the live foreground before dispatch.
+                for attempt in range(6):
+                    try:
+                        package = await asyncio.to_thread(focused)
+                        break
+                    except NoFocus:
+                        self.focus_pending = True
+                        if attempt == 5:
+                            raise
+                        await asyncio.sleep(0.075)
+                if package != shown:
+                    shown = package
+                    self.messages.put_nowait({"name": package})
                 self.ready = True
             except NoFocus:
                 self.ready = False
                 if self.task and not self.task.done() and not self.finish_voice:
                     self.task.cancel()
-            except (RuntimeError, subprocess.SubprocessError):
+            except (RuntimeError, subprocess.SubprocessError) as exc:
+                self.event("foreground_pause", reason=type(exc).__name__)
                 self.ready = False
                 if self.task and not self.task.done():
                     self.task.cancel()
+            self.focus_pending = False
             if previous != self.ready:
                 if not self.ready:
                     await self.page.evaluate(
@@ -782,19 +930,27 @@ class Console:
     async def display(self):
         seq = -1
         while not self.stop.is_set():
-            if not self.ready:
+            if self.focus_pending and seq != -1:
+                await self.page.evaluate("()=>{frame('',0);info('正在确认手机前台…')}")
+            if not self.ready or self.focus_pending:
                 seq = -1
             if self.v.error:
                 raise RuntimeError("视频已断开")
-            if self.ready and await asyncio.to_thread(self.v.wait, seq, 0.09):
+            if (
+                self.ready
+                and not self.focus_pending
+                and await asyncio.to_thread(self.v.wait, seq, 0.09)
+            ):
                 seq, _, im = self.v.latest()
                 data = await asyncio.to_thread(jpeg, mask(im))
-                if self.ready:
+                if self.ready and not self.focus_pending:
                     await self.page.evaluate("([src,n])=>frame(src,n)", [data, seq])
             while not self.messages.empty():
                 await self.page.evaluate("e=>update(e)", self.messages.get_nowait())
-            if time.monotonic() - self.last_use > 1200 and (
-                not self.task or self.task.done()
+            if (
+                (not self.live or self.live.done())
+                and time.monotonic() - self.last_use > 1200
+                and (not self.task or self.task.done())
             ):
                 break
             await asyncio.sleep(0.02 if self.ready else 0.18)
@@ -834,6 +990,7 @@ class Console:
                 job.result()
         finally:
             self.stop.set()
+            await self.stop_live()
             if self.task:
                 tasks.append(self.task)
             for job in tasks:
@@ -860,7 +1017,9 @@ async def launch(p, tool, companion=None):
         page = None
         try:
             page = await browser.new_page(no_viewport=True)
-            with Video(p.serial, server(), size=1280, control=True) as v:
+            with Video(
+                p.serial, server(), size=1280, control=True, stay_awake=True
+            ) as v:
                 await Console(p, v, page, tool, companion).serve()
         except Error:
             if browser.is_connected() and (page is None or not page.is_closed()):

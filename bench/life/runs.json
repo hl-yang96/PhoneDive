@@ -2592,5 +2592,523 @@
         []
       ]
     ]
+  },
+  {
+    "mode": "phonedive",
+    "case": "rental",
+    "protocol": "life-v2",
+    "model": "gpt-6.1-terra",
+    "elapsed_s": 189.343,
+    "actions": 16,
+    "median_gap_s": 5.217,
+    "observations": 45,
+    "requests": 61,
+    "receipts": 59,
+    "input_tokens": 848677,
+    "cached_tokens": 701184,
+    "output_tokens": 952,
+    "expired_hints": 0,
+    "supervised_wait_s": 0,
+    "verdict": "no_delivery",
+    "run": "pr1",
+    "revision": "82d12e7",
+    "en": "Time wheel moved, but the controller failed to recognise progress.",
+    "zh": "三行时间滚轮已移动，驱动未识别，误拦后续调时。",
+    "interruption": "driver",
+    "completion": 0.0,
+    "coverage": 4.2,
+    "reason": "picker_limit",
+    "delivered": false,
+    "items": [
+      [
+        0,
+        1,
+        [
+          150,
+          165,
+          182
+        ]
+      ],
+      [
+        0,
+        0,
+        []
+      ],
+      [
+        0,
+        0,
+        []
+      ],
+      [
+        0,
+        0,
+        []
+      ],
+      [
+        0,
+        0,
+        []
+      ],
+      [
+        0,
+        0,
+        []
+      ],
+      [
+        0,
+        0,
+        []
+      ],
+      [
+        0,
+        0,
+        []
+      ],
+      [
+        0,
+        0,
+        []
+      ],
+      [
+        0,
+        0,
+        []
+      ],
+      [
+        0,
+        0,
+        []
+      ],
+      [
+        0,
+        0,
+        []
+      ]
+    ]
+  },
+  {
+    "mode": "freefall",
+    "case": "rental",
+    "protocol": "life-v2",
+    "model": "gpt-6.1-terra",
+    "elapsed_s": 48.798,
+    "actions": 2,
+    "median_gap_s": 17.047,
+    "observations": 6,
+    "requests": 10,
+    "receipts": 10,
+    "input_tokens": 148205,
+    "cached_tokens": 102400,
+    "output_tokens": 304,
+    "expired_hints": null,
+    "supervised_wait_s": 0,
+    "verdict": "no_delivery",
+    "run": "fr1",
+    "revision": "b9385e1",
+    "en": "Preset form. Reached SUV details. Scroll was not dispatched on a moving page.",
+    "zh": "取还条件已预填。看到车型、箱数和基础免赔，动态详情页翻页未下发。",
+    "interruption": "driver",
+    "completion": 0.0,
+    "coverage": 25.0,
+    "reason": "precondition",
+    "delivered": false,
+    "items": [
+      [
+        0,
+        2,
+        [
+          2,
+          23,
+          35
+        ]
+      ],
+      [
+        0,
+        0,
+        []
+      ],
+      [
+        0,
+        1,
+        [
+          23,
+          35
+        ]
+      ],
+      [
+        0,
+        1,
+        [
+          35
+        ]
+      ],
+      [
+        0,
+        1,
+        [
+          35,
+          45
+        ]
+      ],
+      [
+        0,
+        0,
+        []
+      ],
+      [
+        0,
+        0,
+        []
+      ],
+      [
+        0,
+        1,
+        [
+          45
+        ]
+      ],
+      [
+        0,
+        0,
+        []
+      ],
+      [
+        0,
+        0,
+        []
+      ],
+      [
+        0,
+        0,
+        []
+      ],
+      [
+        0,
+        0,
+        []
+      ]
+    ]
+  },
+  {
+    "mode": "linger",
+    "case": "rental",
+    "protocol": "life-v2",
+    "model": "gpt-6.1-terra",
+    "elapsed_s": 108.292,
+    "actions": 8,
+    "median_gap_s": 11.254,
+    "observations": 17,
+    "requests": 20,
+    "receipts": 20,
+    "input_tokens": 365986,
+    "cached_tokens": 283982,
+    "output_tokens": 1482,
+    "expired_hints": null,
+    "supervised_wait_s": 0,
+    "verdict": "partial",
+    "run": "lr1",
+    "revision": "50c4f66",
+    "en": "Preset form. Tank 300 base breakdown. Amap required login. No comprehensive quote. Dynamic pages rejected scrolls.",
+    "zh": "取还条件已预填。坦克 300 基础费用明细，高德租车需登录，缺最高保障和第二平台。动态页翻页曾被拦。",
+    "completion": 33.3,
+    "coverage": 41.7,
+    "reason": "missing_fields",
+    "delivered": true,
+    "items": [
+      [
+        2,
+        2,
+        [
+          3,
+          26,
+          49
+        ]
+      ],
+      [
+        0,
+        0,
+        []
+      ],
+      [
+        1,
+        1,
+        [
+          15,
+          26
+        ]
+      ],
+      [
+        1,
+        1,
+        [
+          26
+        ]
+      ],
+      [
+        1,
+        1,
+        [
+          26
+        ]
+      ],
+      [
+        1,
+        1,
+        [
+          26,
+          58
+        ]
+      ],
+      [
+        0,
+        0,
+        []
+      ],
+      [
+        0,
+        1,
+        [
+          26
+        ]
+      ],
+      [
+        1,
+        1,
+        [
+          49
+        ]
+      ],
+      [
+        0,
+        1,
+        [
+          49
+        ]
+      ],
+      [
+        0,
+        0,
+        []
+      ],
+      [
+        1,
+        1,
+        [
+          49,
+          92
+        ]
+      ]
+    ]
+  },
+  {
+    "mode": "phonedive",
+    "case": "rental",
+    "protocol": "life-v2",
+    "model": "gpt-6.1-terra",
+    "elapsed_s": 83.456,
+    "actions": 2,
+    "median_gap_s": 10.703,
+    "observations": 31,
+    "requests": 32,
+    "receipts": 29,
+    "input_tokens": 399252,
+    "cached_tokens": 330112,
+    "output_tokens": 3577,
+    "expired_hints": 0,
+    "supervised_wait_s": 0,
+    "verdict": "no_delivery",
+    "run": "pr2",
+    "revision": "386b01d",
+    "en": "Preset form. Tester stopped after 20 visual cancellations. Two operations.",
+    "zh": "取还条件已预填。视频与优惠条造成连续取消，20 次取消后人工中止，共执行两步。",
+    "interruption": "driver",
+    "completion": 0.0,
+    "coverage": 25.0,
+    "reason": "dynamic_content",
+    "delivered": false,
+    "items": [
+      [
+        0,
+        2,
+        [
+          3,
+          13
+        ]
+      ],
+      [
+        0,
+        0,
+        []
+      ],
+      [
+        0,
+        1,
+        [
+          13,
+          26
+        ]
+      ],
+      [
+        0,
+        1,
+        [
+          26
+        ]
+      ],
+      [
+        0,
+        1,
+        [
+          26
+        ]
+      ],
+      [
+        0,
+        0,
+        []
+      ],
+      [
+        0,
+        0,
+        []
+      ],
+      [
+        0,
+        1,
+        [
+          53
+        ]
+      ],
+      [
+        0,
+        0,
+        []
+      ],
+      [
+        0,
+        0,
+        []
+      ],
+      [
+        0,
+        0,
+        []
+      ],
+      [
+        0,
+        0,
+        []
+      ]
+    ]
+  },
+  {
+    "mode": "phonedive",
+    "case": "rental",
+    "protocol": "life-v2",
+    "model": "gpt-6.1-terra",
+    "elapsed_s": 165.34,
+    "actions": 15,
+    "median_gap_s": 5.152,
+    "observations": 42,
+    "requests": 47,
+    "receipts": 46,
+    "input_tokens": 654501,
+    "cached_tokens": 556934,
+    "output_tokens": 2736,
+    "expired_hints": 0,
+    "supervised_wait_s": 0,
+    "verdict": "no_delivery",
+    "run": "pr3",
+    "revision": "06b72ce",
+    "en": "Preset form. VS5 specifications, protection and two app switches. Stopped manually after nine withheld taps. No final answer.",
+    "zh": "取还条件已预填。核对捷达配置与保障，跨平台切换两次。回到动态车款详情，九次点击未发出，人工中止。",
+    "interruption": "driver",
+    "completion": 0.0,
+    "coverage": 37.5,
+    "reason": "dynamic_content",
+    "delivered": false,
+    "items": [
+      [
+        0,
+        2,
+        [
+          4,
+          13,
+          22
+        ]
+      ],
+      [
+        0,
+        0,
+        []
+      ],
+      [
+        0,
+        1,
+        [
+          13,
+          22,
+          133
+        ]
+      ],
+      [
+        0,
+        1,
+        [
+          29,
+          133
+        ]
+      ],
+      [
+        0,
+        1,
+        [
+          29,
+          133
+        ]
+      ],
+      [
+        0,
+        1,
+        [
+          22,
+          29
+        ]
+      ],
+      [
+        0,
+        2,
+        [
+          39
+        ]
+      ],
+      [
+        0,
+        1,
+        [
+          39
+        ]
+      ],
+      [
+        0,
+        0,
+        []
+      ],
+      [
+        0,
+        0,
+        []
+      ],
+      [
+        0,
+        0,
+        []
+      ],
+      [
+        0,
+        0,
+        []
+      ]
+    ]
   }
 ]

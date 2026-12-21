@@ -231,6 +231,15 @@ def isolated_banner(a, b, cmd, *, dual=False):
 
 
 class Android:
+    dispatch_veto = None
+
+    def allow_dispatch(self):
+        # A slow-track veto may arrive during OCR, focus checks or input setup.
+        if self.dispatch_veto and self.dispatch_veto():
+            self.event("dispatch_veto")
+            return False
+        return True
+
     def __init__(self, p, v, tool, event):
         self.p, self.v, self.tool, self.event = p, v, tool, event
         self.window = None
@@ -633,6 +642,8 @@ class Android:
                 Frame(now.seq, now.stamp, now.image.crop(box), now.window),
             ) or changed(f, now, cmd):
                 return False
+            if not self.allow_dispatch():
+                return False
             self.event("dispatch", op="D")
             sw, sh = self.p.display
             dx = round(cx * sw / w)
@@ -658,6 +669,8 @@ class Android:
             return False
         if cmd not in ("N", "P"):
             self.stuck_pages = 0
+        if not self.allow_dispatch():
+            return False
         self.event("dispatch", op=cmd[0])
         if cmd.startswith("T "):
             self.v._control.sendall(
@@ -688,13 +701,15 @@ class Android:
             ascii_query = bool(re.fullmatch(r"[A-Za-z0-9 -]+", text))
             if not ascii_query:
                 await asyncio.to_thread(self.v.clipboard, text)
-            if not await self.valid(f, cmd):
+            if not await self.valid(f, cmd) or not self.allow_dispatch():
                 return False
             await asyncio.to_thread(
                 self.p.adb, "shell", "input", "keycombination", "113", "29"
             )
             if await asyncio.to_thread(self.focus) != f.window:
                 raise RuntimeError("input focus changed")
+            if not self.allow_dispatch():
+                return False
             if ascii_query:
                 await asyncio.to_thread(
                     self.p.adb, "shell", "input", "text", text.replace(" ", "%s")

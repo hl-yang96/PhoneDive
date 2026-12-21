@@ -1,8 +1,9 @@
-"""Opt-in one-utterance streaming speech. Audio stays in process."""
+"""Opt-in streaming speech. Audio stays in process."""
 
 import argparse
 import asyncio
 import hashlib
+import itertools
 import os
 import queue
 import re
@@ -48,7 +49,7 @@ STOP = re.compile(
 OPEN = re.compile(
     r"^(?:请)?(?:帮我)?打开("
     + "|".join(LABELS.values())
-    + r")(?=$|然|帮|看|搜|查|找|去)"
+    + r")(?=$|然|帮|看|搜|查|找|去|告|请|给)"
 )
 
 
@@ -151,7 +152,7 @@ class Voice:
         text = recognize(np.zeros(RATE, dtype="float32"))
         yield ("final", text, n / RATE)
 
-    async def listen(self, finish, held=False):
+    async def listen(self, finish, held=False, *, live=False):
         # Microphone and inference on a dedicated worker. Never queue a late
         # result into a later session, even if native inference is unwinding.
         cancel = threading.Event()
@@ -164,7 +165,17 @@ class Voice:
                         return
                     blocks = mic_blocks(cancel, finish)
                     try:
-                        for event in self.decode(blocks, held):
+                        if live:
+                            from .live_voice import decode_live
+
+                            first = next(blocks)
+                            out.put_nowait(("ready", "", 0))
+                            events = decode_live(
+                                self.engine, itertools.chain((first,), blocks)
+                            )
+                        else:
+                            events = self.decode(blocks, held)
+                        for event in events:
                             if cancel.is_set():
                                 return
                             out.put_nowait(event)
@@ -185,7 +196,7 @@ class Voice:
                     await asyncio.sleep(0.015)
                     continue
                 yield event
-                if event[0] == "final":
+                if event[0] == "final" and not live:
                     break
         finally:
             cancel.set()

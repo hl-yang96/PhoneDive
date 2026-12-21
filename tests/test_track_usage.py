@@ -33,3 +33,17 @@ class TrackUsageTest(unittest.TestCase):
             analyze([start])
         with self.assertRaises(ValueError):
             analyze([start, {"event": "send", "t": 8}, end])
+
+    def test_reused_phase_is_one_delivery(self):
+        events = [
+            {"event": "start", "mode": "phonedive", "t": 0},
+            {"event": "strategy_ready", "objective_id": 1, "t": 1},
+            {"event": "send", "objective_id": 1, "planned": True, "t": 2},
+            {"event": "send", "objective_id": 1, "planned": True, "t": 3},
+            {"event": "strategy_ready", "objective_id": 2, "t": 4},
+            {"event": "end", "t": 5},
+        ]
+        result = analyze(events)
+        self.assertEqual(result["phase_plans"], 2)
+        self.assertEqual(result["distinct_phase_plans_sent"], 1)
+        self.assertEqual(result["with_advice"], 2)

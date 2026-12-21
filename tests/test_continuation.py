@@ -1,0 +1,178 @@
+import json
+import unittest
+from types import SimpleNamespace
+from unittest.mock import AsyncMock, patch
+
+import httpx
+from PIL import Image
+
+from phonedive.continuation import Continuation
+from phonedive.duplex import Frame, stream
+from phonedive.tracks import Tracks
+
+
+def completed(rid, size=1200):
+    return json.dumps(
+        {
+            "type": "response.completed",
+            "response": {
+                "id": rid,
+                "status": "completed",
+                "usage": {"input_tokens": size, "output_tokens": 5},
+            },
+        }
+    )
+
+
+DELTA = json.dumps({"type": "response.output_text.delta", "delta": "W;"})
+
+
+class TestContinuation(unittest.IsolatedAsyncioTestCase):
+    async def asyncSetUp(self):
+        self.events = []
+        self.log = lambda name, **kw: self.events.append((name, kw))
+        self.socket = AsyncMock()
+        self.open = patch(
+            "phonedive.continuation.connect", new=AsyncMock(return_value=self.socket)
+        )
+        self.open.start()
+        self.addCleanup(self.open.stop)
+        self.http = []
+
+        def handle(request):
+            self.http.append(json.loads(request.content))
+            return httpx.Response(
+                200, text=f"data: {DELTA}\n\ndata: {completed('fallback')}\n\n"
+            )
+
+        self.client = httpx.AsyncClient(transport=httpx.MockTransport(handle))
+        self.session = Continuation("test", self.log)
+        self.tr = Tracks(
+            self.client,
+            "model",
+            "goal",
+            SimpleNamespace(p=SimpleNamespace(package="app")),
+            self.log,
+            slow=False,
+            continuation=self.session,
+        )
+        self.history = []
+
+    async def asyncTearDown(self):
+        await self.tr.close()
+        await self.client.aclose()
+
+    async def turn(self, index, commit=True, preview=False):
+        frame = Frame(index, 0, Image.new("RGB", (24, 48), index), "app/view")
+        req = self.tr.request(frame, self.history, speculative=preview)
+        result = "".join(
+            [
+                x
+                async for x in stream(
+                    self.client,
+                    "model",
+                    False,
+                    frame.image,
+                    "goal",
+                    self.history,
+                    True,
+                    request=req,
+                )
+            ]
+        )
+        self.assertEqual(result, "W;")
+        if commit:
+            self.tr.turn = req
+            self.history.append(("W", f"evidence-{index}"))
+            self.tr.commit(frame, self.history)
+        return req
+
+    def packet(self):
+        return json.loads(self.socket.send.call_args.args[0])
+
+    async def test_incremental_parent_and_dedup(self):
+        self.socket.recv.side_effect = [
+            DELTA,
+            completed("a"),
+            DELTA,
+            completed("b"),
+            DELTA,
+            completed("c"),
+        ]
+        await self.turn(1)
+        self.assertIn("Task: goal", str(self.packet()["input"]))
+        self.assertFalse(self.packet()["store"])
+        self.assertNotIn("stream", self.packet())
+        await self.turn(2)
+        self.assertEqual(self.packet()["previous_response_id"], "a")
+        self.assertNotIn("Task: goal", str(self.packet()["input"]))
+        self.assertIn("evidence-1", str(self.packet()["input"]))
+        self.assertEqual(len(self.packet()["input"][0]["content"]), 2)
+        await self.turn(2)
+        self.assertEqual(self.packet()["previous_response_id"], "b")
+        self.assertEqual(len(self.packet()["input"][0]["content"]), 1)
+        self.assertNotIn("evidence-1", str(self.packet()["input"]))
+        self.assertFalse(self.http)
+
+    async def test_discard_preview_and_context_boundary(self):
+        self.socket.recv.side_effect = [
+            DELTA,
+            completed("a"),
+            DELTA,
+            completed("discard"),
+            DELTA,
+            completed("b", 950000),
+            DELTA,
+            completed("c"),
+        ]
+        await self.turn(1)
+        await self.turn(2, commit=False)
+        await self.turn(3, preview=True)
+        self.assertEqual(len(self.http), 1)
+        await self.turn(4)
+        self.assertNotIn("previous_response_id", self.packet())
+        self.assertIn("api_branch_reset", [event for event, _ in self.events])
+        self.assertIn("evidence-3", str(self.packet()["input"]))
+        await self.turn(5)
+        self.assertNotIn("previous_response_id", self.packet())
+        self.assertIn("Task: goal", str(self.packet()["input"]))
+        self.assertIn("evidence-1", str(self.packet()["input"]))
+
+    async def test_disconnect_before_delta_http_only(self):
+        self.socket.recv.side_effect = [DELTA, completed("a"), OSError()]
+        await self.turn(1)
+        await self.turn(2)
+        self.assertEqual(len(self.http), 1)
+        self.assertIn("evidence-1", str(self.http))
+        self.assertIn("Task: goal", str(self.http))
+        self.assertNotIn("previous_response_id", self.http[0])
+        self.assertTrue(self.session.disabled)
+
+    async def test_partial_never_retried(self):
+        self.socket.recv.side_effect = [DELTA, OSError()]
+        with self.assertRaises(ConnectionError):
+            await self.turn(1)
+        self.assertIsNone(self.session.parent)
+        self.assertFalse(self.http)
+        self.socket.close.assert_awaited_once()
+
+    async def test_malformed_completion_cannot_become_parent(self):
+        self.socket.recv.side_effect = [
+            DELTA,
+            DELTA,
+            completed("bad"),
+            DELTA,
+            completed("fresh"),
+        ]
+        frame = Frame(1, 0, Image.new("RGB", (24, 48)), "app/view")
+        req = self.tr.turn = self.tr.request(frame, [])
+        async for _ in stream(
+            self.client, "model", False, frame.image, "goal", [], True, request=req
+        ):
+            pass
+        self.assertIn("api_invalid_tail", [name for name, _ in self.events])
+        self.assertIsNone(req.response_id)
+        self.history.append(("W", ""))
+        self.tr.commit(frame, self.history)
+        await self.turn(2)
+        self.assertNotIn("previous_response_id", self.packet())

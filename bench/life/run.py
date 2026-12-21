@@ -14,11 +14,12 @@ import httpx
 HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE.parent / "live"), str(HERE.parent / "live/phone-compare")]
 from android import Real
-from protocol import LIMIT, TASKS, VERSION
+from protocol import LIMIT, TASKS, VERSION, paired_prompt
 from protocol import prompt as build_prompt
 from supervisor import TAOBAO, Supervisor
 
 from phonedive.codex_stream import CodexTransport
+from phonedive.continuation import api_key
 from phonedive.record import Recording
 from phonedive.studio import CACHE, MODEL, Console, Phone, StudioDriver, Video, server
 from phonedive.voice import LABELS
@@ -28,10 +29,9 @@ class Life(Real):
     async def run(self, a):
         spec = TASKS[a.case]
         apps = spec["apps"]
-        task = build_prompt(
-            case=a.case,
-            places=json.loads(a.places.read_text(encoding="utf-8")) if a.places else {},
-        )
+        places = json.loads(a.places.read_text(encoding="utf-8")) if a.places else {}
+        if not a.paired:
+            task = build_prompt(case=a.case, places=places)
         limit = 300 if a.rental_sprint else LIMIT
         if a.rental_sprint:
             task = (
@@ -39,6 +39,13 @@ class Life(Real):
                 + "\n统一起点是携程已填好取还条件的查询表单，不用重填。全程限时5分钟，约4分钟开始交付。优先在携程对比至少三辆，打开配置和保障对比、查看含费总价和可见费用明细，再用高德地图查同条件租车。不要在同一处反复尝试。遇需要登录的平台停止该平台查询，直接交付已查信息。遇风险或验证立即停手。缺项明示。限时内必须交付中文结果。最高保障可在基础总额上按三天加价估算，必须明确是估算。验收项："
                 + "、".join(spec["checks"])
             )
+        if a.paired:
+            apps, task = paired_prompt(
+                a.case,
+                places,
+                unavailable=("com.sankuai.meituan",) if a.meituan_blocked else (),
+            )
+            limit = 300
         gate = Supervisor(self.root, self.log) if a.case == "soy" else None
         if gate and not (a.supervise_cart and sys.stdin.isatty()):
             raise RuntimeError("Cart requires an interactive supervisor")
@@ -47,6 +54,13 @@ class Life(Real):
 
         class Driver(StudioDriver):
             supervised_cart = bool(gate)
+
+            async def valid(self, frame, cmd):
+                valid = await super().valid(frame, cmd)
+                if a.paired and cmd == "B" and not valid:
+                    self.stale_before_dispatch = True
+                    log("back_not_posted")
+                return valid
 
             async def check_action(self, frame, rows, cmd):
                 if a.case == "rental" and cmd.startswith("T "):
@@ -115,8 +129,14 @@ class Life(Real):
                         "start",
                         case=a.case,
                         mode=a.mode,
+                        provider=a.provider,
                         model=MODEL,
-                        protocol="rental-300-v1" if a.rental_sprint else VERSION,
+                        rescue_enabled=a.evidence_closeout,
+                        protocol="paired-300-v1"
+                        if a.paired
+                        else "rental-300-v1"
+                        if a.rental_sprint
+                        else VERSION,
                         task_hash=hashlib.sha256(task.encode()).hexdigest(),
                     )
                     try:
@@ -130,10 +150,15 @@ class Life(Real):
                                     cli = cli.replace("余时120秒", "余时60秒").replace(
                                         "最晚剩60秒", "最晚剩35秒"
                                     )
-                                answer = await self.codex(task + "\n" + cli)
+                                answer = await self.codex(
+                                    task + "\n" + cli,
+                                    direct_key=api_key()
+                                    if a.provider == "api"
+                                    else None,
+                                )
                             elif a.mode == "phonedive":
                                 r.timeout = limit
-                                await r.execute(task, "codex", True)
+                                await r.execute(task, a.provider, True)
                                 answer = ""
                                 while not r.messages.empty():
                                     row = r.messages.get_nowait()
@@ -150,17 +175,51 @@ class Life(Real):
                                     + '\n只通过截图操作手机上的公开信息。不要操作账号、权限、付款、订单、发消息或使用搜索历史捷径。遇验证或风险警告立即停止。Also use type "词" on focused search fields and open "package.name" for switching only among '
                                     + str([(pkg, LABELS.get(pkg)) for pkg in apps])
                                 )
+
+                                async def record(_request):
+                                    log("api_http_request")
+
+                                client_options = (
+                                    {
+                                        "headers": {
+                                            "Authorization": "Bearer " + api_key()
+                                        },
+                                        "http2": True,
+                                        "timeout": 32,
+                                        "event_hooks": {"request": [record]},
+                                    }
+                                    if a.provider == "api"
+                                    else {"transport": CodexTransport(log)}
+                                )
                                 async with httpx.AsyncClient(
-                                    transport=CodexTransport(log)
+                                    **client_options
                                 ) as client:
-                                    answer = await controller(
-                                        self.device,
-                                        client,
-                                        MODEL,
-                                        prompt,
-                                        log,
-                                        life=True,
-                                    )
+                                    if a.evidence_closeout:
+                                        from closeout import run_with_closeout
+
+                                        answer = await run_with_closeout(
+                                            controller,
+                                            self.device,
+                                            client,
+                                            MODEL,
+                                            prompt,
+                                            task,
+                                            log,
+                                            self.deadline,
+                                            self.root,
+                                        )
+                                    else:
+                                        answer = await controller(
+                                            self.device,
+                                            client,
+                                            MODEL,
+                                            prompt,
+                                            log,
+                                            life=True,
+                                            deadline=self.deadline
+                                            if a.paired
+                                            else None,
+                                        )
                             (self.root / "result.txt").write_text(answer)
                     finally:
                         self.log("end", blocked=self.blocked)
@@ -186,7 +245,38 @@ if __name__ == "__main__":
     )
     parser.add_argument("--supervise-cart", action="store_true")
     parser.add_argument("--rental-sprint", action="store_true")
+    parser.add_argument("--paired", action="store_true")
+    parser.add_argument(
+        "--evidence-closeout",
+        action="store_true",
+        help="On controller stop only, separately charge one read-only evidence review.",
+    )
+    parser.add_argument(
+        "--meituan-blocked",
+        action="store_true",
+        help="Keep a challenged source out of the paired rental trial",
+    )
+    parser.add_argument(
+        "--provider",
+        choices=["api", "codex"],
+        help="Paired trials and PhoneDive default to direct OpenAI API.",
+    )
     args = parser.parse_args()
+    args.provider = args.provider or (
+        "api" if args.paired or args.mode == "phonedive" else "codex"
+    )
+    if args.evidence_closeout and not (
+        args.paired and args.mode in ("freefall", "linger") and args.provider == "api"
+    ):
+        parser.error("closeout requires a paired API desktop port")
+    if args.meituan_blocked and not (args.paired and args.case == "rental"):
+        parser.error("requires --paired rental")
+    if args.paired and (args.rental_sprint or args.case not in ("rental", "date")):
+        parser.error("--paired requires date or rental and excludes --rental-sprint")
+    if args.provider == "api" and not api_key():
+        parser.error(
+            "Configure OPENAI_API_KEY or ~/.config/phonedive/openai.key (chmod 600). No Codex fallback."
+        )
     if args.rental_sprint and args.case != "rental":
         parser.error("rental sprint requires rental")
     if args.case in ("lake", "date") and args.places is None:

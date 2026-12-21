@@ -6,6 +6,7 @@ import io
 import json
 import os
 import shutil
+import tempfile
 import time
 from pathlib import Path
 
@@ -76,7 +77,7 @@ class Game:
         await w.drain()
         w.close()
 
-    async def codex(self, task=None):
+    async def codex(self, task=None, *, direct_key=None):
         shutil.copy(Path(__file__).with_name("phone.py"), self.root)
         prompt = (
             task
@@ -87,13 +88,27 @@ class Game:
             self.handle, path=str(self.root / "phone.sock")
         ):
             with (
+                tempfile.TemporaryDirectory() as isolated,
                 (self.root / "codex.jsonl").open("w") as out,
                 (self.root / "stderr").open("w") as err,
             ):
+                env = {
+                    k: v
+                    for k, v in os.environ.items()
+                    if k not in ("OPENAI_API_KEY", "PYTHONPATH", "CODEX_API_KEY")
+                }
+                if direct_key:
+                    env = {
+                        k: v
+                        for k, v in env.items()
+                        if k in ("PATH", "HOME", "TMPDIR", "LANG")
+                    }
+                    env.update(CODEX_HOME=isolated, CODEX_API_KEY=direct_key)
                 proc = await asyncio.create_subprocess_exec(
                     "codex",
                     "exec",
                     "--ephemeral",
+                    "--no-subagents",
                     "--ignore-user-config",
                     "--skip-git-repo-check",
                     "-s",
@@ -111,11 +126,7 @@ class Game:
                     cwd=self.root,
                     stdout=out,
                     stderr=err,
-                    env={
-                        k: v
-                        for k, v in os.environ.items()
-                        if k not in ("OPENAI_API_KEY", "PYTHONPATH")
-                    },
+                    env=env,
                 )
                 try:
                     await proc.wait()

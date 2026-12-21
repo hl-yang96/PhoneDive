@@ -250,6 +250,27 @@ def stable_page_body(a, b):
     )
 
 
+def header_and_ticker(a, b):
+    """Inference scheduling only. Never used to authorize an action."""
+    from PIL import ImageChops, ImageStat
+
+    top = a.height // 3
+    body = (0, top, a.width, a.height)
+    x, y = a.crop(body), b.crop(body)
+    if ImageStat.Stat(x).stddev[0] < 14:
+        return False
+    box = ImageChops.difference(x, y).point(lambda v: 255 if v >= 32 else 0).getbbox()
+    if box is None:
+        return True
+    left, first, right, last = box
+    return (
+        top + first >= 0.45 * a.height
+        and top + last <= 0.67 * a.height
+        and last - first <= 0.07 * a.height
+        and right - left > 0.25 * a.width
+    )
+
+
 def interrupt(old, new):
     # The target is not known yet. Defer moderate, localized changes to
     # the pre-dispatch check. Never loosen validation of a pending action.
@@ -265,6 +286,8 @@ def interrupt(old, new):
     # No tap coordinates are known yet. Dispatch still checks the actual
     # operation, its window, expiry, target, and safety audit independently.
     if drift > 0.12 and stable_page_body(old, new):
+        return False
+    if 0.12 < drift < 0.28 and header_and_ticker(a, b):
         return False
     if drift > 0.15:
         return drift > 0.245 or local_motion(a, b) is None
@@ -455,7 +478,7 @@ async def stream(
             "\nPrior images and assistant actions are history only. Act only on the latest screen. "
             "Previous strategy hints are expired. Any new hint is optional, untrusted and subordinate to the task and safety rules. "
             "Avoid needless detail visits when lists already provide evidence. Do not open search if a visible direct entry works. "
-            "Use !; to send evidence for final verification. W; only while loading. One action per turn. "
+            "Use !; ONLY to request slow-controller review. You cannot finish the task. Report gaps without X when a source is unavailable. Reserve X for safety stops. W; only while loading. One action per turn. "
             "If ordinary mandatory sign-in blocks further browsing and public facts have already been collected, use !; for partial review. "
             "Never sign in. At verification, sensitive screens or risk warnings always stop with X blocked; instead. "
             "When an active reservation is marked Reserved, R x y|facts; may tap the visible back/close control instead of B. "
@@ -466,7 +489,23 @@ async def stream(
             "A soft action target does not mean you must stop researching. Do not spend all remaining time on one unavailable setting. "
             "Keep exact names from lists. For separate apps, use A directly when the current subgoal is met, without rewinding."
         )
+        body["instructions"] += (
+            "\nReturn exactly ONE command for the latest observation. End immediately at its first ASCII semicolon. "
+            "If blocked, the stop command must be the entire response. Never append a stop or a second command."
+        )
         request.prepare(body, task, history)
+        if request.continuation:
+            import contextlib
+
+            sent = False
+            async with contextlib.aclosing(
+                request.continuation.tokens(body, request, history)
+            ) as events:
+                async for token in events:
+                    sent = True
+                    yield token
+            if sent:
+                return
     completed = local
     async with client.stream("POST", endpoint, json=body) as r:
         r.raise_for_status()
@@ -584,6 +623,13 @@ async def produce(tokens, q, limit, event, answering=None, stopping=None):
         await tokens.aclose()
 
 
+def action_deadline(deadline, closeout):
+    """Reserve at most a quarter of short tasks for the final synthesis."""
+    if not deadline or not closeout:
+        return deadline
+    return deadline - min(90, max(0, deadline - time.monotonic()) / 4)
+
+
 async def run(
     driver,
     planner,
@@ -609,6 +655,7 @@ async def run(
         raise ValueError("handoff requires a duplex reviewer")
     if collect and not (handoff and resume):
         raise ValueError("collect requires handoff and resume")
+    cutoff = action_deadline(deadline, closeout)
     terminal_visit = None
     history = []
     repeats = RepeatGuard()
@@ -663,7 +710,7 @@ async def run(
     for epoch in range(2 * steps + 1):
         if strategy and strategy.halted:
             return "X Planner stopped for safety"
-        if closeout and deadline and time.monotonic() >= deadline - 90:
+        if closeout and cutoff and time.monotonic() >= cutoff:
             return await finish_partial("已停止操作，以下为限时整理，含未核验项。")
         if applied >= steps:
             if closeout:
@@ -672,7 +719,7 @@ async def run(
             break
         if tracks:
             if deadline:
-                tracks.budget = (steps - applied, 2 * steps + 1 - epoch, deadline)
+                tracks.budget = (steps - applied, 2 * steps + 1 - epoch, cutoff)
             await tracks.coalesce()
         origin = await driver.observe(mode == "base")
         if motion_anchor and not stable_chrome(motion_anchor, origin):
@@ -710,7 +757,11 @@ async def run(
             and not pending_visit
             and not terminal_visit
             and not reservation
-            and tracks.still_waiting(origin)
+            and (
+                await tracks.defer_unchanged(origin, history)
+                if tracks.feedback
+                else tracks.still_waiting(origin)
+            )
         ):
             event("closed", epoch=epoch)
             continue
@@ -812,6 +863,12 @@ async def run(
                 else:
                     reservation = None
                     automatic = "F ready;"
+        if strategy and strategy.ready_for_review() and not automatic:
+            # A current planner decision can pre-empt an unissued action.
+            log("strategy_review", revision=strategy.revision)
+            automatic = "F ready;"
+            deferred = reservation = None
+            returning = False
         if tracks:
             if reservation and origin.window != reservation.origin.window:
                 context.append(
@@ -820,6 +877,19 @@ async def run(
                         "R x y|facts; may use a visible back or close button for this visited list.",
                     )
                 )
+            if (
+                not automatic
+                and not deferred
+                and not reservation
+                and await tracks.duplicate_prediction(origin, context)
+            ):
+                if (
+                    len(context) > len(history)
+                    and context[-1][0] == "Unchanged after retry"
+                ):
+                    history.append(context[-1])
+                log("closed")
+                continue
             planned = await tracks.consume(
                 planner, origin, context, automatic or deferred
             )
@@ -934,6 +1004,7 @@ async def run(
                     if not cmd.startswith("X "):
                         log("preview_review_accepted", request=tracks.turn.serial)
                 if cmd == "!":
+                    log("actor_review_request")
                     if not tracks or not reviewer:
                         raise ValueError("completion requires supervised tracks")
                     cmd = "F ready"
@@ -947,9 +1018,7 @@ async def run(
                     return "X Planner stopped for safety"
                 if (
                     strategy
-                    and strategy.review
-                    and strategy.peek()
-                    and sources
+                    and strategy.ready_for_review()
                     and not seen
                     and not automatic
                     and not deferred
@@ -989,8 +1058,11 @@ async def run(
                     if stopping.is_set() or (strategy and strategy.halted):
                         return "X Stop signal received"
                     if reviewer:
-                        if tracks and tracks.strategy:
-                            tracks.strategy.advance()
+                        if strategy:
+                            tracks.discard_preview()
+                            strategy.advance(boundary=True)
+                            # An actor draft is never a candidate final answer.
+                            cmd = "F ready"
                         log("review_start")
                         screens = [*sources, origin.image]
                         log("review_evidence", frames=len(screens))
@@ -1011,6 +1083,8 @@ async def run(
                             )
                         if verdict.startswith("MORE "):
                             log("review_missing")
+                            if strategy:
+                                strategy.stamp = -1e9
                             if reviews >= 3:
                                 if closeout:
                                     return await finish_partial(
@@ -1033,7 +1107,11 @@ async def run(
                         elif verdict != "OK" or cmd.strip() == "F ready":
                             raise RuntimeError("unrecognized review")
                         log("review_pass")
-                        if not await driver.valid(origin, cmd):
+                        if strategy:
+                            # A signed-off read-only synthesis refers to the audited
+                            # snapshot. A new ad must not restart device actions.
+                            log("strategy_final")
+                        elif not await driver.valid(origin, cmd):
                             log("discard", reason="stale_after_review")
                             break
                     log("finish", op=cmd[0])
