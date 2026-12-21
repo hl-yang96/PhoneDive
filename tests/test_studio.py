@@ -119,3 +119,42 @@ class GalleryTest(unittest.IsolatedAsyncioTestCase):
                 await driver.recheck_switch(f, "A 1")
             driver.fresh.return_value = studio.Frame(3, new.stamp, im, "app/Other")
             self.assertFalse(await driver.recheck_switch(f, "A 1"))
+
+    async def test_switch_dispatch_only_after_fresh_clean_audit(self):
+        import time
+        from unittest.mock import patch
+
+        from PIL import Image
+
+        driver = studio.StudioDriver.__new__(studio.StudioDriver)
+        driver.tool = "unused"
+        driver.event = Mock()
+        driver.apps = ("test.one", "test.two")
+        driver.p = Mock(package="test.one")
+        driver.p.adb.return_value = b"test.two/.Home"
+        driver.audit = asyncio.Future()
+        driver.audit.set_result([{"text": "公开内容"}])
+        f = studio.Frame(
+            1,
+            time.monotonic() - 0.5,
+            Image.new("RGB", (288, 576), "red"),
+            "test.one/.Home",
+        )
+        driver.fresh = Mock(
+            return_value=studio.Frame(
+                2, time.monotonic(), Image.new("RGB", (288, 576), "black"), f.window
+            )
+        )
+        driver.focus = Mock(side_effect=[f.window, "test.two/.Home"])
+        with patch.object(
+            studio, "inspect_screen", return_value=[{"text": "安全验证"}]
+        ) as audit:
+            with self.assertRaisesRegex(RuntimeError, "verification"):
+                await driver.act(f, "A 1")
+            self.assertEqual(driver.p.adb.call_count, 1)
+            self.assertEqual(driver.p.package, "test.one")
+            audit.return_value = [{"text": "图集"}]
+            self.assertTrue(await driver.act(f, "A 1"))
+        self.assertEqual(driver.p.adb.call_count, 3)
+        self.assertEqual(driver.window, "test.two/.Home")
+        self.assertEqual(driver.p.adb.call_args.args[-1], "test.two/.Home")

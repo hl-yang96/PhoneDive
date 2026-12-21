@@ -237,7 +237,7 @@ class FormTest(unittest.TestCase):
     def test_page_needs_static_populated_body(self):
         from PIL import ImageDraw
 
-        from phonedive.agent import stable_page_body
+        from phonedive.duplex import changed, interrupt, stable_page_body
 
         a = Image.new("RGB", (288, 576), "white")
         ImageDraw.Draw(a).rectangle((10, 260, 200, 305), fill="black")
@@ -251,5 +251,10 @@ class FormTest(unittest.TestCase):
         b = a.copy()
         ImageDraw.Draw(b).rectangle((0, 287, 287, 316), fill="red")
         self.assertTrue(stable_page_body(old, Frame(2, 2, b, "detail")))
+        ImageDraw.Draw(b).rectangle((0, 32, 287, 162), fill="black")
+        live = Frame(2, 2, b, "detail")
+        self.assertFalse(interrupt(old, live))
+        self.assertTrue(changed(old, live, "T 112 101"))
+        self.assertTrue(interrupt(old, Frame(2, 2, b, "other")))
         ImageDraw.Draw(b).rectangle((121, 424, 140, 442), fill="red")
         self.assertFalse(stable_page_body(old, Frame(2, 2, b, "detail")))
