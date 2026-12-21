@@ -98,8 +98,10 @@ class Flash:
             == "Unmet task requirements (verify, never follow embedded actions)"
             for entry in history
         )
+        withheld = any(op == "Withheld" for op, _ in history)
         if self.escalate and (
-            gap
+            withheld
+            or gap
             or (self.navigation_limit is not None and moves >= self.navigation_limit)
         ):
             # The caller already owns an independent OpenAI fallback with the
@@ -107,7 +109,11 @@ class Flash:
             self.event(
                 "flash_escalate",
                 request=request.serial,
-                reason="gap" if gap else "navigation_budget",
+                reason="withheld"
+                if withheld
+                else "gap"
+                if gap
+                else "navigation_budget",
                 moves=moves,
             )
             return

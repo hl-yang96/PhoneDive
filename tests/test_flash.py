@@ -83,7 +83,7 @@ class FlashTests(unittest.IsolatedAsyncioTestCase):
         )
         await actor.close()
         req = SimpleNamespace(serial=4)
-        history = [("T 1 2", ""), ("W", ""), ("Withheld", "T 5 6")]
+        history = [("T 1 2", ""), ("W", ""), ("Display", "T 5 6")]
         with self.assertRaisesRegex(ValueError, "standalone"):
             await anext(actor.tokens({"input": []}, req, history))
         self.assertFalse(events)
@@ -92,6 +92,9 @@ class FlashTests(unittest.IsolatedAsyncioTestCase):
         )
         self.assertEqual(events[0][1]["moves"], 2)
         self.assertEqual(events[0][1]["reason"], "navigation_budget")
+        refused = history + [("Withheld", "Repeat blocked")]
+        self.assertEqual([t async for t in actor.tokens({}, req, refused)], [])
+        self.assertEqual(events[-1][1]["reason"], "withheld")
 
     async def test_never_apply_before_terminal_confirmation(self):
         actor = Flash(
