@@ -852,7 +852,7 @@ class Console:
                         and os.getenv("PHONEDIVE_PARALLEL_REVIEW", "0") == "1",
                         deliberate=deep,
                         controller=bool(slow),
-                        checklist=slow.coverage if slow else "",
+                        checklist=slow.review_checklist(self.p.package) if slow else "",
                         stream_final=mode == "api",
                         event=self.event,
                     )

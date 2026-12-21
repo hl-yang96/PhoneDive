@@ -128,6 +128,31 @@ class RecoveryTests(unittest.IsolatedAsyncioTestCase):
         self.assertFalse(self.s.ready_for_review())
         self.assertFalse(self.s.halted)
 
+    async def test_delayed_map_is_only_a_review_hint(self):
+        self.s.advance()
+        await self.s.plan(0, self.s.clock(), [], "books")
+        self.assertIn("Earlier snapshot", self.s.review_checklist("books"))
+        self.assertFalse(self.s.ready_for_review())
+        self.assertEqual(self.s.progress, "")
+        self.assertEqual(self.s.coverage, "")
+        self.assertFalse(self.s.review_checklist("other"))
+        self.s.redirect("blocked")
+        self.assertFalse(self.s.review_checklist("books"))
+
+    async def test_lagged_checklist_expires_and_cannot_replace_current(self):
+        self.s.advance()
+        await self.s.plan(0, self.s.clock(), [], "books")
+        for _ in range(3):
+            self.s.advance()
+        self.assertFalse(self.s.review_checklist("books"))
+        await self.s.plan(self.s.revision, self.s.clock(), [], "books")
+        self.s.advance()
+        self.s._query.return_value = reply(ledger="everything 3/3")
+        await self.s.plan(self.s.revision - 1, self.s.clock(), [], "books")
+        self.assertNotIn("everything", self.s.review_checklist("books"))
+        self.s.halted = True
+        self.assertFalse(self.s.review_checklist("books"))
+
     async def test_old_plan_cannot_clear_coverage_on_redirection(self):
         await self.s.plan(0, self.s.clock(), [], "books")
         self.s.redirect("Protected target")

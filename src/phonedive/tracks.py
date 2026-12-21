@@ -313,6 +313,7 @@ class Strategy:
         self.plan_id = 0
         self.boundary = 0
         self.coverage = ""
+        self.review_hint = None
         self.unchanged_plans = 0
         self.replan = ""
 
@@ -338,6 +339,27 @@ class Strategy:
         self.replan = ""
         return ok and not self.halted
 
+    def review_checklist(self, app):
+        """A delayed MAP may suggest checks, never certify them or advance progress."""
+        if self.closed or self.halted:
+            return ""
+        if self.coverage or not self.review_hint:
+            return self.coverage
+        rev, born, origin, ledger = self.review_hint
+        if (
+            self.phase(app)[1] is not None
+            and self.boundary <= rev
+            and app == origin
+            and 0 < self.revision - rev <= 3
+            and self.clock() - born <= PLAN_TIMEOUT
+        ):
+            self.event("historical_checklist", lag=self.revision - rev)
+            return (
+                "Earlier snapshot only. Recheck every field from current evidence. "
+                + ledger
+            )
+        return ""
+
     def ready_for_review(self):
         return bool(self.review and self.peek() and not self.halted)
 
@@ -354,6 +376,7 @@ class Strategy:
 
     def advance(self, *, boundary=False):
         if boundary:
+            self.review_hint = None
             self.boundary = self.revision + 1
             self.objective = None
         self.revision += 1
@@ -603,6 +626,11 @@ Use the budget to prioritize unvisited sources before refining one detail. Track
                         )
                         if self.unchanged_plans >= 2:
                             self.progress += "\nLittle measurable progress. Leave this branch for an independent gap, or ask for evidence review."
+                    self.review_hint = (
+                        (rev, born, app, parts["map"].strip())
+                        if phase and rev < self.revision and parts["map"]
+                        else None
+                    )
                     self.review = signal == "REVIEW"
                     hint = "NEXT " + (signal or objective)
                     if phase and parts["risk"]:
@@ -673,6 +701,7 @@ Use the budget to prioritize unvisited sources before refining one detail. Track
         self.progress = ""
         self.last_snapshot = None
         self.frames.clear()
+        self.review_hint = None
         self.coverage = self.replan = ""
         self.steps.clear()
         self.activity.clear()
@@ -1026,9 +1055,7 @@ class Tracks:
                             self.event("actor_silent", request=req.serial)
                             self.last_prediction = None
                             self.revoke(job)
-                            raise ActorSilence(
-                                "actor silent before output"
-                            ) from None
+                            raise ActorSilence("actor silent before output") from None
                         item = q.get_nowait()
                     limit = None
                 if item is None:
