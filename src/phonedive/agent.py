@@ -1025,7 +1025,12 @@ class Android:
                 )
                 if self.on_motion:
                     self.on_motion()
-                await self.settle()
+                # A braked drag may have delivered its last frame before UP.
+                # Still require a changed sequence, a quiet period and focus.
+                if self.low_latency:
+                    await self.settle(after=f.seq)
+                else:
+                    await self.settle()
             elif self.page_backend == "adb":
                 sw, sh = self.p.display
                 y0, y1 = (0.72, 0.49) if cmd == "N" else (0.49, 0.72)
@@ -1067,7 +1072,7 @@ class Android:
             raise ValueError("unsupported")
         return True
 
-    async def settle(self):
+    async def settle(self, *, after=None):
         if self.paged:
             self.paged = False
             self.window = await asyncio.to_thread(self.focus)
@@ -1088,7 +1093,9 @@ class Android:
                 self.event("localized_motion")
                 return
             if time.monotonic() - quiet > 0.095 and (
-                now.stamp >= start or time.monotonic() - start > 0.28
+                now.stamp >= start
+                or (after is not None and now.seq > after and start - now.stamp < 0.2)
+                or time.monotonic() - start > 0.28
             ):
                 self.window = await asyncio.to_thread(self.focus)
                 return
