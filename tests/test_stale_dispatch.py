@@ -304,6 +304,7 @@ class LabelTest(unittest.IsolatedAsyncioTestCase):
 class HeaderBackTest(unittest.IsolatedAsyncioTestCase):
     async def test_header_reaudit_back_only(self):
         from unittest.mock import patch
+
         from PIL import ImageDraw
 
         def sample(i, color, window="detail"):

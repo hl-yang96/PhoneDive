@@ -298,6 +298,7 @@ class StudioDriver(Android):
     async def observe(self, base):
         # Audit while the video settles. An intermediate slide or fade must
         # not be promoted to the current screen just because OCR completed.
+        previous = None
         for attempt in range(3):
             frame = await super().observe(base)
             protect(await self.audit, "F")
@@ -315,7 +316,7 @@ class StudioDriver(Android):
             # observations and the latest video agree on a populated body.
             # This schedules inference only. All dispatch guards still apply.
             if (
-                attempt
+                previous is not None
                 and stable_page_body(previous, frame)
                 and stable_page_body(frame, latest)
                 and stable_page_body(previous, latest)

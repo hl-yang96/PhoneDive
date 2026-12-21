@@ -73,6 +73,31 @@ class GateTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("strategy_unchanged", self.seen)
         await s.close()
 
+    async def test_two_audits_suffice_for_autoplay_above_fixed_content(self):
+        from PIL import ImageDraw
+
+        def sample(i):
+            im = Image.new("RGB", (288, 576), "white")
+            d = ImageDraw.Draw(im)
+            d.rectangle((8, 320, 250, 351), fill="black")
+            d.rectangle((0, 40, 280, 150), fill=("red", "white", "black", "white")[i])
+            return Frame(i, time.monotonic() - 1 + i / 10, im, "app")
+
+        driver = object.__new__(StudioDriver)
+        driver.coalesce_fades = True
+        driver.event = self.log
+        driver.audit = asyncio.Future()
+        driver.audit.set_result([{"text": "ok"}])
+        driver.latest = iter([sample(1), sample(3)]).__next__
+        driver.settle = AsyncMock()
+        with patch(
+            "phonedive.studio.Android.observe",
+            new=AsyncMock(side_effect=[sample(0), sample(2)]),
+        ):
+            self.assertEqual((await driver.observe(False)).seq, 2)
+        driver.settle.assert_awaited_once()
+        self.assertIn("stable_body_observed", self.seen)
+
     async def test_animation_reaudit(self):
         audit = asyncio.Future()
         audit.set_result([{"text": "OK"}])
