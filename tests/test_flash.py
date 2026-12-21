@@ -3,10 +3,26 @@ from types import SimpleNamespace
 
 import httpx
 
-from bench.life.flash import Flash, command
+from bench.life.flash import Flash, catalog_action, command
 
 
 class FlashTests(unittest.IsolatedAsyncioTestCase):
+    def test_catalog_accepts_no_notes_or_multi_action_syntax(self):
+        size = (576, 1280)
+        for raw in [
+            "T 300 550|T 450 900;",
+            "B|offer;",
+            "Z 200 400;",
+            "T 3 4;B;",
+            "A 1;",
+            "F done;",
+        ]:
+            with self.assertRaises(ValueError):
+                catalog_action(raw, size)
+        for raw in ["N;", "W;", "B;", "P;", "!;", "X blocked;"]:
+            self.assertEqual(catalog_action(raw, size), raw)
+        self.assertEqual(catalog_action("T 500 250;", size), "T 288 320;")
+
     def test_pixel_conversion_and_truncated_commands(self):
         for text, expected in [
             ("T 500 250;", "T 288 320;"),
