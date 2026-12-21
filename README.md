@@ -4,6 +4,8 @@
 
 [简体中文](README.zh-CN.md) · [Start Studio](#live-desktop-console) · [Life Bench](bench/life/README.md) · [Design](docs/design.md)
 
+![PhoneDive Studio showing a live Android emulator with task input, progress and results](docs/studio-android.png)
+
 ### 01 · Traditional Codex vs PhoneDive
 
 |End-to-end task|Codex CLI|PhoneDive|Paired speedup|
@@ -59,11 +61,13 @@ source .venv/bin/activate
 python -m pip install '.[bench]'
 phonedive-studio
 ```
-Studio auto-detects a single device and its foreground app. Specify `--serial` for multiple devices. Repeat `--companion PACKAGE` to allow switching. First launch downloads and verifies the scrcpy server.
+
+For a first check, open Android Clock before launch. The left pane should match the device. Select your configured provider and ask “Read the current time without tapping.” Run `adb devices` and specify `--serial DEVICE` with multiple devices. For custom SDK and virtual device paths, set ANDROID_HOME to the SDK and ANDROID_AVD_HOME to the directory containing the AVD files.
+Studio auto-detects a single device and its foreground app. Repeat `--companion PACKAGE` to allow switching. First launch downloads and verifies the scrcpy server.
 
 Optional Mandarin voice requires `python -m pip install ".[bench,voice]"` and `phonedive-voice setup` before launching Studio. [Voice guide](docs/voice.md)
 
-With Chrome, Swift, ADB and an authorized Android phone on macOS, install with `python -m pip install '.[bench]'`, run `phonedive setup`, then `phonedive-studio --package com.douban.frodo` or substitute your foreground app's package. Acquire exclusive device access first. The preview is view-only. Enter a text task, follow progress and press Escape to stop future actions. Close the window to release the local lock. The desktop console has a Chinese interface.
+Use `phonedive-studio --package com.douban.frodo` to pin an app. Acquire exclusive device access first. The preview is view-only. Enter a text task, follow progress and press Escape to stop future actions. Close the window to release the local lock. The desktop console has a Chinese interface.
 
 For a supervised two-app task, start on the public movie list and run `phonedive-studio --package com.sankuai.movie --companion com.autonavi.minimap`. Only these two apps are in scope. Omit the companion to stay in one app. A package switch uses the Android launcher and requires a new foreground check.
 

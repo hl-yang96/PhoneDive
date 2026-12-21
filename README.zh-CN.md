@@ -4,6 +4,8 @@
 
 [English](README.md) · [上手](#phonedive-studio-实时控制台) · [评测协议](bench/life/README.md) · [设计记录](docs/skydive.md)
 
+![PhoneDive 实时控制台，左侧 Android 模拟器，右侧任务输入、进度和结果](docs/studio-android.png)
+
 ### 01 · 传统 Codex 与 PhoneDive
 
 |端到端任务|传统 Codex|PhoneDive|同题提速|
@@ -47,13 +49,7 @@ phonedive-studio
 
 如需中文语音，在启动前执行 `python -m pip install ".[bench,voice]"` 和 `phonedive-voice setup`。[语音模式与安装说明](docs/voice.md)
 
-在 Mac 上安装 Chrome、Swift、ADB 和 Python 3.12。用 USB 连接已授权的 Android 手机，手动打开目标应用的公开页面。先按本地流程独占设备，关闭其他投屏控制器。下面用豆瓣作例子，单台设备可以省略 --serial 参数。
-
-```bash
-python -m pip install '.[bench]'
-phonedive setup
-phonedive-studio --package com.douban.frodo
-```
+**第一次运行**可先打开系统时钟，再运行上面的启动命令。若左侧显示时钟，视频链路已接通。右侧选择已配置的模型后，可输入“现在是几点？只读取画面”。如需固定 App，使用 `phonedive-studio --package com.douban.frodo` 并先手动打开豆瓣。在模拟器和真机同时连接时，先用 `adb devices` 查设备名，再加 `--serial 设备名`。如使用自定义 Android SDK 目录，请把 ANDROID_HOME 指向 SDK。如自行指定了 ANDROID_USER_HOME，还需把 ANDROID_AVD_HOME 指向该目录下的 avd 文件夹，让模拟器找到设备。
 
 左侧仅显示视频，右侧输入文字任务，查看动作进度、用时与结果。⌘ Enter 开始，Esc 停止后续动作。已送出的操作不能撤销。没有网页服务端口和鼠标控制，界面使用本机独立 Chrome 窗口。关闭窗口或空闲 20 分钟自动断开。切到别的应用或识别到登录窗口时预览暂停。应用内嵌的私密区域无法保证全部识别，请只用于可公开的内容。
 
