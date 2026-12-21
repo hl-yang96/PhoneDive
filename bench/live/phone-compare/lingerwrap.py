@@ -135,7 +135,9 @@ async def runlinger(dev, client, model, task, log, *, life=False):
                 elif life and v in ("type", "open"):
                     from mobile_input import convert
 
-                    c = convert(v, item["text"], dev.apps)
+                    if len(a) != 1 or not isinstance(a[0], str):
+                        raise ValueError("ambiguous phone input")
+                    c = convert(v, a[0], dev.apps)
                 elif v == "wait":
                     c = "W"
                     await asyncio.sleep(min(2, int(a[0]) / 1000))
