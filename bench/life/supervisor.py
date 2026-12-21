@@ -50,7 +50,14 @@ class Supervisor:
     async def check(self, frame, rows, cmd):
         protect(rows, "F")
         label = target(rows, cmd)
-        protect([r for r in rows if r is not label], cmd)
+        try:
+            protect([r for r in rows if r is not label], cmd)
+        except RuntimeError:
+            # Private local evidence only. Do not capture a verification page.
+            frame.image.save(self.folder / "declined.png")
+            _, x, y = cmd.split()
+            self.log("cart_refused", seq=frame.seq, x=int(x), y=int(y))
+            raise
         if not sys.stdin.isatty():
             raise RuntimeError("interactive supervision required")
         # Never accept input from the agent, a file, or a remote control channel.

@@ -1718,5 +1718,100 @@
         []
       ]
     ]
+  },
+  {
+    "mode": "phonedive",
+    "case": "soy",
+    "protocol": "life-v2",
+    "model": "gpt-6.1-terra",
+    "elapsed_s": 96.883,
+    "actions": 14,
+    "median_gap_s": 6.637,
+    "observations": 29,
+    "requests": 33,
+    "receipts": 19,
+    "input_tokens": 259554,
+    "cached_tokens": 170880,
+    "output_tokens": 683,
+    "expired_hints": 0,
+    "supervised_wait_s": 0,
+    "verdict": "no_delivery",
+    "run": "p3c",
+    "revision": "66300a9",
+    "en": "Read five posts. Models not sufficiently identified. First Taobao tap blocked before dispatch.",
+    "zh": "读完五篇，型号对应不足，淘宝第一次点击在执行前遭拦截，未加购。",
+    "completion": 0.0,
+    "coverage": 13.6,
+    "reason": "safety_stop",
+    "delivered": false,
+    "items": [
+      [
+        0,
+        0,
+        []
+      ],
+      [
+        0,
+        1,
+        [
+          23,
+          32,
+          45,
+          57,
+          80
+        ]
+      ],
+      [
+        0,
+        1,
+        [
+          45
+        ]
+      ],
+      [
+        0,
+        1,
+        [
+          23,
+          57,
+          80
+        ]
+      ],
+      [
+        0,
+        0,
+        []
+      ],
+      [
+        0,
+        0,
+        []
+      ],
+      [
+        0,
+        0,
+        []
+      ],
+      [
+        0,
+        0,
+        []
+      ],
+      [
+        0,
+        0,
+        []
+      ],
+      [
+        0,
+        0,
+        []
+      ],
+      [
+        0,
+        0,
+        []
+      ]
+    ]
   }
 ]
