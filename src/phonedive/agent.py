@@ -400,6 +400,8 @@ class Android:
         self.refresh_idle = False
         self.socket_back = False
         self.low_latency = False
+        self.overlap_scan = False
+        self.staged_scan = None
         self.input_after = None
         self.coalesce_fades = False
         self.unresolved_fade = False
@@ -450,6 +452,43 @@ class Android:
                 raise CaptureTransition("window changed during capture")
         return f
 
+    def stage_scan(self, frame):
+        """Use quiet time for local OCR only. Never prime dispatch or a model."""
+        if not self.overlap_scan or not frame.window:
+            return
+        if self.staged_scan is not None:
+            prior, job = self.staged_scan
+            if not job.done() or prior.seq == frame.seq:
+                return
+        job = asyncio.create_task(
+            asyncio.to_thread(inspect_screen, frame.image, self.tool)
+        )
+        # A transition can invalidate the scan even when observation never runs.
+        job.add_done_callback(lambda t: None if t.cancelled() else t.exception())
+        self.staged_scan = (frame, job)
+
+    async def scan_frame(self, frame, base):
+        staged, self.staged_scan = self.staged_scan, None
+        if staged and self.overlap_scan and not base:
+            old, job = staged
+            if (
+                frame.window == old.window
+                and frame.seq == old.seq
+                and frame.stamp == old.stamp
+                and frame.image == old.image
+                and not job.cancelled()
+            ):
+                try:
+                    rows = await job
+                except (OSError, ValueError):
+                    self.event("staged_scan_error")
+                else:
+                    self.event("staged_scan_hit")
+                    return rows
+            else:
+                self.event("staged_scan_miss")
+        return await asyncio.to_thread(inspect_screen, frame.image, self.tool)
+
     async def observe(self, base):
         await self.stop_precheck()
         for attempt in range(3):
@@ -473,9 +512,7 @@ class Android:
         if self.audit:
             self.audit.cancel()
             await asyncio.gather(self.audit, return_exceptions=True)
-        self.audit = asyncio.create_task(
-            asyncio.to_thread(inspect_screen, f.image, self.tool)
-        )
+        self.audit = asyncio.create_task(self.scan_frame(f, base))
         rows = await self.audit
         audited = audit_observation(
             f.image, rows, allow_extract=self.exit_only_allowed(f) is True
@@ -1086,6 +1123,12 @@ class Android:
             if now.seq != last.seq and delta(grid(last.image), grid(now.image)) > 0.004:
                 quiet = time.monotonic()
             last = now
+            if (
+                self.overlap_scan
+                and now.stamp >= start - 0.2
+                and time.monotonic() - quiet > 0.035
+            ):
+                self.stage_scan(now)
             if time.monotonic() - start > 0.65 and local_motion(
                 anchor, grid(now.image)
             ):

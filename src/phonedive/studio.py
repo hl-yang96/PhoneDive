@@ -674,6 +674,11 @@ class Console:
             and not dev.supervised_cart
             and os.getenv("PHONEDIVE_BRISK") == "1"
         )
+        dev.overlap_scan = (
+            mode == "api"
+            and not dev.supervised_cart
+            and os.getenv("PHONEDIVE_OVERLAP_SCAN") == "1"
+        )
         dev.coalesce_fades = mode != "cli"
         dev.refresh_idle = True
         dev.page_backend = "adb"
