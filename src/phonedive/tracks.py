@@ -1127,9 +1127,9 @@ class Tracks:
             result = (await asyncio.gather(scout, return_exceptions=True))[0]
             self.scout = None
             if isinstance(result, Exception):
-                if (
-                    isinstance(result, RuntimeError)
-                    and str(result) == "verification required"
+                if isinstance(result, RuntimeError) and str(result) in (
+                    "verification required",
+                    "protected action",
                 ):
                     raise result
                 self.event("preview_unavailable", error_type=type(result).__name__)

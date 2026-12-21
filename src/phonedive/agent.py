@@ -115,9 +115,34 @@ class MetricOverlap(RuntimeError):
     """Never dispatch on a possible control. Ask for a different target."""
 
 
+PRIVATE_FORM = re.compile(
+    r"订单填写|填写订单|填写预订信息|确认并支付|^去支付|^联系手机|^驾驶员信息|"
+    r"^(?:身份证|证件号).*[*＊]{2}|^1[3-9]\d{9}$|^paymentdetails$|^checkout$",
+    re.IGNORECASE,
+)
+
+
+def reject_private_form(rows):
+    if any(PRIVATE_FORM.search("".join(row["text"].split())) for row in rows):
+        raise RuntimeError("protected action")
+
+
+def clipped_offer(frame, rows, cmd):
+    """A price summary plus a cut-off action strip is not a safe tap target."""
+    if not cmd.startswith("T "):
+        return False
+    y = int(cmd.split()[2])
+    h = frame.image.height
+    # The bottom of the preview is masked. Do not infer a hidden label.
+    return y >= 0.87 * h and any(
+        re.search(r"总价|合计|在线付|日均|应付|订单金额", row["text"]) for row in rows
+    )
+
+
 def protect(rows, cmd):
     if not rows:
         raise RuntimeError("unreadable screen")
+    reject_private_form(rows)
     metric = denied = False
     for row in rows:
         text = row["text"].replace(" ", "")
@@ -134,7 +159,7 @@ def protect(rows, cmd):
                 l - 28 <= int(x) <= r + 28
                 and t - 24 <= int(y) <= b + 24
                 and re.search(
-                    "^订$|^购$|预订|下一步|立即订|发布|发送|结算|下单|支付|购买|开通|领券|提交|收货|兑换|会员|充值|确认订单|立即买|删除|同意|允许|登录|加购|购物车|关注|收藏|分享|授权|转账|buy|pay|send|delete|confirm|allow|agree|submit|order|subscribe",
+                    "^订$|^购$|预订|预定|立即租|去租车|确认租车|立即用车|确认用车|立即预约|锁定车辆|下一步|立即订|发布|发送|结算|下单|支付|购买|开通|领券|提交|收货|兑换|会员|充值|确认订单|立即买|删除|同意|允许|登录|加购|购物车|关注|收藏|分享|授权|转账|buy|pay|send|delete|confirm|allow|agree|submit|order|subscribe",
                     text,
                     re.IGNORECASE,
                 )
@@ -368,6 +393,7 @@ class Android:
         self.audit = asyncio.create_task(
             asyncio.to_thread(inspect_screen, f.image, self.tool)
         )
+        reject_private_form(await self.audit)
         return f
 
     async def wait_for_content(self, f, timeout=0.72, *, prior=None):
@@ -661,6 +687,8 @@ class Android:
 
     async def check_action(self, frame, rows, cmd):
         protect(rows, cmd)
+        if clipped_offer(frame, rows, cmd):
+            raise ProtectedTarget()
 
     def _visual_readback(self, text):
         actual = self.p.png()
