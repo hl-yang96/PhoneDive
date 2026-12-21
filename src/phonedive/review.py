@@ -6,6 +6,8 @@ import io
 import json
 import re
 
+import httpx
+
 
 def _image(frame):
     buf = io.BytesIO()
@@ -102,6 +104,13 @@ You are the slow controller with sole authority over task completion and deliver
             verdict = await _request(
                 client, data, synthesize, event, closeout=closeout, audit=audit
             )
+        except httpx.TransportError:
+            # Retry only read-only synthesis. Keep the evidence and checks
+            # identical, never restart Android or replay an actor command.
+            if not synthesize or attempt:
+                raise
+            if event:
+                event("synthesis_transport_retry")
         except InvalidFormat:
             if closeout or not synthesize or attempt:
                 raise

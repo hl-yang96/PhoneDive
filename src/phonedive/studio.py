@@ -854,6 +854,9 @@ class Console:
                 if "Codex CLI" in msg or isinstance(exc, httpx.HTTPError)
                 else "请检查前台应用和画面。任务已停止，未重放任何操作。"
             )
+            if isinstance(exc, httpx.TransportError) and findings.items:
+                result = findings.incomplete("连接中断，未完成最终核验。")
+                status = "部分完成"
             if msg == "step limit" or isinstance(exc, TimeoutError):
                 result = findings.incomplete("已达到动作或时间上限。")
         finally:

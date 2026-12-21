@@ -9,6 +9,35 @@ from phonedive.review import check_answer
 
 
 class ReviewTest(unittest.IsolatedAsyncioTestCase):
+    async def test_read_only_retry_never_replays_actions_or_audit(self):
+        import httpx
+
+        client = AsyncMock()
+        reply = Mock()
+        reply.json.return_value = {
+            "status": "completed",
+            "output": [
+                {
+                    "type": "message",
+                    "content": [{"type": "output_text", "text": "FINAL checked"}],
+                }
+            ],
+        }
+        for synthesize in (False, True):
+            client.post.reset_mock()
+            client.post.side_effect = [httpx.ReadTimeout("timeout"), reply]
+            operation = check_answer(
+                client, "model", "goal", [], "", synthesize=synthesize
+            )
+            if synthesize:
+                self.assertEqual(await operation, "FINAL checked")
+                self.assertEqual(client.post.await_count, 2)
+                self.assertEqual(*client.post.await_args_list)
+            else:
+                with self.assertRaises(httpx.ReadTimeout):
+                    await operation
+                self.assertEqual(client.post.await_count, 1)
+
     async def test_service_protocol(self):
         client = AsyncMock()
         reply = client.post.return_value = Mock()
