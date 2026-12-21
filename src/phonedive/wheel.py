@@ -108,7 +108,9 @@ def calendar(rows, x, y):
                 )
             )
         elif re.fullmatch(r"[0-9]{1,2}(?:点|时|分)?", text):
-            numbers.append(((a + c) / 2, (b + d) / 2, int(text.rstrip("点时分"))))
+            numbers.append(
+                ((a + c) / 2, (b + d) / 2, int(text.rstrip("点时分")), d - b)
+            )
     entries.sort(key=lambda item: item[1])
     if len(entries) < 3 or len(entries) > 7:
         return
@@ -130,10 +132,29 @@ def calendar(rows, x, y):
     for cx, cy, weekday, h in entries:
         aligned = sum(
             abs(ny - cy) < pitch * 0.22 and nx - cx > pitch * 1.4
-            for nx, ny, _ in numbers
+            for nx, ny, _, _ in numbers
         )
         if aligned and h >= max(r[3] for r in entries):
             anchors.append((cx, cy, weekday))
+    if len(anchors) > 1:
+        # OCR may quantize neighbouring text to the same height. Require
+        # *two independent* aligned number columns with a unique larger row.
+        def corroborated(anchor):
+            cx, cy, _ = anchor
+            support = []
+            for nx, ny, _, nh in numbers:
+                if abs(ny - cy) >= pitch * 0.22 or nx - cx <= pitch * 1.4:
+                    continue
+                peers = [
+                    h
+                    for x2, y2, _, h in numbers
+                    if abs(x2 - nx) < 8 and pitch * 0.75 < abs(y2 - ny) < pitch * 2.3
+                ]
+                if len(peers) >= 2 and nh >= max(peers) + 2:
+                    support.append(nx)
+            return len(support) >= 2 and max(support) - min(support) > pitch * 1.4
+
+        anchors = [anchor for anchor in anchors if corroborated(anchor)]
     if len(anchors) != 1:
         return
     cx, cy, weekday = anchors[0]
@@ -141,7 +162,7 @@ def calendar(rows, x, y):
         sum(
             any(
                 abs(ny - b) < pitch * 0.22 and nx - a > pitch * 1.4
-                for nx, ny, _ in numbers
+                for nx, ny, _, _ in numbers
             )
             for a, b, _, _ in entries
         )
@@ -156,7 +177,7 @@ def calendar(rows, x, y):
     # A weekday change alone is insufficient when the time changed too.
     adjacent = sorted(
         (nx, n)
-        for nx, ny, n in numbers
+        for nx, ny, n, _ in numbers
         if abs(ny - cy) < pitch * 0.22 and nx - cx > pitch * 1.4
     )
     yield cx, cy, pitch, offset, weekday, 1, ("calendar", *(n for _, n in adjacent))

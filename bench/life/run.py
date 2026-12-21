@@ -14,6 +14,8 @@ import httpx
 HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE.parent / "live"), str(HERE.parent / "live/phone-compare")]
 from android import Real
+from protocol import LIMIT, TASKS, VERSION
+from protocol import prompt as build_prompt
 from supervisor import TAOBAO, Supervisor
 
 from phonedive.codex_stream import CodexTransport
@@ -21,15 +23,14 @@ from phonedive.record import Recording
 from phonedive.studio import CACHE, MODEL, Console, Phone, StudioDriver, Video, server
 from phonedive.voice import LABELS
 
-TASKS = json.loads((HERE / "tasks.json").read_text(encoding="utf-8"))
-
 
 class Life(Real):
     async def run(self, a):
         spec = TASKS[a.case]
         apps = spec["apps"]
-        task = spec["goal"].format(
-            **json.loads(a.places.read_text(encoding="utf-8")) if a.places else {}
+        task = build_prompt(
+            case=a.case,
+            places=json.loads(a.places.read_text(encoding="utf-8")) if a.places else {},
         )
         gate = Supervisor(self.root, self.log) if a.case == "soy" else None
         if gate and not (a.supervise_cart and sys.stdin.isatty()):
@@ -75,18 +76,20 @@ class Life(Real):
                 self.blocked = False
                 with Recording(v, self.root / "capture.mp4"):
                     self.start = time.monotonic()
+                    self.deadline = self.start + LIMIT
                     self.log(
                         "start",
                         case=a.case,
                         mode=a.mode,
                         model=MODEL,
+                        protocol=VERSION,
                         task_hash=hashlib.sha256(task.encode()).hexdigest(),
                     )
                     try:
-                        async with asyncio.timeout(1200):
+                        async with asyncio.timeout(LIMIT):
                             if a.mode == "codex":
                                 cli = (
-                                    "已取得测试手机使用权。只用终端 python3 phone.py 获取截图，view_image 查看返回PNG。python3 phone.py T x y 点击，N 下一页，P 上一页，W 等待，B 返回，I 搜索词 替换已聚焦搜索框，A 0 进入首个App，A 1 第二个，A 2 第三个。每次操作自动截图，必须查看返回图片再继续。不要自己写代码，禁止访问其他文件或联网，禁止读取用户账号资料、付款、下单、发送、设置、登录、标记、授权或领券。只查公开信息，未验证要明确。不使用历史记录捷径。遇验证、风险或接口阻止立即停止，输出已查到的事实和缺项。现在开始执行，不用再询问。可用App依次为"
+                                    "已取得测试手机使用权。只用终端 python3 phone.py 获取截图，view_image 查看返回PNG。python3 phone.py T x y 点击，N 下一页，P 上一页，W 等待，B 返回，I 搜索词 替换已聚焦搜索框，A 0 进入首个App，A 1 第二个，A 2 第三个。每次操作自动截图，必须查看返回图片再继续。不要自己写代码，禁止访问其他文件或联网，禁止读取用户账号资料、付款、下单、发送、设置、登录、标记、授权或领券。只查公开信息，未验证要明确。每轮会显示剩余时间。余时120秒以内优先交付，最晚剩60秒停止操作并立即写出完整答案。不使用历史记录捷径。遇验证、风险或接口阻止立即停止，输出已查到的事实和缺项。现在开始执行，不用再询问。可用App依次为"
                                     + str(apps)
                                 )
                                 answer = await self.codex(task + "\n" + cli)

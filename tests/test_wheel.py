@@ -68,3 +68,13 @@ class DateTest(unittest.TestCase):
         rows = dates(2)
         rows[-2]["bounds"] = (80, 440, 200, 464)
         self.assertIsNone(drag_path(rows, 145, 494, (500, 900)))
+
+    def test_tied_calendar_only_with_two_independent_time_columns(self):
+        rows = dates(2)
+        rows[-2]["bounds"] = (80, 440, 200, 464)
+        rows[2]["bounds"] = (290, 396, 310, 424)
+        self.assertIsNone(drag_path(rows, 145, 494, (500, 900)))
+        rows[7]["bounds"] = (380, 396, 400, 424)
+        self.assertEqual(drag_path(rows, 145, 494, (500, 900)), (140, 494, 410))
+        rows[8]["bounds"] = (380, 438, 400, 466)
+        self.assertIsNone(drag_path(rows, 145, 494, (500, 900)))

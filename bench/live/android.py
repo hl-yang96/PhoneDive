@@ -55,6 +55,8 @@ class Real(Game):
                 self.current.image.save(self.root / name)
                 self.log("frame", seq=self.current.seq)
                 out = {"images": [name]}
+                if getattr(self, "deadline", None):
+                    out["remaining"] = max(0, int(self.deadline - time.monotonic()))
         except Exception as exc:  # noqa: BLE001 - stop on any controller failure
             self.log("blocked", reason=type(exc).__name__, stage=stage)
             out = {"error": "Stopped: " + type(exc).__name__}
