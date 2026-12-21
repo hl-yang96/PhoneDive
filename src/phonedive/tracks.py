@@ -851,6 +851,8 @@ class Tracks:
         async def read():
             first = True
             try:
+                if self.done or (self.strategy and self.strategy.halted):
+                    return
                 async for tok in planner(req.frame.image, history, True, req):
                     if first and tok:
                         self.event("actor_delta", request=req.serial)
@@ -897,7 +899,12 @@ class Tracks:
                 # This sleep is off the controller's critical path.
                 await asyncio.sleep(1.10)
             nxt = await self.driver.preview(frame)
-            if nxt is None or self.done or compatible(frame, nxt):
+            if (
+                nxt is None
+                or self.done
+                or (self.strategy and self.strategy.halted)
+                or compatible(frame, nxt)
+            ):
                 return
             note = history[-1][1]
             if isinstance(note, asyncio.Future):
@@ -959,6 +966,9 @@ class Tracks:
                 ):
                     raise result
                 self.event("preview_unavailable", error_type=type(result).__name__)
+        if self.strategy and self.strategy.halted:
+            self.discard_preview()
+            return
         if self.candidate:
             req, source, job, old, started = self.candidate
             self.candidate = None

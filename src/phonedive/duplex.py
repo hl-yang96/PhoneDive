@@ -722,6 +722,10 @@ async def run(
                 tracks.budget = (steps - applied, 2 * steps + 1 - epoch, cutoff)
             await tracks.coalesce()
         origin = await driver.observe(mode == "base")
+        # A slow veto may arrive while Android is settling or being audited.
+        if strategy and strategy.halted:
+            event("veto_before_request", epoch=epoch)
+            return "X Planner stopped for safety"
         if motion_anchor and not stable_chrome(motion_anchor, origin):
             motion_anchor, motion_count = None, 0
         moving = False
@@ -893,6 +897,9 @@ async def run(
             planned = await tracks.consume(
                 planner, origin, context, automatic or deferred
             )
+            if strategy and strategy.halted:
+                log("veto_before_request")
+                return "X Planner stopped for safety"
         if automatic:
 
             async def terminal(command=automatic):
@@ -934,6 +941,9 @@ async def run(
         seen = set()
         try:
             while True:
+                if strategy and strategy.halted:
+                    log("finish", op="X", reason="planner_veto")
+                    return "X Planner stopped for safety"
                 if time.monotonic() - origin.stamp > (75 if answering.is_set() else 22):
                     if live and not seen and retries < 2 and not answering.is_set():
                         retries += 1

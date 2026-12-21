@@ -290,6 +290,48 @@ class TrackTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(calls, ["T 130 90", "T 44 76", "T 130 190"])
         self.assertIn("visual_return", [k for k, _ in self.events])
 
+    async def test_veto_while_observing_never_starts_actor(self):
+        self.tr.strategy = Strategy(None, "model", "task", self.log)
+
+        async def observe(*args):
+            self.tr.strategy.halted = True
+            return self.frame
+
+        self.driver.observe = observe
+        result = await run(
+            self.driver, None, "duplex", 2, self.log, reviewer=True, tracks=self.tr
+        )
+        self.assertEqual(result, "X Planner stopped for safety")
+        self.assertEqual(self.tr.serial, 0)
+        self.assertIn("veto_before_request", [k for k, _ in self.events])
+
+    async def test_veto_during_actor_cancels_stalled_stream(self):
+        from unittest.mock import AsyncMock
+
+        self.tr.strategy = Strategy(None, "model", "task", self.log)
+        self.driver.observe = AsyncMock(return_value=self.frame)
+        self.driver.latest = lambda: self.frame
+
+        async def planner(*args):
+            self.tr.strategy.halted = True
+            await asyncio.Event().wait()
+            yield "T 10 20;"
+
+        result = await asyncio.wait_for(
+            run(
+                self.driver,
+                planner,
+                "duplex",
+                2,
+                self.log,
+                reviewer=True,
+                tracks=self.tr,
+            ),
+            1,
+        )
+        self.assertEqual(result, "X Planner stopped for safety")
+        self.assertNotIn("applied", [k for k, _ in self.events])
+
     async def test_drift_during_audit_skips_inference(self):
         from unittest.mock import AsyncMock
 
