@@ -1,0 +1,164 @@
+"""Run a supervised public catalog task against one preselected foreground app.
+
+Run as python -m bench.life.public_trial. The operator must hold the device
+lease, check the foreground app, and stop at any unexpected account UI.
+Both models receive the task and screenshots. Local recordings are private.
+"""
+
+import argparse
+import asyncio
+import hashlib
+import json
+import os
+import re
+import time
+from pathlib import Path
+from unittest.mock import patch
+
+from phonedive import studio
+from phonedive.agent import protect
+from phonedive.record import Recording
+from phonedive.studio import CACHE, MODEL, Console, Phone, StudioDriver, Video, server
+
+from .flash import MODELS, Flash
+
+
+class Driver(StudioDriver):
+    async def observe(self, base):
+        frame = await super().observe(base)
+        rows = await self.audit
+        if any(
+            re.search(
+                r"\d[＊*]{3}|联系人|证件要求|去支付|订单详情|用车人|\d{11}",
+                r["text"].replace(" ", ""),
+            )
+            for r in rows
+        ):
+            raise RuntimeError("protected action")
+        self.event("observation", seq=frame.seq, app=0)
+        return frame
+
+    async def check_action(self, f, rows, cmd):
+        if cmd.startswith("T "):
+            protect(
+                [
+                    {
+                        **r,
+                        "text": "预订"
+                        if re.search(
+                            "我的订单|预约|预定|立即租|去租车|立即用车|立即选|去下单|确认用车",
+                            r["text"],
+                        )
+                        else r["text"],
+                    }
+                    for r in rows
+                ],
+                cmd,
+            )
+        if not cmd.startswith(("W", "B", "T ", "N", "P")):
+            raise RuntimeError("protected action")
+        return await super().check_action(f, rows, cmd)
+
+
+async def trial(args):
+    model = args.actor
+    task = args.task.read_text(encoding="utf-8").strip()
+    if not task or (args.escalate and model == MODEL):
+        raise ValueError("Require task text and a Flash actor for escalation")
+    if model != MODEL and not os.getenv("DASHSCOPE_API_KEY"):
+        raise ValueError("Set DASHSCOPE_API_KEY for the trial")
+    out = args.out
+    out.mkdir(mode=0o700, exist_ok=False)
+
+    def log(kind, **kw):
+        with (out / "trace.jsonl").open("a", encoding="utf-8") as f:
+            print(
+                json.dumps(
+                    {"t": round(time.monotonic() - start, 4), "event": kind, **kw}
+                ),
+                file=f,
+            )
+
+    class Runner(Console):
+        meter_retired = True
+
+        def event(self, kind, **kw):
+            log(kind, **kw)
+            super().event(kind, **kw)
+
+    def make_actor(_key, event):
+        return Flash(
+            os.getenv("DASHSCOPE_BASE_URL", "https://dashscope.aliyuncs.com"),
+            os.environ["DASHSCOPE_API_KEY"],
+            model,
+            event,
+            escalate=args.escalate,
+        )
+
+    p = Phone(args.serial, args.package)
+    with (
+        p.lease(),
+        patch.dict(
+            os.environ,
+            {
+                "PHONEDIVE_ENGINE": "strategy",
+                "PHONEDIVE_API_SESSION": "1",
+                "PHONEDIVE_PLANNER_MODEL": MODEL,
+                "PHONEDIVE_PLANNER_SESSION": "1",
+            },
+        ),
+    ):
+        p.check()
+        p.display = p.png().size
+        with (
+            Video(p.serial, server(), size=1280, control=True) as v,
+            Recording(v, out / "capture.mp4"),
+        ):
+            runner = Runner(p, v, None, str(CACHE / "vision-v1"))
+            runner.timeout = 145
+            runner.steps = 18
+            runner.driver_class = Driver
+            if not runner.api:
+                raise ValueError("OpenAI credentials required for review")
+            with patch.object(
+                studio,
+                "Continuation",
+                make_actor if model != MODEL else studio.Continuation,
+            ):
+                start = time.monotonic()
+                log(
+                    "start",
+                    case="catalog",
+                    mode="phonedive",
+                    model=model,
+                    escalation=args.escalate,
+                    protocol="public-spec-v1",
+                    task_hash=hashlib.sha256(task.encode()).hexdigest(),
+                    provider="api",
+                )
+                result, status = await runner.execute(task, "api", True)
+                log("end", status=status)
+                (out / "result.txt").write_text(result, encoding="utf-8")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--serial", required=True)
+    parser.add_argument("--package", required=True)
+    parser.add_argument("--task", type=Path, required=True)
+    parser.add_argument("--out", type=Path, required=True)
+    parser.add_argument("--actor", choices=sorted(MODELS | {MODEL}), required=True)
+    parser.add_argument("--escalate", action="store_true")
+    parser.add_argument(
+        "--apply",
+        action="store_true",
+        required=True,
+        help="Operate this device and send public screens to the selected providers",
+    )
+    args = parser.parse_args()
+    os.umask(0o077)
+    asyncio.run(trial(args))
+
+
+if __name__ == "__main__":
+    main()
