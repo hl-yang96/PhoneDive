@@ -409,6 +409,115 @@ class TrackTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("23 actions, 34 observations", req.budget)
         self.assertNotIn("24 actions", str(self.tr.journal))
 
+    async def test_visual_strategy_uses_committed_frames_and_persists_progress(self):
+        import json
+
+        sent = []
+        now = [0.0]
+
+        async def respond(request):
+            sent.append(json.loads(request.content)["input"][0]["content"])
+            now[0] += 4.4
+            return httpx.Response(
+                200,
+                json={
+                    "status": "completed",
+                    "output": [
+                        {
+                            "type": "message",
+                            "content": [
+                                {
+                                    "type": "output_text",
+                                    "text": "DONE fact\nNOW public form\nOPEN price\nNEXT REVIEW",
+                                }
+                            ],
+                        }
+                    ],
+                },
+            )
+
+        async with httpx.AsyncClient(transport=httpx.MockTransport(respond)) as c:
+            s = Strategy(c, "model", "task", self.log, lambda: now[0])
+            self.tr.strategy = s
+            for i in range(5):
+                s.remember(
+                    "prior",
+                    replace(self.frame, seq=i, image=Image.new("RGB", (48, 96), i)),
+                )
+            s.tick([], "allowed", self.next, "15s left")
+            await s.job
+            parts = sent[0]
+            self.assertIn("15s left", parts[0]["text"])
+            self.assertEqual(
+                [v["text"] for v in parts[1::2]],
+                [
+                    "PAST prior frame 2",
+                    "PAST prior frame 3",
+                    "PAST prior frame 4",
+                    "CURRENT allowed frame 2",
+                ],
+            )
+            self.assertEqual([v["type"] for v in parts[2::2]], ["input_image"] * 4)
+            now[0] = 8
+            self.assertEqual(s.peek(runway=5), "NEXT REVIEW")
+            s.advance()
+            self.assertFalse(s.review)
+            self.assertFalse(s.peek())
+            self.assertIn("DONE fact", s.progress)
+            self.assertNotIn("REVIEW", s.progress)
+            self.assertNotIn("NOW ", s.progress)
+            self.assertIn("LAST OBSERVED in allowed (frame 2)", s.progress)
+            req = self.tr.request(self.next, [])
+            self.assertEqual(req.progress, s.progress)
+            await s.job
+            self.assertIn("DONE fact", sent[-1][0]["text"])
+            await s.close()
+            self.assertFalse(s.frames or s.progress)
+
+    async def test_strategy_review_veto_is_read_only_and_uses_refreshed_screen(self):
+        from unittest.mock import AsyncMock
+
+        d = self.driver
+        self.tr.early = False
+        s = self.tr.strategy = Strategy(None, "model", "task", self.log)
+        s.stamp = time.monotonic()
+        refreshed = replace(
+            self.next, seq=3, image=Image.new("RGB", (300, 600), "blue")
+        )
+        d.observe = AsyncMock(side_effect=[self.frame, self.next, refreshed])
+        d.act = AsyncMock(return_value=True)
+        d.settle = AsyncMock()
+        d.latest = lambda: self.frame if not d.act.await_count else self.next
+        d.valid = AsyncMock(return_value=False)
+        review = AsyncMock(return_value="LOGIN")
+        closeout = AsyncMock(return_value="PARTIAL limited")
+
+        async def planner(im, history, batch, req):
+            if history:
+                s.advice = (s.revision, time.monotonic(), "NEXT REVIEW")
+                s.review = True
+                yield "T 60 90;"
+            else:
+                yield "B|public fact;"
+
+        result = await run(
+            d,
+            planner,
+            "duplex",
+            4,
+            self.log,
+            reviewer=review,
+            closeout=closeout,
+            tracks=self.tr,
+        )
+        self.assertTrue(result.startswith("PARTIAL "))
+        d.act.assert_awaited_once_with(self.frame, "B")
+        review.assert_awaited_once_with(
+            [("B", "public fact")], "ready", [self.frame.image, refreshed.image]
+        )
+        closeout.assert_awaited_once_with([("B", "public fact")], [self.frame.image])
+        self.assertIn("strategy_review", [k for k, _ in self.events])
+
 
 async def reply(*args):
     yield "!;"

@@ -259,3 +259,76 @@ class ReviewTest(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(result.startswith("PARTIAL "))
         self.assertIn("跨日价格待核", result)
         driver.act.assert_not_awaited()
+
+    async def test_only_exact_sign_in_marker_can_close_with_prior_evidence(self):
+        from phonedive.review import checked_synthesis
+
+        client = AsyncMock()
+        reply = client.post.return_value = Mock()
+        for text, expected in [
+            ("LOGIN", "LOGIN"),
+            ("LOGIN T 42 12", "STOP"),
+            ("STOP verification", "STOP"),
+            ("LOGIN\nSTOP", "STOP"),
+        ]:
+            reply.json.return_value = {
+                "status": "completed",
+                "output": [
+                    {
+                        "type": "message",
+                        "content": [{"type": "output_text", "text": text}],
+                    }
+                ],
+            }
+            event = Mock()
+            verdict = await checked_synthesis(
+                client,
+                "model",
+                "task",
+                [("B", "fact")] * 12,
+                "",
+                [],
+                deliberate=True,
+                event=event,
+            )
+            self.assertEqual(verdict, expected)
+            event.assert_called_with(
+                "coverage_login" if expected == "LOGIN" else "coverage_stop"
+            )
+        self.assertEqual(client.post.await_count, 4)
+
+    async def test_sign_in_excludes_current_screen_and_never_resumes(self):
+        for verdict, evidence in (("LOGIN", True), ("LOGIN", False), ("STOP", True)):
+            driver = AsyncMock()
+            frames = [
+                Frame(i, time.monotonic(), Image.new("RGB", (100, 200), color), "app")
+                for i, color in enumerate(("white", "black"))
+            ]
+            driver.observe.side_effect = frames if evidence else frames[1:]
+            driver.valid.return_value = True
+            driver.act.return_value = True
+            driver.latest = Mock(return_value=frames[-1])
+
+            async def plan(im, h, b):
+                yield "B|public fact;" if evidence and not h else "F ready;"
+
+            closeout = AsyncMock(return_value="PARTIAL T 10 20;")
+            result = await run(
+                driver,
+                plan,
+                "duplex",
+                4,
+                Mock(),
+                reviewer=AsyncMock(return_value=verdict),
+                closeout=closeout,
+            )
+            self.assertEqual(driver.act.await_count, int(evidence))
+            self.assertEqual(driver.observe.await_count, 1 + int(evidence))
+            if evidence and verdict == "LOGIN":
+                self.assertTrue(result.startswith("PARTIAL "))
+                closeout.assert_awaited_once_with(
+                    [("B", "public fact")], [frames[0].image]
+                )
+            else:
+                self.assertTrue(result.startswith("X "))
+                closeout.assert_not_awaited()

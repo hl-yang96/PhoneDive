@@ -30,6 +30,9 @@ MODEL = "gpt-6.1-terra"
 LABELS = {
     "repeat_block": "画面没有明显变化，已拦截重复动作",
     "strategy_start": "后台规划中",
+    "strategy_review": "规划建议收尾，独立核对已查信息",
+    "strategy_stop": "规划发现风险，已停止",
+    "review_refreshed": "画面有变化，用新画面核对",
     "strategy_ready": "规划已就绪",
     "strategy_stale": "已丢弃过期规划",
     "preview_start": "后台预读画面",
@@ -44,6 +47,7 @@ LABELS = {
     "coverage_gap": "仍缺关键依据，继续查询",
     "review_start": "核对原图与任务要求",
     "closeout": "整理已核实内容和缺项",
+    "review_login": "需要登录，停止操作",
     "review_missing": "补充核验",
     "handoff_requested": "准备核对最后一页",
     "parent_verified": "已确认上级页面",
