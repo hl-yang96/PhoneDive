@@ -61,6 +61,52 @@ def focused_text_matches(raw, package, expected):
     )
 
 
+def visual_query(image, rows, text, tool):
+    """Re-read a search icon merged into an otherwise exact query."""
+    target = "".join(text.split()).casefold()
+    if not target:
+        return False
+    for row in rows:
+        x, y, right, bottom = row["bounds"]
+        if not (0.033 * image.height < y < bottom < 0.15 * image.height):
+            continue
+        token = "".join(row["text"].split()).casefold()
+        if token == target:
+            return True
+        # Never accept a substring, letter prefix, or truncated suffix. Only
+        # re-check a single, visually separated bullet in the leading gutter.
+        if (
+            token not in ("•" + target, "●" + target)
+            or not 0 < x < image.width * 0.22
+            or len(target) < 2
+            or not target.isalnum()
+        ):
+            continue
+        # Find the blank gap after the icon, rather than cutting the query to fit.
+        h = bottom - y
+        start = x + int(h * 0.45)
+        end = min(right - 1, x + int(h * 1.65))
+        band = image.convert("L").crop((start, y, end, bottom)) if end > start else None
+        if band is None:
+            continue
+        gap = 0
+        for col in range(band.width):
+            lo, hi = band.crop((col, 0, col + 1, h)).getextrema()
+            gap = gap + 1 if hi - lo < 22 and lo > 180 else 0
+            if gap >= max(3, round(0.16 * h)):
+                break
+        else:
+            continue
+        part = image.crop(
+            (start + col - gap // 2, max(0, y - h // 3), image.width, bottom + h // 3)
+        )
+        return any(
+            "".join(r["text"].split()).casefold() == target and r["bounds"][0] < h
+            for r in inspect_screen(part, tool)
+        )
+    return False
+
+
 class CaptureTransition(RuntimeError):
     """Both windows are in the requested application. Discard the image."""
 
@@ -621,12 +667,7 @@ class Android:
         audit = inspect_screen(
             actual.crop((0, 0, actual.width, int(0.28 * actual.height))), self.tool
         )
-        return any(
-            "".join(row["text"].split()).casefold() == "".join(text.split()).casefold()
-            for row in audit
-            if row["bounds"][1] > 0.033 * actual.height
-            and row["bounds"][3] < 0.15 * actual.height
-        )
+        return visual_query(actual, audit, text, self.tool)
 
     def _focused_readback(self, package, text):
         raw = self.p.adb("exec-out", "uiautomator", "dump", "/dev/tty")

@@ -58,3 +58,31 @@ class AdaptiveReadbackTest(unittest.IsolatedAsyncioTestCase):
         d.focus.side_effect = ["win", "other"]
         with self.assertRaisesRegex(RuntimeError, "input focus changed"):
             await d.verify_input("win", "text")
+
+
+class QueryReadbackTest(unittest.TestCase):
+    def test_recheck_only_separated_symbol_and_never_strip_letters(self):
+        from unittest.mock import patch
+
+        from PIL import Image
+
+        from phonedive.agent import visual_query
+
+        im = Image.new("RGB", (450, 1000), "white")
+
+        def check(token):
+            return visual_query(
+                im, [{"text": token, "bounds": [40, 60, 170, 90]}], "安贞", "vision"
+            )
+
+        with patch(
+            "phonedive.agent.inspect_screen",
+            return_value=[{"text": "安贞", "bounds": [10, 1, 60, 30]}],
+        ) as inspect:
+            for other in ("Q安贞", "•安贞门", "•安贞…", "安贞门", "安贞•"):
+                self.assertFalse(check(other))
+            inspect.assert_not_called()
+            self.assertTrue(check("●安贞"))
+            inspect.return_value = []
+            self.assertFalse(check("•安贞"))
+            self.assertTrue(check("安贞"))
