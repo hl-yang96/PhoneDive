@@ -635,11 +635,11 @@ class Console:
                 or mode not in ("cli", "codex", "api")
             ):
                 raise RuntimeError("模型未配置")
-            self.p.window = None
-            await asyncio.to_thread(self.p.check)
+            # A transient Android focus gap is common when capture starts.
+            # Reuse the bounded NoFocus-only retry, never retry an overlay.
+            await asyncio.to_thread(dev.focus)
             self.p.display = (await asyncio.to_thread(self.p.png)).size
-            self.p.window = None
-            await asyncio.to_thread(self.p.check)
+            await asyncio.to_thread(dev.focus)
             key = api_key() if mode == "api" else ""
             if mode == "api" and not key:
                 raise RuntimeError("API key required")
