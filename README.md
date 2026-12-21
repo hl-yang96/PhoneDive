@@ -24,8 +24,8 @@ Latest scored answer per task, plus the latest attempt if interrupted. Trip p2c 
 |---|---|---|---|---|---|
 |Codex CLI|CLI|1/2|86.4 / 65.4 / —|Date vs PhoneDive 83.9|c1c 8.684<br>c2c 18.141<br>c3b 1.998|
 |[Skydive](https://openai.com/index/meet-skydive/)|Mac mirror|—|— / — / —|—|—|
-|[Freefall](https://github.com/walidboulanouar/freefall)|Android port|0/1|0 / — / —|—|f1d 0.257|
-|[Linger-Skydive](https://github.com/simplexai-labs/linger-skydive)|Android port|—|— / — / —|—|l1d ≥1.124|
+|[Freefall](https://github.com/walidboulanouar/freefall)|Android port|0/2|0 / — / 0|—|f1d 0.257<br>f3 0.028|
+|[Linger-Skydive](https://github.com/simplexai-labs/linger-skydive)|Android port|0/1|— / — / 22.7|—|l1d ≥1.124<br>l3 0.548|
 |PhoneDive|Native Android|1/3|86.4 / 73.1 / 0|Date vs Codex CLI 100|p1c ≥2.305<br>p2c ≥2.362<br>p3c ≥0.260|
 
 Usage includes cached input, output and work before interruptions. ≥ indicates a lower bound. Incomplete receipts prevent a cost ranking. Latency scores require matched conditions and two passes within five points, with 100 for the faster run. A dash means no eligible result or pair. Mobile capture avoids unrelated desktop pixels. Window cropping can help too. Bills depend on retries, caching and model pricing.
@@ -65,6 +65,8 @@ Usage includes cached input, output and work before interruptions. ≥ indicates
 |c2b · Codex CLI|Trip|58.7s|—|11,583 / 279,719 / 1,135|Recovered two stale taps and revalidated a rotating header. CLI requested W 2, unsupported by the adapter. Excluded.|
 |c2c · Codex CLI|Trip|1134.3s|69.2 / 65.4|117,863 / 18,007,512 / 15,592|Four fare details, two driving routes, three nights for two. Contradictory A arrival in opening statement. No airport commute evidence, weather, car quote or full budget.|
 |p2d · PhoneDive|Trip|369.3s|26.9 / 0|≥ 323,146 / 1,235,662 / 5,012|Mistook home carousel for a social post. Unverified excerpts only. B quote conflicts with frame. 103 of 107 receipts.|
+|f3 · Freefall|Shop|10.3s|0 / 0|8,444 / 19,968 / 40|Freefall denied the first type command before dispatch. No cart changes.|
+|l3 · Linger-Skydive|Shop|165.9s|22.7 / 22.7|136,582 / 409,808 / 1,223|Three posts and two model references. App switch not dispatched from moving content. No cart changes.|
 
 Times include waits before stops. ≥ marks partial receipts. Retrospective scores are diagnostic. Adapter and device interruptions are unscored.
 

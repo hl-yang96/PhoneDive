@@ -853,7 +853,11 @@ async def run(
                         break
                     raise item
                 cmd, note = item
-                if moving and cmd not in ("B", "W") and not cmd.startswith("X "):
+                if (
+                    moving
+                    and cmd not in ("B", "W")
+                    and not cmd.startswith(("X ", "A "))
+                ):
                     log("discard", reason="moving_detail")
                     if motion_count >= 4:
                         if closeout:

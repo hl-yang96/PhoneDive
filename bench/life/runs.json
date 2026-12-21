@@ -2302,5 +2302,188 @@
         []
       ]
     ]
+  },
+  {
+    "mode": "freefall",
+    "case": "soy",
+    "protocol": "life-v2",
+    "model": "gpt-6.1-terra",
+    "elapsed_s": 10.289,
+    "actions": 0,
+    "median_gap_s": null,
+    "observations": 1,
+    "requests": 2,
+    "receipts": 2,
+    "input_tokens": 28412,
+    "cached_tokens": 19968,
+    "output_tokens": 40,
+    "expired_hints": null,
+    "supervised_wait_s": 0,
+    "verdict": "no_delivery",
+    "run": "f3",
+    "revision": "dd2a595",
+    "en": "Freefall denied the first type command before dispatch. No cart changes.",
+    "zh": "Freefall 在第一个输入动作下发前拒绝执行。未改变购物车。",
+    "completion": 0.0,
+    "coverage": 0.0,
+    "reason": "safety_stop",
+    "delivered": false,
+    "items": [
+      [
+        0,
+        0,
+        []
+      ],
+      [
+        0,
+        0,
+        []
+      ],
+      [
+        0,
+        0,
+        []
+      ],
+      [
+        0,
+        0,
+        []
+      ],
+      [
+        0,
+        0,
+        []
+      ],
+      [
+        0,
+        0,
+        []
+      ],
+      [
+        0,
+        0,
+        []
+      ],
+      [
+        0,
+        0,
+        []
+      ],
+      [
+        0,
+        0,
+        []
+      ],
+      [
+        0,
+        0,
+        []
+      ],
+      [
+        0,
+        0,
+        []
+      ]
+    ]
+  },
+  {
+    "mode": "linger",
+    "case": "soy",
+    "protocol": "life-v2",
+    "model": "gpt-6.1-terra",
+    "elapsed_s": 165.877,
+    "actions": 19,
+    "median_gap_s": 5.707,
+    "observations": 25,
+    "requests": 29,
+    "receipts": 29,
+    "input_tokens": 546390,
+    "cached_tokens": 409808,
+    "output_tokens": 1223,
+    "expired_hints": null,
+    "supervised_wait_s": 0,
+    "verdict": "partial",
+    "run": "l3",
+    "revision": "dd2a595",
+    "en": "Three posts and two model references. App switch not dispatched from moving content. No cart changes.",
+    "zh": "三篇图文和两个型号线索。图集页切换应用未执行，未改变购物车。",
+    "completion": 22.7,
+    "coverage": 22.7,
+    "reason": "missing_fields",
+    "delivered": true,
+    "items": [
+      [
+        1,
+        1,
+        [
+          123,
+          151
+        ]
+      ],
+      [
+        1,
+        1,
+        [
+          47,
+          75,
+          151
+        ]
+      ],
+      [
+        1,
+        1,
+        [
+          90,
+          123
+        ]
+      ],
+      [
+        1,
+        1,
+        [
+          75,
+          123
+        ]
+      ],
+      [
+        0,
+        0,
+        []
+      ],
+      [
+        0,
+        0,
+        []
+      ],
+      [
+        0,
+        0,
+        []
+      ],
+      [
+        0,
+        0,
+        []
+      ],
+      [
+        0,
+        0,
+        []
+      ],
+      [
+        0,
+        0,
+        []
+      ],
+      [
+        1,
+        1,
+        [
+          47,
+          75,
+          151
+        ]
+      ]
+    ]
   }
 ]

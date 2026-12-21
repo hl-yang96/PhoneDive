@@ -83,3 +83,35 @@ class StudioTest(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(changed(a, b, "T 42 82"))
         self.assertTrue(changed(a, b, "I abc"))
         self.assertTrue(changed(a, b, "B"))
+
+
+class GalleryTest(unittest.IsolatedAsyncioTestCase):
+    async def test_switch_checks_window_footer_and_risk(self):
+        import time
+        from unittest.mock import patch
+
+        from PIL import Image, ImageDraw
+
+        driver = studio.StudioDriver.__new__(studio.StudioDriver)
+        driver.tool = "unused"
+        driver.event = Mock()
+        driver.audit = asyncio.Future()
+        rows = [dict(text="说点什么", bounds=[40, 1161, 150, 1192])]
+        driver.audit.set_result(rows)
+        im = Image.new("RGB", (576, 1280), "white")
+        for y in (70, 1160):
+            ImageDraw.Draw(im).rectangle((12, y, 180, y + 42), fill="black")
+        f = studio.Frame(1, time.monotonic() - 2, im, "app/Detail")
+        new = studio.Frame(2, f.stamp + 1, im.copy(), f.window)
+        ImageDraw.Draw(new.image).rectangle((1, 300, 571, 920), fill="blue")
+        driver.fresh = Mock(return_value=new)
+        with patch.object(studio, "inspect_screen", return_value=rows) as audit:
+            self.assertTrue(await driver.recheck_switch(f, "A 1"))
+            self.assertFalse(await driver.recheck_switch(f, "T 12 100"))
+            audit.return_value = [dict(rows[0], text="评论")]
+            self.assertFalse(await driver.recheck_switch(f, "A 1"))
+            audit.return_value = rows + [dict(rows[0], text="安全验证")]
+            with self.assertRaisesRegex(RuntimeError, "verification"):
+                await driver.recheck_switch(f, "A 1")
+            driver.fresh.return_value = studio.Frame(3, new.stamp, im, "app/Other")
+            self.assertFalse(await driver.recheck_switch(f, "A 1"))

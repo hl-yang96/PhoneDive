@@ -24,8 +24,8 @@
 |---|---|---|---|---|---|
 |Codex CLI|原生 CLI|1/2|86.4 / 65.4 / —|约会 vs PhoneDive 83.9|c1c 8.684<br>c2c 18.141<br>c3b 1.998|
 |[Skydive](https://openai.com/index/meet-skydive/)|Mac 投屏|—|— / — / —|—|—|
-|[Freefall](https://github.com/walidboulanouar/freefall)|Android 移植|0/1|0 / — / —|—|f1d 0.257|
-|[Linger-Skydive](https://github.com/simplexai-labs/linger-skydive)|Android 移植|—|— / — / —|—|l1d ≥1.124|
+|[Freefall](https://github.com/walidboulanouar/freefall)|Android 移植|0/2|0 / — / 0|—|f1d 0.257<br>f3 0.028|
+|[Linger-Skydive](https://github.com/simplexai-labs/linger-skydive)|Android 移植|0/1|— / — / 22.7|—|l1d ≥1.124<br>l3 0.548|
 |PhoneDive|原生 Android|1/3|86.4 / 73.1 / 0|约会 vs Codex CLI 100|p1c ≥2.305<br>p2c ≥2.362<br>p3c ≥0.260|
 
 用量对应所列轮次，含缓存、输出和中断前消耗。≥ 为下限。回执不全，费用暂不排名。延迟分仅对同条件、双方达标且分差不超过 5 的配对计算，较快者为 100。— 表示无有效结果或无配对。直取手机帧能省去完整桌面的外围像素，裁剪窗口也能减少冗余。实际费用仍取决于重试、缓存和模型价格。
@@ -65,6 +65,8 @@
 |c2b · Codex CLI|旅行|58.7s|—|11,583 / 279,719 / 1,135|两次过期后恢复并成功复查轮播页。命令行请求等待两秒，接入层只支持无参数等待。单列中断。|
 |c2c · Codex CLI|旅行|1134.3s|69.2 / 65.4|117,863 / 18,007,512 / 15,592|四段报价、两条驾车路线和三晚双人房。开头误写 A 抵达日，与表格相矛盾。缺机场通勤依据、天气、租车报价和总预算。|
 |p2d · PhoneDive|旅行|369.3s|26.9 / 0|≥ 323,146 / 1,235,662 / 5,012|把携程首页轮播误判为内容详情。仅返回摘录，B 报价与 121 秒原图冲突。回执 103/107。|
+|f3 · Freefall|选购|10.3s|0 / 0|8,444 / 19,968 / 40|Freefall 在第一个输入动作下发前拒绝执行。未改变购物车。|
+|l3 · Linger-Skydive|选购|165.9s|22.7 / 22.7|136,582 / 409,808 / 1,223|三篇图文和两个型号线索。图集页切换应用未执行，未改变购物车。|
 
 时间含中断等待。≥ 表示回执不全。用量从左到右为未缓存输入、命中缓存的输入、输出。旧题面按新规则回看，限诊断。接入和设备中断不计分。
 

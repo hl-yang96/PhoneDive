@@ -17,7 +17,7 @@ import httpx
 
 from .agent import Android, inspect_screen, protect
 from .device import CACHE, NoFocus, Phone, select, server
-from .duplex import RULE, Frame, run, stream
+from .duplex import RULE, Frame, discussion_footer, run, stable_chrome, stream
 from .readiness import placeholders
 from .review import check_answer, checked_synthesis
 from .runtime import grid, mask
@@ -159,6 +159,36 @@ class StudioDriver(Android):
     apps = ()
     supervised_cart = False
 
+    async def recheck_switch(self, f, cmd):
+        # Launching an allowlisted app never reuses a coordinate. A photo
+        # advancing in the same post need not trap the user in that app.
+        if (
+            not f
+            or not re.fullmatch(r"A [0-7]", cmd)
+            or time.monotonic() - f.stamp >= 22
+        ):
+            return False
+        labels = discussion_footer(await self.audit, f.image.height)
+        if not labels:
+            return False
+        new = await asyncio.to_thread(self.fresh)
+        if not stable_chrome(f, new):
+            return False
+        rows = await asyncio.to_thread(inspect_screen, new.image, self.tool)
+        protect(rows, cmd)
+        if not labels.intersection(discussion_footer(rows, new.image.height)):
+            return False
+        last = await asyncio.to_thread(self.fresh)
+        if not (
+            stable_chrome(f, last)
+            and last.seq >= new.seq
+            and time.monotonic() - f.stamp < 22
+            and compatible(new, last)
+        ):
+            return False
+        self.event("gallery_switch")
+        return True
+
     async def act(self, f, cmd):
         if not cmd.startswith("A "):
             return await super().act(f, cmd)
@@ -178,7 +208,7 @@ class StudioDriver(Android):
         component = raw.decode().strip().split("\n")[-1]
         if not re.fullmatch(re.escape(target) + r"/[.a-zA-Z0-9_$]+", component):
             raise RuntimeError("app unavailable")
-        if not await self.valid(f, cmd):
+        if not await self.valid(f, cmd) and not await self.recheck_switch(f, cmd):
             return False
         self.dispatch_frame = None
         self.p.package = target
