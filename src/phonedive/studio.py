@@ -261,6 +261,13 @@ class StudioDriver(Android):
             raise RuntimeError("verification required")
         return window
 
+    def exit_only_allowed(self, frame):
+        return (
+            self.coalesce_fades
+            and not getattr(self, "supervised_cart", False)
+            and public_window(frame.window)
+        )
+
     async def preview(self, old):
         until = time.monotonic() + 1.65
         previous = grid(old.image)
@@ -285,6 +292,8 @@ class StudioDriver(Android):
             if delta(grid(new.image), grid(f.image)) > 0.003 or placeholders(new.image):
                 continue
             rows = await asyncio.to_thread(inspect_screen, new.image, self.tool)
+            if any("证件要求" in "".join(r["text"].split()) for r in rows):
+                return None
             protect(rows, "F")
             shield_suggestions(new.image, rows)
             await asyncio.to_thread(check.check)

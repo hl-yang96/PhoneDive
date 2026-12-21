@@ -13,6 +13,15 @@ clock = time.monotonic
 
 def model_image(im):
     """Remove known personal suggestion bands from outgoing images only."""
+    if "phonedive_extract" in im.info:
+        clean = Image.new("RGB", im.size, "white")
+        for box in im.info["phonedive_extract"]:
+            bounds = tuple(round(k * s) for k, s in zip(box, im.size * 2))
+            clean.paste(im.crop(bounds), bounds[:2])
+        ImageDraw.Draw(clean).text(
+            (10, im.height // 5), "Public specs only. B to leave.", fill="black"
+        )
+        return clean
     bands = im.info.get("phonedive_hidden", ())
     if not bands:
         return im

@@ -127,6 +127,50 @@ def reject_private_form(rows):
         raise RuntimeError("protected action")
 
 
+def audit_observation(image, rows, *, allow_extract=False):
+    """A catalog with a personal footer can expose only its public spec lines.
+
+    Preserve every row for safety checks. Permit only a single OS Back from
+    the source frame, even when the payment button has not loaded yet.
+    """
+    texts = ["".join(row["text"].split()) for row in rows]
+    marker = any("证件要求" in t for t in texts)
+    if not (marker and allow_extract):
+        reject_private_form(rows)
+        if marker:
+            raise RuntimeError("protected action")
+        shield_suggestions(image, rows)
+        return rows
+    # Never relax a login, verification, order form or unmasked contact.
+    public = []
+    for row, text in zip(rows, texts):
+        if "bounds" not in row:
+            raise RuntimeError("protected action")
+        left, top, right, bottom = row["bounds"]
+        if text == "去支付" and top >= image.height * 0.85:
+            continue
+        reject_private_form([row])
+        if "证件要求" in text and top < image.height * 0.64:
+            raise RuntimeError("protected action")
+        if (
+            0.09 * image.height < top < bottom < 0.55 * image.height
+            and re.fullmatch(
+                r"[A-Za-z0-9座门自动手挡档排量上下个寸行李箱簯可容纳件驱点·，,./升厢型-]{2,40}",
+                text,
+            )
+            and re.search(r"\d座|\d寸行李", text)
+            and not re.search(r"\d{4}", text)
+        ):
+            public.append((left, top, right, bottom))
+    guarded = [{**r, "_exit_only": True} for r in rows]
+    protect(guarded, "F")
+    image.info["phonedive_extract"] = tuple(
+        (x / image.width, y / image.height, r / image.width, b / image.height)
+        for x, y, r, b in public
+    )
+    return guarded
+
+
 def shield_suggestions(image, rows):
     # Keep the raw device pixels only in memory for stale-action checks.
     # Coordinates are fractions so thumbnails inherit the same exclusions.
@@ -168,7 +212,12 @@ def clipped_offer(frame, rows, cmd):
 def protect(rows, cmd):
     if not rows:
         raise RuntimeError("unreadable screen")
-    reject_private_form(rows)
+    if any(row.get("_exit_only") for row in rows):
+        if cmd not in ("B", "F") or not all(row.get("_exit_only") for row in rows):
+            raise RuntimeError("protected action")
+        reject_private_form([r for r in rows if "".join(r["text"].split()) != "去支付"])
+    else:
+        reject_private_form(rows)
     metric = denied = False
     for row in rows:
         text = row["text"].replace(" ", "")
@@ -420,9 +469,17 @@ class Android:
             asyncio.to_thread(inspect_screen, f.image, self.tool)
         )
         rows = await self.audit
-        reject_private_form(rows)
-        shield_suggestions(f.image, rows)
+        audited = audit_observation(
+            f.image, rows, allow_extract=self.exit_only_allowed(f) is True
+        )
+        if audited is not rows:
+            self.audit = asyncio.get_running_loop().create_future()
+            self.audit.set_result(audited)
+            self.event("exit_only")
         return f
+
+    def exit_only_allowed(self, frame):
+        return False
 
     async def wait_for_content(self, f, timeout=0.72, *, prior=None):
         """On a skeleton, coalesce read-only frames. Refresh and audit normally."""

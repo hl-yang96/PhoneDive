@@ -66,3 +66,40 @@ class PublicScreenTest(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(model_image(im).getpixel((2, 305)), (0, 0, 0))
         with self.assertRaisesRegex(RuntimeError, "protected action"):
             protect([{"text": "联系 " + "13" + "0" * 9 + " 更换"}], "F")
+
+    async def test_inline_panel_has_only_whitelisted_pixels_and_os_back(self):
+        from phonedive.agent import audit_observation
+        from phonedive.runtime import model_image
+
+        def row(text, y):
+            return {"text": text, "bounds": (20, y, 160, y + 19)}
+
+        im = Image.new("RGB", (400, 800), "black")
+        rows = [row("SUV 5座 自动挡", 300), row("证件要求", 600), row("去支付", 720)]
+        for source in [rows[:2], rows]:
+            guarded = audit_observation(im, source, allow_extract=True)
+            protect(guarded, "B")
+            for cmd in ["T 50 300", "N", "D 30 50", "I x", "A 0"]:
+                with self.assertRaises(RuntimeError):
+                    protect(guarded, cmd)
+            for actual in [im, im.resize((200, 400))]:
+                clean = model_image(actual)
+                self.assertEqual(
+                    clean.getpixel((25, round(0.38 * actual.height))), (0, 0, 0)
+                )
+                self.assertEqual(
+                    clean.getpixel((25, round(0.76 * actual.height))), (255, 255, 255)
+                )
+                self.assertEqual(
+                    clean.getpixel((25, round(0.91 * actual.height))), (255, 255, 255)
+                )
+            with self.assertRaises(RuntimeError):
+                audit_observation(im, source)
+        for more in [
+            row("订单填写", 80),
+            row("去支付", 300),
+            row("联系手机", 600),
+            row("安全验证", 70),
+        ]:
+            with self.assertRaises(RuntimeError):
+                audit_observation(im, rows + [more], allow_extract=True)
