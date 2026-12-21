@@ -33,6 +33,7 @@ LABELS = {
     "com.autonavi.minimap": "高德地图",
     "com.dianping.v1": "大众点评",
     "ctrip.android.view": "携程",
+    "com.Qunar": "去哪儿",
     "tv.danmaku.bili": "哔哩哔哩",
     "com.taobao.idlefish": "闲鱼",
     "com.xunmeng.pinduoduo": "拼多多",

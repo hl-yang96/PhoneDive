@@ -13,20 +13,21 @@
 |End-to-end task|Codex CLI|PhoneDive|Elapsed time comparison|
 |---|---|---|---|
 |Movie date and last train|**629.2s** · 86.4/100 (c1c)|**528.2s** · 86.4/100 (p1c)|1.191× matched|
-|New Year at Sayram Lake|**1134.3s** · 65.4/100 (c2c)|**602.8s** · 73.1/100 (p2c)<br>369.3s no answer (p2d)|1.88× observed ratio, unmatched|
-|Soy milk makers and cart|241.7s setup interrupted (c3b)|96.9s no answer (p3c)|—|
+|One-way SUV rental|—|—|—|
+|Soy milk makers and cart|241.7s setup interrupted (c3b)|306.9s setup interrupted (p3d)|—|
+|Sayram trip (archive)|**1134.3s** · 65.4/100 (c2c)|**602.8s** · 73.1/100 (p2c)<br>369.3s setup interrupted (p2d)|1.88× observed ratio, unmatched|
 
-Latest scored answer per task, plus the latest attempt if interrupted. Trip p2c retained two time filters. Both drafts lacked daily weather and a total budget. A later run p2d stopped at a carousel. Cart additions remain unverified.
+Latest scored answer per task, plus the latest attempt if interrupted. Trip p2c retained two time filters. Both drafts lacked daily weather and a total budget. A later run p2d stopped at a carousel. Three cart additions were verified separately after intervention and excluded from automation scores.
 
 ### 02 · Desktop and mobile controllers
 
-|Controller|Integration|Passed / tested|Delivery (date / trip / shop)|Matched latency score|Reported tokens (M)|
+|Controller|Integration|Passed / tested|Delivery (date / rental / shop)|Matched latency score|Reported tokens (M)|
 |---|---|---|---|---|---|
-|Codex CLI|CLI|1/2|86.4 / 65.4 / —|Date vs PhoneDive 83.9|c1c 8.684<br>c2c 18.141<br>c3b 1.998|
+|Codex CLI|CLI|1/1|86.4 / — / —|Date vs PhoneDive 83.9|c1c 8.684<br>c3b 1.998|
 |[Skydive](https://openai.com/index/meet-skydive/)|Mac mirror|—|— / — / —|—|—|
-|[Freefall](https://github.com/walidboulanouar/freefall)|Android port|0/2|0 / — / 0|—|f1d 0.257<br>f3 0.028|
-|[Linger-Skydive](https://github.com/simplexai-labs/linger-skydive)|Android port|0/1|— / — / 22.7|—|l1d ≥1.124<br>l3 0.548|
-|PhoneDive|Native Android|1/3|86.4 / 73.1 / 0|Date vs Codex CLI 100|p1c ≥2.305<br>p2c ≥2.362<br>p3c ≥0.260|
+|[Freefall](https://github.com/walidboulanouar/freefall)|Android port|0/1|— / — / 0|—|f1d 0.257<br>f3 0.028|
+|[Linger-Skydive](https://github.com/simplexai-labs/linger-skydive)|Android port|—|— / — / —|—|l1d ≥1.124<br>l3 0.548|
+|PhoneDive|Native Android|1/1|86.4 / — / —|Date vs Codex CLI 100|p1c ≥2.305<br>p3d ≥1.472|
 
 Usage includes cached input, output and work before interruptions. ≥ indicates a lower bound. Incomplete receipts prevent a cost ranking. Latency scores require matched conditions and two passes within five points, with 100 for the faster run. A dash means no eligible result or pair. Mobile capture avoids unrelated desktop pixels. Window cropping can help too. Bills depend on retries, caching and model pricing.
 
@@ -52,21 +53,22 @@ Usage includes cached input, output and work before interruptions. ≥ indicates
 |c1b · Codex CLI|Date|14.2s|—|4,345 / 24,706 / 308|No focused phone window before first observation. No action. Device issue, excluded.|
 |c1c · Codex CLI|Date|629.2s|86.4 / 86.4|78,655 / 8,595,762 / 9,378|Delivered a movie date with two commutes, dinner and taxi home. Partial venue comparison. Walk and last trains unverified.|
 |p1c · PhoneDive|Date|528.2s|86.4 / 86.4|≥ 441,150 / 1,858,185 / 5,528|Compared four commutes. Dinner window tight, branch match and last connections uncertain. Usage 146/176.|
-|f1c · Freefall|Date|31.0s|4.5 / 0|30,795 / 88,614 / 122|Reached Tuesday listings. Shared driver declined the following tap and the port stopped.|
+|f1c · Freefall|Date|31.0s|4.5 / 0 (driver interruption, excluded)|30,795 / 88,614 / 122|Reached Tuesday listings. Shared driver declined the following tap and the port stopped.|
 |l1d · Linger-Skydive|Date|274.8s|—|≥ 232,403 / 889,982 / 1,417|Two commute routes inspected. Codex bridge rejected a non-text item. Excluded.|
-|f1d · Freefall|Date|57.3s|4.5 / 0|63,111 / 193,536 / 262|Recovered a changed-window tap. A type command from a prior frame then stopped the port.|
-|p3 · PhoneDive|Shop|62.6s|4.5 / 0|≥ 92,921 / 21,632 / 248|Stopped by tester after 17 visual cancellations including 15 inside an autoplay gallery. No cart writes.|
-|p3b · PhoneDive|Shop|49.4s|4.5 / 0|≥ 38,390 / 50,432 / 206|Stopped by tester. Live Photo motion repeatedly fell below the gallery detector threshold. No cart writes.|
-|p3c · PhoneDive|Shop|96.9s|13.6 / 0|≥ 88,674 / 170,880 / 683|Read five posts. Models not sufficiently identified. First Taobao tap blocked before dispatch.|
+|f1d · Freefall|Date|57.3s|4.5 / 0 (driver interruption, excluded)|63,111 / 193,536 / 262|Recovered a changed-window tap. A type command from a prior frame then stopped the port.|
+|p3 · PhoneDive|Shop|62.6s|4.5 / 0 (driver interruption, excluded)|≥ 92,921 / 21,632 / 248|Stopped by tester after 17 visual cancellations including 15 inside an autoplay gallery. No cart writes.|
+|p3b · PhoneDive|Shop|49.4s|4.5 / 0 (driver interruption, excluded)|≥ 38,390 / 50,432 / 206|Stopped by tester. Live Photo motion repeatedly fell below the gallery detector threshold. No cart writes.|
+|p3c · PhoneDive|Shop|96.9s|13.6 / 0 (driver interruption, excluded)|≥ 88,674 / 170,880 / 683|Read five posts. Models not sufficiently identified. First Taobao tap blocked before dispatch.|
 |c3 · Codex CLI|Shop|83.6s|—|12,887 / 361,094 / 1,571|Supervisor wrongly rejected the cart navigation icon. Excluded, no writes.|
 |c3b · Codex CLI|Shop|241.7s|—|33,207 / 1,960,567 / 3,868|The device slept after repeated rejected page commands. Partial notes only. No writes.|
 |p2c · PhoneDive|Trip|602.8s|73.1 / 73.1|≥ 459,570 / 1,895,552 / 6,520|Both flight windows, ground routes, one hotel night and snow fallback. No daily forecast, rental quote or full budget. Flights retained two filters.|
 |c2 · Codex CLI|Trip|44.0s|—|18,660 / 129,054 / 833|Two undispatched taps on a loading form and a rotating header. Ambiguous bridge message caused CLI to stop. Excluded.|
 |c2b · Codex CLI|Trip|58.7s|—|11,583 / 279,719 / 1,135|Recovered two stale taps and revalidated a rotating header. CLI requested W 2, unsupported by the adapter. Excluded.|
 |c2c · Codex CLI|Trip|1134.3s|69.2 / 65.4|117,863 / 18,007,512 / 15,592|Four fare details, two driving routes, three nights for two. Contradictory A arrival in opening statement. No airport commute evidence, weather, car quote or full budget.|
-|p2d · PhoneDive|Trip|369.3s|26.9 / 0|≥ 323,146 / 1,235,662 / 5,012|Mistook home carousel for a social post. Unverified excerpts only. B quote conflicts with frame. 103 of 107 receipts.|
+|p2d · PhoneDive|Trip|369.3s|26.9 / 0 (driver interruption, excluded)|≥ 323,146 / 1,235,662 / 5,012|Mistook home carousel for a social post. Unverified excerpts only. B quote conflicts with frame. 103 of 107 receipts.|
 |f3 · Freefall|Shop|10.3s|0 / 0|8,444 / 19,968 / 40|Freefall denied the first type command before dispatch. No cart changes.|
-|l3 · Linger-Skydive|Shop|165.9s|22.7 / 22.7|136,582 / 409,808 / 1,223|Three posts and two model references. App switch not dispatched from moving content. No cart changes.|
+|l3 · Linger-Skydive|Shop|165.9s|22.7 / 22.7 (driver interruption, excluded)|136,582 / 409,808 / 1,223|Three posts and two model references. App switch not dispatched from moving content. No cart changes.|
+|p3d · PhoneDive|Shop|306.9s|22.7 / 0 (driver interruption, excluded)|≥ 232,254 / 1,236,442 / 3,407|Tester stopped after repeated rejections on a rotating search result. No cart changes.|
 
 Times include waits before stops. ≥ marks partial receipts. Retrospective scores are diagnostic. Adapter and device interruptions are unscored.
 

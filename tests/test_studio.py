@@ -86,7 +86,7 @@ class StudioTest(unittest.IsolatedAsyncioTestCase):
 
 
 class GalleryTest(unittest.IsolatedAsyncioTestCase):
-    async def test_switch_checks_window_footer_and_risk(self):
+    async def test_switch_checks_fresh_window_and_risk_without_pixel_lock(self):
         import time
         from unittest.mock import patch
 
@@ -105,11 +105,15 @@ class GalleryTest(unittest.IsolatedAsyncioTestCase):
         new = studio.Frame(2, f.stamp + 1, im.copy(), f.window)
         ImageDraw.Draw(new.image).rectangle((1, 300, 571, 920), fill="blue")
         driver.fresh = Mock(return_value=new)
+        driver.focus = Mock(return_value=f.window)
         with patch.object(studio, "inspect_screen", return_value=rows) as audit:
             self.assertTrue(await driver.recheck_switch(f, "A 1"))
             self.assertFalse(await driver.recheck_switch(f, "T 12 100"))
-            audit.return_value = [dict(rows[0], text="评论")]
+            audit.return_value = [dict(rows[0], text="搜索结果")]
+            self.assertTrue(await driver.recheck_switch(f, "A 1"))
+            driver.focus.return_value = "app/Other"
             self.assertFalse(await driver.recheck_switch(f, "A 1"))
+            driver.focus.return_value = f.window
             audit.return_value = rows + [dict(rows[0], text="安全验证")]
             with self.assertRaisesRegex(RuntimeError, "verification"):
                 await driver.recheck_switch(f, "A 1")

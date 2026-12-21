@@ -32,16 +32,22 @@ def tables(rows, zh):
     def tr(cn, en):
         return cn if zh else en
 
-    tasks = ("date", "lake", "soy")
+    tasks = ("date", "rental", "soy", "lake")
     cases = tr(
-        ["周二约会与末班地铁", "元旦赛里木湖", "豆浆机口碑与加购"],
+        [
+            "周二约会与末班地铁",
+            "元旦异地租 SUV",
+            "豆浆机口碑与加购",
+            "原旅行题（留档）",
+        ],
         [
             "Movie date and last train",
-            "New Year at Sayram Lake",
+            "One-way SUV rental",
             "Soy milk makers and cart",
+            "Sayram trip (archive)",
         ],
     )
-    labels = tr(["约会", "旅行", "选购"], ["Date", "Trip", "Shop"])
+    labels = tr(["约会", "租车", "选购", "旅行"], ["Date", "Rental", "Shop", "Trip"])
     lines = [
         tr(
             "### 01 · 传统 Codex 与 PhoneDive",
@@ -71,7 +77,11 @@ def tables(rows, zh):
 
     def choose(case, mode):
         runs = trials(case, mode)
-        graded = [r for r in runs if r.get("completion") is not None]
+        graded = [
+            r
+            for r in runs
+            if r.get("completion") is not None and not r.get("interruption")
+        ]
         return next(
             (r for r in graded if r.get("delivered")), graded[0] if graded else None
         )
@@ -88,7 +98,7 @@ def tables(rows, zh):
             stop = runs[0]
             label = (
                 tr("未交付", "no answer")
-                if stop.get("completion") is not None
+                if stop.get("completion") is not None and not stop.get("interruption")
                 else tr("接入或设备中断", "setup interrupted")
             )
             text += (
@@ -115,8 +125,8 @@ def tables(rows, zh):
         [
             "",
             tr(
-                "每题列出最近一次有评分的交付。若最新尝试中断，同格列出停止时间。旅行 p2c 残留两项时段筛选，双方都缺逐日天气与总预算。后续 p2d 误判携程首页轮播，未交付。选购未完成加购。",
-                "Latest scored answer per task, plus the latest attempt if interrupted. Trip p2c retained two time filters. Both drafts lacked daily weather and a total budget. A later run p2d stopped at a carousel. Cart additions remain unverified.",
+                "每题列出最近一次有评分的交付。若最新尝试中断，同格列出停止时间。旅行 p2c 残留两项时段筛选，双方都缺逐日天气与总预算。后续 p2d 误判携程首页轮播，未交付。选购自动试跑未完成加购，后续接手核实三款各一件，单列不计分。",
+                "Latest scored answer per task, plus the latest attempt if interrupted. Trip p2c retained two time filters. Both drafts lacked daily weather and a total budget. A later run p2d stopped at a carousel. Three cart additions were verified separately after intervention and excluded from automation scores.",
             ),
         ]
     )
@@ -126,8 +136,8 @@ def tables(rows, zh):
             tr("### 02 · 桌面与手机控制器", "### 02 · Desktop and mobile controllers"),
             "",
             tr(
-                "|控制器|接入方式|达标题数 / 已测|交付分（约会 / 旅行 / 选购）|配对延迟分|实收 token（百万）|",
-                "|Controller|Integration|Passed / tested|Delivery (date / trip / shop)|Matched latency score|Reported tokens (M)|",
+                "|控制器|接入方式|达标题数 / 已测|交付分（约会 / 租车 / 选购）|配对延迟分|实收 token（百万）|",
+                "|Controller|Integration|Passed / tested|Delivery (date / rental / shop)|Matched latency score|Reported tokens (M)|",
             ),
             "|---|---|---|---|---|---|",
         ]
@@ -139,7 +149,7 @@ def tables(rows, zh):
             ["CLI", "Mac mirror", "Android port", "Android port", "Native Android"],
         ),
     ):
-        attempts = [choose(t, mode) for t in tasks]
+        attempts = [choose(t, mode) for t in tasks[:3]]
         present = [r for r in attempts if r]
         status = (
             f"{sum(r['verdict'] == 'pass' for r in present)}/{len(present)}"
@@ -222,6 +232,8 @@ def tables(rows, zh):
                 ("≥ " if r["requests"] != r["receipts"] else "")
                 + f"{r['input_tokens'] - r['cached_tokens']:,} / {r['cached_tokens']:,} / {r['output_tokens']:,}"
             )
+        if r.get("interruption"):
+            score += tr("（驱动中断，单列）", " (driver interruption, excluded)")
         name = NAMES[r["mode"]].split("]")[0].lstrip("[")
         lines.append(
             f"|{r['run']} · {name}|{labels[tasks.index(r['case'])]}|{r['elapsed_s']:.1f}s|{score}|{tokens}|{r['zh' if zh else 'en']}|"

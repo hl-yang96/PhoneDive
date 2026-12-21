@@ -70,7 +70,9 @@ def pair(a, b):
         or not a.get("cohort")
         or a["cohort"] != b.get("cohort")
         or any(
-            r.get("verdict") != "pass" or r.get("completion", 0) < THRESHOLD
+            r.get("interruption")
+            or r.get("verdict") != "pass"
+            or r.get("completion", 0) < THRESHOLD
             for r in (a, b)
         )
         or abs(a["completion"] - b["completion"]) > TOLERANCE

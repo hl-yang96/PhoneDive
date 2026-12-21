@@ -42,6 +42,29 @@ class Life(Real):
             supervised_cart = bool(gate)
 
             async def check_action(self, frame, rows, cmd):
+                if a.case == "rental" and cmd.startswith("T "):
+                    from phonedive.agent import protect
+
+                    forbidden = (
+                        "立即租",
+                        "去租车",
+                        "确认租车",
+                        "预定",
+                        "确认用车",
+                        "立即用车",
+                        "一键租",
+                        "立即预约",
+                        "确认预约",
+                        "授权",
+                        "锁定车辆",
+                    )
+                    controls = [
+                        {**r, "text": "预订"}
+                        for r in rows
+                        if any(k in r["text"].replace(" ", "") for k in forbidden)
+                    ]
+                    if controls:
+                        protect(controls, cmd)
                 if gate and cmd.startswith("D "):
                     raise RuntimeError("wheel disabled in shopping trials")
                 if gate and self.p.package == TAOBAO and cmd.startswith("T "):
@@ -151,6 +174,6 @@ if __name__ == "__main__":
     )
     parser.add_argument("--supervise-cart", action="store_true")
     args = parser.parse_args()
-    if args.case != "soy" and args.places is None:
+    if args.case in ("lake", "date") and args.places is None:
         parser.error("--places is required")
     asyncio.run(Life(args.out.resolve()).run(args))

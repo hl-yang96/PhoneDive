@@ -17,7 +17,7 @@ import httpx
 
 from .agent import Android, inspect_screen, protect
 from .device import CACHE, NoFocus, Phone, select, server
-from .duplex import RULE, Frame, discussion_footer, run, stable_chrome, stream
+from .duplex import RULE, Frame, run, stream
 from .readiness import placeholders
 from .review import check_answer, checked_synthesis
 from .runtime import grid, mask
@@ -160,33 +160,37 @@ class StudioDriver(Android):
     supervised_cart = False
 
     async def recheck_switch(self, f, cmd):
-        # Launching an allowlisted app never reuses a coordinate. A photo
-        # advancing in the same post need not trap the user in that app.
+        # Only launcher intents from act(). No coordinate, no extras, no
+        # deep link. Validate the foreground and safety text, not media pixels.
         if (
             not f
             or not re.fullmatch(r"A [0-7]", cmd)
-            or time.monotonic() - f.stamp >= 22
+            or not f.window
+            or not public_window(f.window)
+            or not 0 <= time.monotonic() - f.stamp < 22
         ):
             return False
-        labels = discussion_footer(await self.audit, f.image.height)
-        if not labels:
-            return False
-        new = await asyncio.to_thread(self.fresh)
-        if not stable_chrome(f, new):
+        new = await asyncio.to_thread(self.fresh, True)
+        if (
+            new.window != f.window
+            or new.seq < f.seq
+            or new.stamp < f.stamp
+            or new.image.size != f.image.size
+        ):
+            self.event("switch_rejected", reason="window_or_display")
             return False
         rows = await asyncio.to_thread(inspect_screen, new.image, self.tool)
         protect(rows, cmd)
-        if not labels.intersection(discussion_footer(rows, new.image.height)):
-            return False
-        last = await asyncio.to_thread(self.fresh)
-        if not (
-            stable_chrome(f, last)
-            and last.seq >= new.seq
-            and time.monotonic() - f.stamp < 22
-            and compatible(new, last)
+        if (
+            await asyncio.to_thread(self.focus) != f.window
+            or time.monotonic() - new.stamp > 1.5
+            or time.monotonic() - f.stamp >= 22
         ):
+            self.event("switch_rejected", reason="focus_or_age")
             return False
-        self.event("gallery_switch")
+        self.event(
+            "switch_revalidated", age_ms=round(1000 * (time.monotonic() - new.stamp))
+        )
         return True
 
     async def act(self, f, cmd):
@@ -208,7 +212,7 @@ class StudioDriver(Android):
         component = raw.decode().strip().split("\n")[-1]
         if not re.fullmatch(re.escape(target) + r"/[.a-zA-Z0-9_$]+", component):
             raise RuntimeError("app unavailable")
-        if not await self.valid(f, cmd) and not await self.recheck_switch(f, cmd):
+        if not await self.recheck_switch(f, cmd):
             return False
         self.dispatch_frame = None
         self.p.package = target

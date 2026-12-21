@@ -21,7 +21,7 @@ def summarize(folder):
         "freefall",
         "linger",
         "skydive",
-    ) or case not in ("date", "lake", "soy"):
+    ) or case not in ("date", "lake", "soy", "rental"):
         raise ValueError("Unknown mode or case")
     if any(b["t"] < a["t"] for a, b in zip(events, events[1:])):
         raise ValueError("Out of order events")
