@@ -236,3 +236,17 @@ class PlannerSessionTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(self.events[-1], ("strategy_invalid", {"reason": "delimiter"}))
         await self.tick([("B", "")], frame(3))
         self.assertTrue(self.s.halted)
+
+    async def test_lettered_exit_does_not_become_a_back_command(self):
+        self.socket.recv.side_effect = [
+            *turn("a", "核对B口和F出口到场馆X厅的时间"),
+            *turn("b", "B口 B"),
+            *turn("c", "核对B座 T 10 12"),
+        ]
+        await self.tick([], frame(1))
+        self.assertIn("Ｂ口", self.s.phase("app")[0])
+        for i in (2, 3):
+            await self.tick([("W", "")] * i, frame(i))
+            self.assertEqual(
+                self.events[-1], ("strategy_invalid", {"reason": "control"})
+            )

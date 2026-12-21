@@ -242,6 +242,17 @@ def planner_update(history, frames, cursor, steps):
 
 
 # The expanded handoff is a status report. It never enters the action parser.
+def normalize_place_labels(text):
+    """Disambiguate lettered exits and blocks without permitting action syntax."""
+    # Bound to a narrow noun grammar. A standalone B or a protocol delimiter
+    # must still veto the whole plan. Don't alter message IDs or the journal.
+    return re.sub(
+        r"(?<![a-zA-Z0-9_])([BNPIFXW])(?=号?出口|口|座|栋|区|厅|线|号楼)",
+        lambda m: chr(ord(m[1]) + 0xFEE0),
+        text,
+    )
+
+
 PLAN = re.compile(
     r"DONE (?P<done>[^\r\n]{1,300})\n"
     r"NOW (?P<now>[^\r\n]{1,160})\n"
@@ -513,6 +524,11 @@ Use the budget to prioritize unvisited sources before refining one detail. Track
                 self.halted = True
                 self.event("strategy_stop", revision=rev)
                 return
+            if "\n" in text and PLAN.fullmatch(text):
+                normalized = normalize_place_labels(text)
+                if text != normalized:
+                    self.event("strategy_place_label")
+                    text = normalized
             if self.closed or rev < self.boundary or self.clock() - born > PLAN_TIMEOUT:
                 self.event("strategy_stale", revision=rev)
             elif (
