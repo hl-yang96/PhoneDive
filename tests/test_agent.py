@@ -291,6 +291,7 @@ class TestAgent(unittest.IsolatedAsyncioTestCase):
         from phonedive.agent import Android
 
         driver = Mock(prefetch=None)
+        driver.audit_departure = Android.audit_departure.__get__(driver, Android)
         a, b, c = self.d.latest(), self.d.latest(), self.d.latest()
         from dataclasses import replace
 
