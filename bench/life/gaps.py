@@ -20,7 +20,9 @@ def intervals(events):
         "closeout": "review",
     }
     stage = "observe_wait"
+    op = "other"
     segments = []
+    last = 0.0
     for event in events:
         if event["event"] not in markers:
             continue
@@ -28,9 +30,15 @@ def intervals(events):
         if segments:
             row = segments[-1]
             row[stage] += now - last
+            if stage == "dispatch":
+                row["op_" + op] += now - last
             if event["event"] == "applied":
                 row["seconds"] = now - row["start"]
         stage = markers[event["event"]]
+        if event["event"] == "ready":
+            op = event.get("op", "")
+            if op not in ("I", "N", "B", "T", "A", "W", "P", "D"):
+                op = "other"
         if event["event"] == "applied":
             segments.append(Counter(start=now))
         last = now
@@ -57,6 +65,12 @@ def audit(events):
         "median": round(statistics.median(gaps), 3),
         "max": round(max(gaps), 3),
         "stages": {k: round(v, 3) for k, v in totals.items()},
+        "dispatch_by_op": {
+            k: round(sum(row[k] for row in rows), 3)
+            for k in sorted(
+                {name for row in rows for name in row if name.startswith("op_")}
+            )
+        },
         "plans_sent": len(plans & sent),
         "plans": len(plans),
     }
