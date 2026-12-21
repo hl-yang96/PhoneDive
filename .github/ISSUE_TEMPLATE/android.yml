@@ -1,0 +1,28 @@
+name: Android behavior or benchmark
+description: Show a missed row, repeated gesture, stale action or reproducible timing change.
+title: "[Android] "
+body:
+  - type: markdown
+    attributes:
+      value: Use a public test screen. Do not include credentials, serial numbers, locations, personal screenshots or raw traces.
+  - type: input
+    id: environment
+    attributes:
+      label: Environment
+      placeholder: PhoneDive commit, host OS, Android version, USB or emulator, model and provider
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Starting screen and smallest reproduction
+      description: Include the public app version and a sanitized task. Do not submit an order to reproduce an issue.
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: Expected and observed behavior
+      description: For scrolling, which row should be visible on both pages? For timing, include the final answer score and end-to-end seconds.
+    validations:
+      required: true

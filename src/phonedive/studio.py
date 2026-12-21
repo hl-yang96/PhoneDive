@@ -978,7 +978,7 @@ class Console:
         from .voice import MODEL as ASR
 
         if all((CACHE / ASR / name).is_file() for name in FILES):
-            await page.evaluate("n=>enableVoice(n)", len(self.apps))
+            await page.evaluate("n=>enableVoice(n,true)", len(self.apps))
         await page.bring_to_front()
         tasks = [
             asyncio.create_task(coro())

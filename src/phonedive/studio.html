@@ -1,108 +1,388 @@
-<!doctype html><html lang="zh-CN"><meta charset="utf-8"><title>PhoneDive · 实时控制台</title>
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PhoneDive Studio</title>
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
 <style>
-*{box-sizing:border-box}body{margin:0;background:#f3f5f8;color:#17283a;font:15px -apple-system,"PingFang SC",sans-serif}main{display:grid;grid-template-columns:45% 55%;height:100dvh}aside{background:radial-gradient(ellipse at 50% 50%,#30475a,#0c1623);color:#f5fafd;display:flex;align-items:center;flex-direction:column;justify-content:center;gap:12px;min-height:0}#screen{display:block;max-height:calc(100vh - 116px);max-width:94%;object-fit:contain;border-radius:19px;box-shadow:0 0 0 5px #070c12,0 10px 48px #0006;user-select:none;touch-action:none;cursor:default}#screen[hidden]{display:none}
-#off{color:#d4e2eb;white-space:pre-line;text-align:center;line-height:2}aside header,aside footer{display:flex;align-items:center;gap:14px;color:#aec0d1;font-size:13px}aside header{margin-bottom:4px;color:#effffe}.dot{width:8px;height:8px;border-radius:50%;background:#48eac4;display:inline-block}aside button{color:white;background:#314253;border:0}section{display:flex;flex-direction:column;gap:16px;padding:30px 6%;min-height:0;overflow:auto}h1,h2,p{margin:0}h1{font-size:24px;letter-spacing:-.8px}h2{font-size:16px}header{display:flex;justify-content:space-between;align-items:center}small,#meta{color:#647385;font-size:13px}button,select,textarea{font:inherit;color:inherit;border:1px solid #dce2e9;border-radius:10px;background:#fff}button,select{cursor:pointer;padding:9px 13px;font-size:14px}button:disabled{opacity:.44;cursor:default}button:hover:not(:disabled){filter:brightness(.95)}button:focus-visible,textarea:focus,select:focus{outline:2px solid #168879}#go{background:#007d6a;color:white;border:0;padding:12px 22px;font-weight:600}#stop{color:#b33b2a}#task{width:100%;height:105px;resize:vertical;padding:13px;line-height:1.65;display:block;margin:12px 0}.panel{background:white;border-radius:18px;padding:18px;border:1px solid #e2e7ec}#result{white-space:pre-wrap;overflow:auto;line-height:1.7;user-select:text;min-height:48px;max-height:30vh}#log{margin-top:10px;line-height:1.9;overflow:auto;max-height:18vh;font-size:14px;color:#415366}#log span{font:12px ui-monospace,monospace;color:#73879a;margin-right:14px}#progress{display:flex;flex-direction:column;min-height:125px;flex:1}#status{color:#08705d;font-weight:600}#time{font-variant-numeric:tabular-nums}#hint{font-size:12px;line-height:1.6;color:#708194}.tools{display:flex;align-items:center;gap:8px;flex-wrap:wrap}#auto{color:#526279;font-size:13px}aside footer button{padding:6px 14px}#sample{border:none;color:#007d6a;padding:2px}#lamp{color:#16786e}#result:empty:after{content:"任务完成后，答案会显示在这里。";color:#82909d}
-@media(max-height:740px){section{padding:16px 5%;gap:10px}.panel{padding:12px}#task{height:72px;margin:7px 0}#progress{min-height:96px}#log{max-height:14vh}}
-#speech{display:flex;align-items:center;gap:12px;margin-bottom:14px;font-size:13px;color:#486175}#speech[hidden]{display:none}#mic{color:#007562;background:#e8faf4;border:0;font-weight:600}#mic.live{background:#fff1e6;color:#9d3e07}#earlyBox{margin-left:auto}
-#speech{flex-wrap:wrap;gap:8px}#live{display:inline-flex;align-items:center;gap:7px;background:#006858;color:#fff;border:0;font-weight:600}
-#live[aria-pressed=true]{color:#a1382d;background:#ffede8}
-#signal{color:#146e60;background:#eff9f6;padding:9px 12px;border-radius:9px;margin-bottom:12px;font-size:13px}
-#signal:before{display:inline-block;content:"";background:#09977d;width:9px;height:9px;border-radius:50%;margin-right:9px}
-#signal.talking:before{box-shadow:0 0 0 5px #09ad8733}
-#turns{max-height:19vh;overflow:auto;font-size:14px}
-#turns details{color:#354a62;border-top:1px solid #e4ebee;padding:10px 0}
-#turns summary{cursor:pointer;line-height:1.5}#turns p{white-space:pre-wrap;line-height:1.65;padding:8px 0}
-#turns:empty{display:none}#result{margin:6px 0;min-height:30px}
-#voiceHelp{display:block;margin:0 0 10px}#voiceHelp[hidden]{display:none}
+:root{color-scheme:dark;--ink:#f2f6f7;--muted:#9daeb8;--line:#2b353e;--mint:#73f2ce;--bg:#10161c;--mono:ui-monospace,"SF Mono",Menlo,monospace}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif}
+button,textarea,select{font:inherit;color:inherit;border:none;background:none}
+button,select,label{cursor:pointer}button{display:inline-flex;align-items:center;justify-content:center;gap:7px;border-radius:9px;padding:8px 12px;transition:background .12s}
+button:hover:enabled{background:#ffffff12;color:white}
+button:disabled,select:disabled{opacity:.45;cursor:default}
+:focus-visible{outline:2px solid var(--mint);outline-offset:2px}
+svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-linecap:round;stroke-linejoin:round;stroke-width:1.7;flex:none}
+header,.row,.group,nav,footer{display:flex;align-items:center;gap:12px}
+header,.row,footer{justify-content:space-between}
+header{height:65px;padding:0 30px 0 25px;background:#10151b;border-bottom:1px solid var(--line)}
+.word{font-size:22px;font-weight:680;letter-spacing:-.9px;gap:9px}
+.word svg{width:34px;height:34px;color:var(--mint);stroke:none;fill:currentColor}
+.word small{font-weight:450;letter-spacing:-.4px;font-size:16px;color:var(--muted);border-left:1px solid #39424b;padding-left:14px;margin-left:6px}
+#link,#connection{font:12px var(--mono);color:var(--muted)}
+#link:before,.led{content:"";display:inline-block;border-radius:100%;width:7px;height:7px;background:#71808d;margin-right:8px}
+.online #link:before,.running .led{background:var(--mint);box-shadow:0 0 0 4px #73f2ce10}
+#help{font-size:13px;color:#bdc9d1;padding:6px 9px}
+main{display:grid;grid-template-columns:43% 57%;height:calc(100dvh - 65px);min-height:560px}
+aside{isolation:isolate;position:relative;overflow:hidden;background:radial-gradient(ellipse at 48% 48%,#17423f 0,#102b2d 42%,#0b1a21 75%,#0a161d);border-right:1px solid var(--line);display:grid;grid-template-rows:56px minmax(0,1fr) 56px}
+aside:before{content:"";position:absolute;inset:0;background:radial-gradient(#92f8e62b .75px,transparent 1px) 50% 50%/17px 17px;mask-image:linear-gradient(transparent,#000 18%,#000 81%,transparent);z-index:-1}
+aside .row{padding:0 25px;color:#b4cccf;font-size:13px}
+#device{max-width:72%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:12px var(--mono)}
+#rate{font:12px var(--mono);color:var(--mint)}
+#stage{display:grid;place-items:center;min-height:0;position:relative;margin:8px 20px}
+#stage:before,#stage:after{content:"";position:absolute;z-index:-1;width:110%;aspect-ratio:1;border-radius:50%;border:1px solid #80ffe714}
+#stage:after{width:85%}
+#screen{position:absolute;display:block;max-width:100%;max-height:100%;object-fit:contain;border-radius:23px;box-shadow:0 0 0 6px #05080c,0 0 0 7px #526263,0 15px 44px #0007;user-select:none;pointer-events:none}
+.empty{text-align:center;color:var(--muted);white-space:pre-line;line-height:1.9;font-size:14px}
+.empty svg{display:block;width:39px;height:39px;stroke-width:1.1;margin:0 auto 12px;color:#6b888f}
+#placeholder svg{color:var(--mint);width:48px;height:48px}
+#off{color:#d2e4e5}
+#wake{padding:5px 9px;border:1px solid #93cdcd33}
+article{width:100%;max-width:840px;margin:auto;height:100%;min-height:0;display:flex;flex-direction:column;padding:clamp(19px,3.8vh,45px) clamp(22px,3.2vw,54px) 18px;gap:clamp(14px,2.3vh,28px);overflow:auto}
+h1{margin:0;font-size:22px;font-weight:600;letter-spacing:-.6px}
+#sample,#copy,.sub{color:var(--muted);font-size:13px;padding:4px 2px}
+.composer{margin-top:13px;border-radius:16px;background:#192129;border:1px solid #36434e;box-shadow:0 8px 25px #0001;transition:border-color .12s}
+.composer:focus-within{border-color:#5cbfa7}
+textarea{display:block;resize:none;outline:none!important;width:100%;padding:16px 18px 4px;font-size:16px;line-height:1.65;height:clamp(92px,14vh,158px)}
+textarea::placeholder{color:#93a3af}textarea:disabled{opacity:1;-webkit-text-fill-color:#e1e8ec}
+.options{gap:6px;padding:10px 12px;flex-wrap:wrap}
+select{background:#242f38;color:#dae2e8;font-size:13px;border-radius:7px;padding:8px 6px;max-width:100%}
+#auto,#earlyBox{display:flex;align-items:center;gap:6px;font-size:13px;color:#c4d0d8;white-space:nowrap}
+input{accent-color:var(--mint);margin:0;width:15px;height:15px}
+#go,#stop{font-weight:640;font-size:14px;padding:10px 16px;min-height:40px}
+#go{color:#09211b;background:var(--mint)}#go:hover:enabled{background:#a6ffe4;color:#071c17}
+#stop{background:#492932;color:#ffb3b5;border:1px solid #814048}
+#stop:hover:enabled{background:#723c42}
+#speech{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:10px;font-size:13px;color:#c5d3dc}
+#speech button{background:#1b252e}
+#mic:before{content:"";width:8px;height:8px;background:var(--mint);border-radius:50%}
+#speech .live,#speech [aria-pressed=true]{background:#43272d;color:#ffb4ae}
+#signal,#warning{margin-top:9px;font-size:13px;color:#f8cc8e}
+#signal.talking{color:var(--mint)}
+.metrics{display:flex;align-items:center;gap:24px}
+.metric{flex:none;display:grid;gap:4px}
+.metric span,.tiny{font-size:12px;color:var(--muted)}
+.metric b{font:500 23px var(--mono);letter-spacing:-1px;font-variant-numeric:tabular-nums}
+.metric:first-child{flex:1;min-width:0}
+#status{font:560 16px -apple-system,"PingFang SC",sans-serif;letter-spacing:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;line-height:28px}
+.running #status{color:var(--mint)}
+nav{gap:23px;border-bottom:1px solid var(--line)}
+nav button{border-radius:0;padding:11px 0;color:var(--muted);font-weight:550;border-bottom:2px solid transparent}
+nav button[aria-selected=true]{color:var(--ink);border-color:var(--mint)}
+#copy{margin-left:auto;font-weight:400}
+.feed{display:flex;flex-direction:column;flex:1;min-height:156px}
+.view{flex:1;overflow:auto;scrollbar-color:#3a4d55 transparent;scrollbar-width:thin}
+#log{padding:6px 0}
+.entry{display:flex;align-items:baseline;gap:13px;color:#c1cdd4;padding:7px 0;overflow-wrap:anywhere;font-size:14px}
+.entry time{font:12px var(--mono);color:#8a9ca9}
+.entry i{min-width:7px;height:7px;background:#607581;border-radius:50%;position:relative}
+.entry i:after{content:"";border-left:1px solid #394751;position:absolute;left:3px;top:12px;height:17px}
+.entry:last-child i:after{display:none}
+.entry.action i{background:var(--mint)}
+.entry.plan i{background:#aba2fc}
+.entry:last-child{color:#fff}.entry:last-child i{box-shadow:0 0 0 4px #ffffff12}
+#result,#turns p{white-space:pre-wrap;overflow-wrap:anywhere;font-size:15px;line-height:1.8;padding:14px 0;color:#dce5ec}
+#result:empty{display:none}
+#result b{color:#fff}
+#turns details{border-top:1px solid var(--line);padding:10px 0;color:var(--muted);overflow-wrap:anywhere}
+summary{cursor:pointer}
+#noResult{padding:22px 0}
+footer{color:var(--muted);font-size:12px;border-top:1px solid var(--line);padding-top:13px}
+kbd{font:11px var(--mono);border:1px solid #3a454e;padding:3px 5px;border-radius:5px;margin-right:4px;color:#c7d3db}
+dialog{width:min(450px,91vw);padding:24px;background:#182128;color:var(--ink);border:1px solid #41505b;border-radius:16px}
+dialog::backdrop{background:#03070ab0}
+dialog p{color:#c1cdd4;line-height:1.8}
+dialog code{color:var(--mint);user-select:all}
+dialog button{background:#2b3942}
+@media(max-width:960px){main{grid-template-columns:39% 61%}article{padding:18px 20px}.metrics{gap:15px}aside .row{padding:0 16px}.metric b{font-size:19px}.options .group{gap:7px}}
+@media(max-height:730px){article{gap:12px;padding-top:16px}textarea{height:83px}.composer{margin-top:7px}aside{grid-template-rows:45px minmax(0,1fr) 45px}.entry{padding:5px 0}}
+@media(max-width:760px){header{height:56px;padding:0 15px}.word small,#link,footer .key{display:none}main{display:block;height:auto}aside{height:59dvh;min-height:380px;grid-template-rows:42px minmax(0,1fr) 45px}article{height:auto;min-height:540px;padding:21px 16px}.feed{flex:auto}.view{min-height:160px;max-height:340px}.options{gap:10px}.options .group{flex-wrap:wrap}#go,#stop{flex:1}.metric b{font-size:18px}#status{font-size:14px}.metrics{gap:12px}}
 </style>
-<main><aside><header><i class=dot></i><b id=device>Android · USB</b><span id=rate></span></header>
-<img id=screen alt="手机实时画面" draggable=false hidden><div id=off>正在连接…</div>
-<footer><button id=wake>唤醒</button><span>ADB 实时投屏 · 仅预览</span></footer></aside>
-<section><header><h1>PhoneDive <small> / 实时控制台</small></h1><small>ANDROID  /  LIVE</small></header>
-<div class=panel id=autoPanel><header><h2>让手机做什么？</h2><button id=sample>填入示例</button></header>
-<textarea id=task placeholder="输入要在当前 App 内完成的查询任务…" maxlength=1200></textarea>
-<small id=voiceHelp>启用普通话语音，请安装 voice 依赖并运行 phonedive-voice setup。</small>
-<div id=speech hidden><button id=live aria-pressed=false><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M2 7v2m3-5v8M8 1v14m3-10v6m3-4v2"/></svg><span id=liveLabel>连续对话</span></button><button id=mic title="按住 Ctrl + 空格说话，松开提交">说一句</button><label id=earlyBox hidden><input type=checkbox id=early>说完前允许切换 App</label></div>
-<div id=signal hidden role=status>准备麦克风…</div>
-<header><div class=tools><select id=provider aria-label="模型连接"></select><label id=auto><input type=checkbox id=deep checked>加强核验</label></div><div class=tools><button id=stop disabled>停止</button><button id=go>开始任务 ↵</button></div></header></div>
-<div class=panel id=progress><header><h2 id=status>等待输入</h2><b id=time>0.0 s</b></header><div id=log></div></div>
-<div class=panel><header><h2>任务结果</h2><small id=count></small></header><div id=result aria-live=polite></div><div id=turns></div></div>
-<p id=hint>仅浏览已授权 App 的公开内容。按住 Ctrl + 空格说一句，或开启连续对话。转写在本机完成，任务文字和画面会发给所选模型。请在安静环境使用，勿同时操作手机。⌘ Enter 开始，Esc 停止并关闭麦克风。</p>
-</section></main>
+<body>
+<header>
+<div class="group word"><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M0 4h10l10 17L30 4h10L20 37z"/><path fill="#90acff" d="M13 4h14l-7 11z"/></svg>PhoneDive <small>Studio</small></div>
+<div class="group"><span id="link">等待设备</span><button id="help"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9 9a3 3 0 1 1 5 2c-1 1-2 1-2 3m0 3v.1"/></svg>使用指南</button></div>
+</header>
+<main>
+<aside>
+<div class="row"><span id="device">Android</span><span id="rate">—</span></div>
+<div id="stage"><img id="screen" alt="手机实时画面" draggable="false" hidden>
+<div id="placeholder" class="empty"><svg viewBox="0 0 24 24"><rect x="5" y="2" width="14" height="20" rx="3"/><path d="M11 5h2m-2 14h2"/></svg><div id="off">正在连接手机…</div></div></div>
+<div class="row"><span>实时投屏 · 仅预览</span><button id="wake"><svg viewBox="0 0 24 24"><path d="M12 2v10M7 5a9 9 0 1 0 10 0"/></svg>唤醒设备</button></div>
+</aside>
+<article>
+<section>
+<div class="row"><h1><label for="task">让手机做什么？</label></h1><button id="sample"><svg viewBox="0 0 24 24"><path d="M3 11a9 9 0 0 1 15-6l3 3m0-6v6h-6M21 13a9 9 0 0 1-15 6l-3-3m0 6v-6h6"/></svg>试个示例</button></div>
+<div class="composer">
+<textarea id="task" maxlength="1200" placeholder="描述目标、限制和希望拿到的结果…"></textarea>
+<div class="row options">
+<div class="group"><select id="provider" aria-label="模型连接"></select><label id="auto" title="额外核实结果，可能增加耗时和模型用量"><input id="deep" type="checkbox" checked>加强核验</label></div>
+<button id="go" disabled>开始任务<svg viewBox="0 0 24 24"><path d="M5 12h14m-6-6 6 6-6 6"/></svg></button><button id="stop" hidden disabled>停止任务</button>
+</div></div>
+<div id="warning" role="alert" hidden>没有可用模型。请先配置 OPENAI_API_KEY 或登录 Codex，然后重启 Studio。</div>
+<div id="speech" hidden><button id="mic" title="按住 Ctrl + 空格说话，松开提交">说一句</button><button id="live" hidden aria-pressed="false"><span id="liveLabel">连续对话</span></button><label id="earlyBox" hidden><input type="checkbox" id="early">说完前允许切换 App</label></div>
+<div id="signal" hidden role="status"></div>
+</section>
+<section class="metrics">
+<div class="metric"><span>当前状态</span><b id="status" role="status">等待输入</b></div>
+<div class="metric"><span>已用时间</span><b id="time">00:00.0</b></div>
+<div class="metric"><span>操作次数</span><b id="count">0</b></div>
+</section>
+<section class="feed">
+<nav role="tablist" aria-label="任务详情">
+<button id="activity" role="tab" aria-selected="true" aria-controls="log">执行轨迹</button>
+<button id="answer" role="tab" aria-selected="false" aria-controls="output">任务结果</button>
+<button id="copy" hidden>复制结果</button>
+</nav>
+<div class="view" id="log" role="tabpanel" aria-labelledby="activity"></div>
+<div class="view" id="output" hidden role="tabpanel" aria-labelledby="answer">
+<div class="empty" id="noResult">任务结束后，结果会显示在这里。</div>
+<div id="result" aria-live="polite"></div><div id="turns"></div>
+</div>
+</section>
+<footer><span>任务与选中画面会发送给模型</span><span class="key"><kbd>⌘ ↵</kbd>开始　<kbd>Esc</kbd>停止</span></footer>
+</article>
+</main>
+<dialog id="guide"><div class="row"><h1>使用指南</h1><button id="dismiss">关闭</button></div>
+<p>解锁手机，在获准的应用内打开公开页面。先试试“告诉我页面标题，不要点击”。运行时请勿同时操作手机。</p>
+<p>点击开始或按 ⌘ / Ctrl + Enter 提交。按 Esc 停止后续动作。已经发出的动作无法撤回。关闭窗口会释放设备。</p>
+<p>语音模式在本机转写。按住 Ctrl + 空格说话，松开提交。点击「连续对话」后可追问，说“停止”打断本轮，说“结束对话”关闭麦克风。启用前请安装 voice 依赖并运行 <code>phonedive-voice setup</code>。</p>
+<p>只在公开内容中使用。屏幕中可能包含个人数据，遇到登录、支付或验证时请停止任务。</p></dialog>
 <script>
-const $=id=>document.getElementById(id),send=(op,...args)=>window.bridge(op,...args)
-let busy=false,active=false,stamp=0,t0=0,frames=0,prev=performance.now()
-const screenEl=$('screen')
-function frame(src,seq){stamp=seq;screenEl.hidden=!src;$('off').hidden=!!src;if(src){screenEl.src='data:image/jpeg;base64,'+src;frames++}else screenEl.removeAttribute('src')}
+'use strict'
+const $ = id => document.getElementById(id)
+let busy=false, active=false, t0=0, frames=0, prev=performance.now()
+let live=false, listening=false, holding=false, example=0
+const samples=[
+ '告诉我当前页面的标题和三个主要选项。只读取，不要点击。',
+ '找到一场 19:30 以后开场的电影，告诉我影院、片名、时间和票价。只浏览，不选座。',
+ '查看列表前两页，比较三个选项的价格和限制。如果无法确认，请标明。不要下单。'
+]
+function send(...args){
+  return window.bridge(...args).catch(()=>{
+    if(live) liveMode(false)
+    update({status:'连接异常',done:'请检查手机和 Studio 的连接，确认上一次操作的状态后再试。'})
+  })
+}
+function frame(src,seq){
+  $('screen').hidden=!src
+  $('placeholder').hidden=!!src
+  document.body.classList.toggle('online',!!src)
+  $('link').textContent=src?'Android 已连接':'画面已暂停'
+  if(src){
+    $('screen').src='data:image/jpeg;base64,'+src
+    frames++
+  }else{
+    $('screen').removeAttribute('src')
+    $('rate').textContent='—'
+    frames=0
+  }
+}
 function info(t){$('off').textContent=t}
-function providers(api,cli){for(const [v,label,ok] of [['api','Terra · OpenAI API 直连',api],['codex','Terra · Codex 账号转接',cli],['cli','Terra · 逐轮 CLI',cli]])if(ok)$('provider').add(new Option(label,v));$('go').disabled=!(api||cli);if(!api&&!cli)info('请配置模型连接')}
-function log(t){let a=document.createElement('div'),b=document.createElement('span');b.textContent=new Date().toLocaleTimeString('zh-CN',{hour12:false});a.append(b,document.createTextNode(t));$('log').append(a);$('log').scrollTop=1e6}
-function tick(){if(active)$('time').textContent=((performance.now()-t0)/1000).toFixed(1)+' s'}
-function start(){active=true;t0=performance.now();$('log').replaceChildren();$('result').textContent='';$('count').textContent='';tick()}
-function finish(){tick();active=false}
-let listening=false,holding=false
-function enableVoice(n){$('voiceHelp').hidden=true;$('speech').hidden=false;$('earlyBox').hidden=n<2}
-function listen(x){listening=x;$('mic').textContent=x?'结束并执行':'说一句';$('mic').classList.toggle('live',x);$('mic').disabled=busy&&!x}
+function providers(api,cli){
+  const picker=$('provider')
+  picker.replaceChildren()
+  if(api) picker.add(new Option('Terra · OpenAI API','api'))
+  if(cli){
+    picker.add(new Option('Terra · Codex','codex'))
+    picker.add(new Option('Terra · 逐轮 CLI','cli'))
+  }
+  $('warning').hidden=!!picker.value
+  lock(busy)
+}
+function tab(result){
+  $('activity').setAttribute('aria-selected',String(!result))
+  $('answer').setAttribute('aria-selected',String(result))
+  $('log').hidden=result
+  $('output').hidden=!result
+  $('copy').hidden=!(result && $('result').textContent)
+  if(!result) $('log').scrollTop=$('log').scrollHeight
+}
+function clock(ms){
+  const tenths=Math.max(0,Math.floor(ms/100))
+  const pad=n=>String(n).padStart(2,'0')
+  return pad(Math.floor(tenths/600))+':'+pad(Math.floor(tenths/10)%60)+'.'+tenths%10
+}
+function log(text,action=false){
+  const list=$('log')
+  const follow=list.scrollTop+list.clientHeight>=list.scrollHeight-36
+  const row=document.createElement('div'), time=document.createElement('time')
+  row.className='entry'+(action?' action':/核对|规划|复核|核验|策略/.test(text)?' plan':'')
+  time.textContent=active?clock(performance.now()-t0):$('time').textContent
+  row.append(time,document.createElement('i'),document.createTextNode(text))
+  list.append(row)
+  if(list.childElementCount>300) list.firstChild.remove()
+  if(follow) list.scrollTop=list.scrollHeight
+}
+function tick(){if(active) $('time').textContent=clock(performance.now()-t0)}
+function reset(){
+  $('log').replaceChildren()
+  $('result').replaceChildren()
+  $('noResult').hidden=!!$('turns').childElementCount
+  $('count').textContent='0'
+  $('time').textContent=clock(0)
+  tab(false)
+}
+function start(){
+  if(!live) $('turns').replaceChildren()
+  reset()
+  t0=performance.now()
+  active=true
+  document.body.classList.add('running')
+}
+function finish(){
+  tick()
+  active=false
+  document.body.classList.remove('running')
+}
+function renderAnswer(text){
+  const out=$('result')
+  out.replaceChildren()
+  for(const [i,part] of String(text||'没有收到可显示的结果。').split(/\*\*([^*\n]+)\*\*/g).entries()){
+    const node=i%2?document.createElement('b'):document.createTextNode('')
+    node.textContent=part
+    out.append(node)
+  }
+  $('noResult').hidden=true
+  tab(true)
+  $('output').scrollTop=0
+}
+function lock(value){
+  busy=value
+  const ready=!!$('provider').value
+  for(const id of ['task','provider','deep','sample','wake','early']) $(id).disabled=busy
+  $('mic').disabled=!ready || (busy&&!listening)
+  $('live').disabled=!ready || (busy&&!live)
+  $('go').disabled=busy||!ready
+  $('go').hidden=busy
+  $('stop').hidden=!busy
+  $('stop').disabled=!busy
+  $('stop').textContent=live?'打断本轮':'停止任务'
+}
+function enableVoice(n,continuous=false){
+  $('speech').hidden=false
+  $('earlyBox').hidden=n<2
+  $('live').hidden=!continuous
+}
+function listen(on){
+  listening=on
+  $('mic').textContent=on?'结束并执行':'说一句'
+  $('mic').classList.toggle('live',on)
+  lock(busy)
+}
 function speak(held){
- if(busy||$('speech').hidden)return
- holding=held;lock(true);start();listen(true);$('task').value='';update({status:'准备麦克风…'})
- send('voice',$('provider').value,$('deep').checked,held,$('early').checked)
+  if(busy||$('speech').hidden||$('mic').disabled) return
+  holding=held
+  listen(true)
+  lock(true)
+  start()
+  $('task').value=''
+  update({status:'准备麦克风…'})
+  send('voice',$('provider').value,$('deep').checked,held,$('early').checked)
 }
-$('mic').onclick=()=>listening?send('end_voice'):speak(false)
-onkeyup=e=>{if(holding&&e.code==='Space'){holding=false;if(listening)send('end_voice')}}
-onblur=()=>{if(holding){holding=false;send('stop')}}
-function lock(x){$('live').disabled=x&&!live;$('early').disabled=x;$('mic').disabled=x;busy=x;for(let id of ['task','provider','deep','sample','wake'])$(id).disabled=x;$('go').disabled=x||!$('provider').value;$('stop').disabled=!x}
-let live=false
 function liveMode(on){
- live=on
- $('live').setAttribute('aria-pressed',String(on))
- $('liveLabel').textContent=on?'结束对话':'连续对话'
- $('stop').textContent=on?'停止任务':'停止'
- $('signal').hidden=!on
- $('signal').classList.remove('talking')
- lock(on)
-}
-$('live').onclick=()=>{
- if(live){send('stop');return}
- if(busy)return
- liveMode(true)
- $('signal').textContent='准备麦克风…'
- $('turns').replaceChildren()
- $('task').value=''
- $('result').textContent=''
- $('log').replaceChildren()
- $('count').textContent=''
- $('time').textContent='0.0 s'
- send('live',$('provider').value,$('deep').checked,$('early').checked)
+  live=on
+  $('live').setAttribute('aria-pressed',String(on))
+  $('liveLabel').textContent=on?'结束对话':'连续对话'
+  $('signal').hidden=!on
+  lock(on)
 }
 function voiceUpdate(e){
- if(e.liveReady||e.hearing!==undefined){
-  $('signal').classList.toggle('talking',!!e.hearing)
-  $('signal').textContent=e.hearing?'正在听你说话…':'正在听 · 说“停止”打断任务，或说“结束对话”关闭麦克风'
- }
- if(e.stopping)$('signal').textContent='已停止任务 · 请稍停，等“正在听”亮起再说下一句'
- if(e.partial!==undefined)$('task').value=e.partial
- if(e.turnStart){start();$('task').value=e.utterance;log('第 '+e.turnStart+' 轮 · '+e.utterance)}
- if(e.turnResult!==undefined){
-  finish()
-  $('status').textContent=e.turnStatus
-  $('result').textContent=e.turnResult
-  const row=document.createElement('details'),title=document.createElement('summary'),body=document.createElement('p')
-  title.textContent=e.turn+' · '+e.utterance+' · '+e.turnStatus+' · '+$('time').textContent
-  body.textContent=e.turnResult
-  row.append(title,body)
-  $('turns').prepend(row)
-  if($('turns').children.length>8)$('turns').lastChild.remove()
-  log(e.turnStatus)
- }
- if(e.liveEnd){finish();liveMode(false);$('task').value=''}
+  if(e.liveReady||e.hearing!==undefined){
+    $('signal').classList.toggle('talking',!!e.hearing)
+    $('signal').textContent=e.hearing?'正在听你说话…':'正在听 · 说“停止”打断任务，或说“结束对话”关闭麦克风'
+  }
+  if(e.stopping) $('signal').textContent='已停止任务，请稍候'
+  if(e.partial!==undefined) $('task').value=e.partial
+  if(e.turnStart){
+    start()
+    $('task').value=e.utterance
+    log('第 '+e.turnStart+' 轮 · '+e.utterance)
+  }
+  if(e.turnResult!==undefined){
+    finish()
+    $('status').textContent=e.turnStatus
+    const row=document.createElement('details'), title=document.createElement('summary'), body=document.createElement('p')
+    title.textContent=e.turn+' · '+e.utterance+' · '+e.turnStatus+' · '+$('time').textContent
+    body.textContent=e.turnResult
+    row.append(title,body)
+    $('turns').prepend(row)
+    if($('turns').childElementCount>8) $('turns').lastChild.remove()
+    log(e.turnStatus)
+    renderAnswer(e.turnResult)
+  }
+  if(e.liveEnd){finish();liveMode(false);$('task').value=''}
 }
-function update(e){voiceUpdate(e);if(e.transcript!==undefined)$('task').value=e.transcript;if(e.listening===false||e.done){holding=false;listen(false)}if(e.log)log(e.log);if(e.status)$('status').textContent=e.status;if(e.name)$('device').textContent=e.name;if(e.count!==undefined)$('count').textContent=e.count+' 次操作';if(e.done){finish();lock(false);$('result').textContent=e.done}}
-$('go').onclick=async()=>{if(busy)return;let q=$('task').value.trim();if(!q){$('task').focus();return}lock(true);start();update({status:'正在检查手机…'});await send('run',q,$('provider').value,$('deep').checked)}
-$('sample').onclick=()=>{$('task').value='查看当前电影榜第一名，打开影片资料，告诉我完整片名、导演、评分和片长。只浏览，不标记。';$('task').focus()}
+function update(e){
+  voiceUpdate(e)
+  if(e.transcript!==undefined) $('task').value=e.transcript
+  if(e.listening===false||e.done!==undefined){holding=false;listen(false)}
+  if(e.log) log(e.log,e.count!==undefined)
+  if(e.status) $('status').textContent=$('status').title=e.status
+  if(e.name) $('device').textContent=$('device').title=e.name
+  if(e.count!==undefined) $('count').textContent=e.count
+  if(e.done!==undefined){
+    finish()
+    lock(false)
+    renderAnswer(e.done)
+  }
+}
+$('go').onclick=()=>{
+  if(busy) return
+  const q=$('task').value.trim()
+  if(!q){$('task').focus();return}
+  lock(true)
+  start()
+  update({status:'正在检查手机…',log:'已提交任务'})
+  send('run',q,$('provider').value,$('deep').checked)
+}
+$('sample').onclick=()=>{
+  $('task').value=samples[example++%samples.length]
+  $('task').focus()
+}
 $('stop').onclick=()=>send(live?'interrupt':'stop')
 $('wake').onclick=()=>send('wake')
-onkeydown=e=>{if(e.ctrlKey&&e.code==='Space'&&!e.repeat&&!busy){e.preventDefault();speak(true)}if(e.key==='Escape'&&busy)send('stop');if((e.metaKey||e.ctrlKey)&&e.key==='Enter'&&!busy)$('go').click()}
-setInterval(tick,100);setInterval(()=>{let t=performance.now();$('rate').textContent=frames?Math.round(frames*1000/(t-prev))+' fps':'静止';frames=0;prev=t},1000)
-</script></html>
+$('mic').onclick=()=>listening?send('end_voice'):speak(false)
+$('live').onclick=()=>{
+  if(live){send('stop');return}
+  if(busy) return
+  liveMode(true)
+  $('signal').textContent='准备麦克风…'
+  $('turns').replaceChildren()
+  $('task').value=''
+  reset()
+  send('live',$('provider').value,$('deep').checked,$('early').checked)
+}
+$('help').onclick=()=>$('guide').showModal()
+$('dismiss').onclick=()=>$('guide').close()
+$('activity').onclick=()=>tab(false)
+$('answer').onclick=()=>tab(true)
+$('copy').onclick=()=>{
+  const selection=window.getSelection()
+  selection.selectAllChildren($('result'))
+  let copied=false
+  try{copied=document.execCommand('copy')}catch{}
+  if(copied) selection.removeAllRanges()
+  $('copy').textContent=copied?'已复制':'请按 ⌘ / Ctrl + C'
+  setTimeout(()=>$('copy').textContent='复制结果',1800)
+}
+onkeydown=e=>{
+  if($('guide').open||e.isComposing||e.repeat) return
+  if(e.ctrlKey&&e.code==='Space'&&!busy&&!$('speech').hidden){e.preventDefault();speak(true)}
+  if(e.key==='Escape'&&busy) $('stop').click()
+  if((e.metaKey||e.ctrlKey)&&e.key==='Enter'&&!busy) $('go').click()
+}
+onkeyup=e=>{if(holding&&e.code==='Space'){holding=false;if(listening) send('end_voice')}}
+onblur=()=>{if(holding){holding=false;send('stop')}}
+setInterval(tick,100)
+setInterval(()=>{
+  const t=performance.now()
+  if(!$('screen').hidden && !document.body.classList.contains('replay')) $('rate').textContent=frames?Math.round(frames*1000/(t-prev))+' fps':'静止'
+  frames=0
+  prev=t
+},1000)
+</script>
+</body>
+</html>
