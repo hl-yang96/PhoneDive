@@ -15,7 +15,13 @@ from pathlib import Path
 
 import httpx
 
-from .agent import Android, inspect_screen, protect, shield_suggestions
+from .agent import (
+    Android,
+    audit_observation,
+    inspect_screen,
+    protect,
+    shield_suggestions,
+)
 from .continuation import Continuation, PlannerContinuation, api_key
 from .device import CACHE, NoFocus, Phone, select, server
 from .duplex import RULE, Frame, run, stable_page_body, stream
@@ -171,6 +177,15 @@ class StudioDriver(Android):
     apps = ()
     supervised_cart = False
 
+    @staticmethod
+    def _check_launch_source(rows, cmd):
+        # Only reached for a validated, component-only MAIN intent. A mixed
+        # catalog may be left without tapping it. Keep its touch veto intact.
+        if any(row.get("_exit_only") for row in rows):
+            protect(rows, "F")
+        else:
+            protect(rows, cmd)
+
     async def recheck_switch(self, f, cmd):
         # Only launcher intents from act(). No coordinate, no extras, no
         # deep link. Validate the foreground and safety text, not media pixels.
@@ -192,7 +207,11 @@ class StudioDriver(Android):
             self.event("switch_rejected", reason="window_or_display")
             return False
         rows = await asyncio.to_thread(inspect_screen, new.image, self.tool)
-        protect(rows, cmd)
+        if any("证件要求" in "".join(r["text"].split()) for r in rows):
+            rows = audit_observation(
+                new.image, rows, allow_extract=self.exit_only_allowed(new)
+            )
+        self._check_launch_source(rows, cmd)
         if (
             await asyncio.to_thread(self.focus) != f.window
             or time.monotonic() - new.stamp > 1.5
@@ -217,7 +236,7 @@ class StudioDriver(Android):
         target = self.apps[int(cmd[-1])]
         if target == self.p.package:
             return False
-        protect(await self.audit, cmd)
+        self._check_launch_source(await self.audit, cmd)
         raw = await asyncio.to_thread(
             self.p.adb, "shell", "cmd", "package", "resolve-activity", "--brief", target
         )

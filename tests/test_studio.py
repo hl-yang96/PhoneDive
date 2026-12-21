@@ -96,7 +96,7 @@ class GalleryTest(unittest.IsolatedAsyncioTestCase):
         driver.tool = "unused"
         driver.event = Mock()
         driver.audit = asyncio.Future()
-        rows = [dict(text="说点什么", bounds=[40, 1161, 150, 1192])]
+        rows = [{"text": "说点什么", "bounds": [40, 1161, 150, 1192]}]
         driver.audit.set_result(rows)
         im = Image.new("RGB", (576, 1280), "white")
         for y in (70, 1160):
@@ -119,6 +119,48 @@ class GalleryTest(unittest.IsolatedAsyncioTestCase):
                 await driver.recheck_switch(f, "A 1")
             driver.fresh.return_value = studio.Frame(3, new.stamp, im, "app/Other")
             self.assertFalse(await driver.recheck_switch(f, "A 1"))
+
+    async def test_catalog_can_exit_to_authorized_app_but_not_touch_or_leave_a_new_form(
+        self,
+    ):
+        import time
+        from unittest.mock import patch
+
+        from PIL import Image
+
+        d = studio.StudioDriver.__new__(studio.StudioDriver)
+        d.tool, d.apps, d.event = "unused", ("one.app", "two.app"), Mock()
+        d.p = Mock(package="one.app")
+        d.p.adb.return_value = b"two.app/.Main"
+        d.coalesce_fades = True
+        f = studio.Frame(
+            1, time.monotonic(), Image.new("RGB", (400, 800)), "one.app/.Home"
+        )
+        rows = [
+            {"text": "证件要求", "bounds": (30, 590, 110, 620)},
+            {"text": "去支付", "bounds": (280, 720, 400, 775)},
+        ]
+        d.audit = asyncio.Future()
+        d.audit.set_result(studio.audit_observation(f.image, rows, allow_extract=True))
+        d.fresh = Mock(
+            return_value=studio.Frame(2, time.monotonic(), f.image.copy(), f.window)
+        )
+        d.focus = Mock(side_effect=[f.window, "two.app/.Main"])
+        with patch.object(studio, "inspect_screen") as audit:
+            for title in ("订单填写", "安全验证"):
+                audit.return_value = rows + [
+                    {"text": title, "bounds": (10, 40, 120, 70)}
+                ]
+                with self.assertRaises(RuntimeError):
+                    await d.act(f, "A 1")
+                self.assertEqual(d.p.package, "one.app")
+            with self.assertRaises(RuntimeError):
+                await d.act(f, "A 2")
+            self.assertEqual(d.p.adb.call_count, 2)
+            audit.return_value = rows
+            self.assertTrue(await d.act(f, "A 1"))
+            self.assertIn("android.intent.action.MAIN", d.p.adb.call_args.args)
+            self.assertEqual(d.p.adb.call_args.args[-1], "two.app/.Main")
 
     async def test_switch_dispatch_only_after_fresh_clean_audit(self):
         import time

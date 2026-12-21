@@ -19,7 +19,7 @@ def model_image(im):
             bounds = tuple(round(k * s) for k, s in zip(box, im.size * 2))
             clean.paste(im.crop(bounds), bounds[:2])
         ImageDraw.Draw(clean).text(
-            (10, im.height // 5), "Public specs only. B to leave.", fill="black"
+            (10, im.height // 5), "Specs only. Back or switch apps.", fill="black"
         )
         return clean
     bands = im.info.get("phonedive_hidden", ())
@@ -153,15 +153,11 @@ class Loop:
                 anchor = (sample, clock())
             elif drift(anchor[0], sample):
                 anchor = (sample, clock())
-            elif clock() - anchor[1] >= 0.16:
-                # A purely transient or tiny change does not confirm navigation.
-                if precondition(base, (seq, t, im), None) not in (
-                    None,
-                    "expired",
-                    "rotation",
-                ):
-                    self.phone.check()
-                    return seq, t, im
+            elif clock() - anchor[1] >= 0.16 and precondition(
+                base, (seq, t, im), None
+            ) not in (None, "expired", "rotation"):
+                self.phone.check()
+                return seq, t, im
         raise RuntimeError("no stable effect; input will not be retried")
 
     def run(self, task, limit):
@@ -174,7 +170,7 @@ class Loop:
         for step in range(limit):
             with self.trace.span("observe"):
                 base = self.observe()
-                n, t, im = base
+                n, _, im = base
                 self.phone.check()
                 sample = grid(im)
                 if last is not None and not drift(last, sample):
