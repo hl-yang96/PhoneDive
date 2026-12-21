@@ -153,6 +153,7 @@ def navigation(apps, current):
 
 class StudioDriver(Android):
     apps = ()
+    supervised_cart = False
 
     async def act(self, f, cmd):
         if not cmd.startswith("A "):
@@ -541,6 +542,7 @@ class Console:
                             self.apps, "see current turn" if request else self.p.package
                         ),
                         request=request,
+                        supervised_cart=dev.supervised_cart,
                         synthesize=True,
                         resume=True,
                         handoff=True,

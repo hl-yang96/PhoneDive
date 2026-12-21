@@ -202,6 +202,7 @@ async def stream(
     navigation="",
     request=None,
     meter=None,
+    supervised_cart=False,
 ):
     def encode(frame):
         buf = io.BytesIO()
@@ -238,6 +239,13 @@ async def stream(
         prompt = prompt.replace(
             "return F followed by the result and semicolon",
             "emit F ready; as soon as source evidence is collected",
+        )
+    if supervised_cart:
+        if not synthesize or instructions or report or scroll_only:
+            raise ValueError("supervised cart requires a live actor")
+        rules = rules.replace(
+            "Only browse.",
+            "Browse only except for the three requested single-item additions in Taobao supervised by a human. Confirm exact model and quantity first. Never checkout or submit orders. Do not use Q, Z or V on editable pages.",
         )
     if resume and synthesize:
         rules += "\n" + VISIT_RULE

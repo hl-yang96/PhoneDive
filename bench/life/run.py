@@ -14,6 +14,7 @@ import httpx
 HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE.parent / "live"), str(HERE.parent / "live/phone-compare")]
 from android import Real
+from supervisor import TAOBAO, Supervisor
 
 from phonedive.codex_stream import CodexTransport
 from phonedive.record import Recording
@@ -30,12 +31,21 @@ class Life(Real):
         task = spec["goal"].format(
             **json.loads(a.places.read_text(encoding="utf-8")) if a.places else {}
         )
-        if a.case == "soy":
-            raise RuntimeError("Cart requires an independently supervised write gate")
+        gate = Supervisor(self.root, self.log) if a.case == "soy" else None
+        if gate and not (a.supervise_cart and sys.stdin.isatty()):
+            raise RuntimeError("Cart requires an interactive supervisor")
         p = Phone(a.serial, apps[0])
         log = self.log
 
         class Driver(StudioDriver):
+            supervised_cart = bool(gate)
+
+            async def check_action(self, frame, rows, cmd):
+                if gate and self.p.package == TAOBAO and cmd.startswith("T "):
+                    await gate.check(frame, rows, cmd)
+                    return
+                await super().check_action(frame, rows, cmd)
+
             async def observe(self, base):
                 frame = await super().observe(base)
                 log("observation", app=apps.index(self.p.package), seq=frame.seq)
@@ -130,6 +140,7 @@ if __name__ == "__main__":
         type=Path,
         help="Private JSON with origin_a, origin_b and destination",
     )
+    parser.add_argument("--supervise-cart", action="store_true")
     args = parser.parse_args()
     if args.case != "soy" and args.places is None:
         parser.error("--places is required")

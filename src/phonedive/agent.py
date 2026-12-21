@@ -332,6 +332,9 @@ class Android:
         finally:
             self.pending_resume = None
 
+    async def check_action(self, frame, rows, cmd):
+        protect(rows, cmd)
+
     async def act(self, f, cmd):
         self.dispatch_frame = None
         if self.scroll_only and cmd not in ("N", "P", "W"):
@@ -340,7 +343,7 @@ class Android:
             return True
         rows = await self.audit
         try:
-            protect(rows, cmd)
+            await self.check_action(f, rows, cmd)
         except MetricOverlap:
             self.event("protected_metric")
             return False

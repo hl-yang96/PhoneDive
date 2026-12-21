@@ -37,6 +37,7 @@ LABELS = {
     "com.taobao.idlefish": "闲鱼",
     "com.xunmeng.pinduoduo": "拼多多",
     "com.taobao.taobao": "淘宝",
+    "com.ss.android.ugc.aweme": "抖音",
 }
 RATE = 16000
 BLOCK = 640
