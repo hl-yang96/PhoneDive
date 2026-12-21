@@ -423,7 +423,7 @@ RISK specific evidence conflict, risk or likely false inference and what to veri
 WHY cite the observed fact or missing requirement that makes the next objective the priority. Max 160 characters.
 MAP compact coverage ledger. For each requested field use stable short label and checked/required counts like sources 1/2, options 2/4, details 1/4. Include missing subjects. Mark inaccessible gaps separately. Carry unresolved items across apps. Never mark a list sighting as a detail check. Max 340 characters.
 NEXT one outcome for the next several observations, what evidence is sufficient, and a fallback if blocked. Max 260 characters. Use REVIEW alone here when ready. Never give a gesture sequence.
-For multiple candidates, maximize distinct supported requirements per remaining action. First sample each source, then work through comparable fields together in one pass per option. Prefer a source where several fields are publicly visible. Do not repeatedly inspect shared terms at the expense of missing options. Identify a stopping condition for this branch. Once each accessible option has had an evidence pass, request review unless a specific, high-value gap has a safe short route. Missing facts alone do not justify revisiting a dead end.
+For multiple candidates, maximize distinct supported requirements per remaining action. First sample each source, then work through comparable fields together in one pass per option. Prefer a source where several fields are publicly visible. Do not repeatedly inspect shared terms at the expense of missing options. Identify a stopping condition for this branch. A single visit does not complete an option. Compare coverage across the required set. If a high-value field has been found for some but not all and the same safe public view exists for the others, prioritize that gap before adding extra options. Verify combined constraints in context, not just the independent labels. Request review once each accessible option has had an evidence pass and no specific high-value gap has a safe short route. Missing facts alone do not justify revisiting a dead end.
 If coverage has stalled, prioritize an untouched requirement or call for REVIEW. Treat activity counts as effort only. When shared details are substantially covered, fill fields that discriminate between options instead of rereading shared text.
 If route_blocked is set, retire that route. Ignore any prior NEXT. The rejected action never happened. Prefer an independent safe source or unfinished subgoal outside this branch. If none is feasible use NEXT REVIEW. Never suggest retrying a protected control. STOP still takes priority.""",
         }
@@ -719,7 +719,7 @@ class Tracks:
             if elapsed >= 2 * runway:
                 pace += (
                     "Late phase. Prioritize any uninspected requirement with an immediate safe source. "
-                    "If each option has been inspected, request review now instead of refining marginal gaps. "
+                    "Favor a short, proven path to close one material gap across the required set. Then request review. Do not chase marginal gaps. "
                     "Flag gaps, never invent missing details."
                 )
         return (

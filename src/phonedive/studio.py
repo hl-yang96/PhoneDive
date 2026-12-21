@@ -740,6 +740,7 @@ class Console:
                         images,
                         deliberate=deep,
                         controller=bool(slow),
+                        checklist=slow.coverage if slow else "",
                         stream_final=mode == "api",
                         event=self.event,
                     )

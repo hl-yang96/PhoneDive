@@ -171,3 +171,95 @@ class RecoveryTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("Late phase", msg)
         self.assertIn("at most 7 actions", msg)
         self.assertIn("observed pace", msg)
+
+
+class ReviewHandoffTests(unittest.IsolatedAsyncioTestCase):
+    def client(self, *verdicts):
+        from unittest.mock import Mock
+
+        client = AsyncMock()
+        responses = []
+        for v in verdicts:
+            r = Mock()
+            r.json.return_value = {
+                "status": "completed",
+                "output": [
+                    {"type": "message", "content": [{"type": "output_text", "text": v}]}
+                ],
+            }
+            responses.append(r)
+        client.post.side_effect = responses
+        return client
+
+    async def test_ledger_never_becomes_evidence(self):
+        import json
+
+        from phonedive.review import checked_synthesis
+
+        client = self.client("OK", "FINAL done")
+        seen = []
+        await checked_synthesis(
+            client,
+            "m",
+            "compare books",
+            [("Withheld", "Protected target. discard"), ("B", "fact")],
+            "ready",
+            [],
+            deliberate=True,
+            controller=True,
+            checklist="authors 2/3",
+            event=lambda name, **kw: seen.append(name),
+        )
+        self.assertIn("coverage_handoff", seen)
+        self.assertEqual(client.post.await_count, 2)
+        for call in client.post.await_args_list:
+            data = json.loads(call.kwargs["json"]["input"])
+            self.assertEqual(data["observations"], ["fact"])
+            self.assertEqual(data["unverified_checklist"], "authors 2/3")
+            self.assertTrue(data["protected_route_seen"])
+
+    async def test_audit_veto_cannot_leak_details_or_start_synthesis(self):
+        from phonedive.review import checked_synthesis
+
+        for verdict, reason in [
+            ("STOP RISK", "RISK"),
+            ("STOP private text", "UNSPECIFIED"),
+            ("STOP", "UNSPECIFIED"),
+        ]:
+            client = self.client(verdict)
+            events = []
+            result = await checked_synthesis(
+                client,
+                "m",
+                "compare",
+                [],
+                "",
+                [],
+                deliberate=True,
+                controller=True,
+                checklist="all 3/3",
+                event=lambda name, events=events, **kw: events.append((name, kw)),
+            )
+            self.assertEqual(result, "STOP")
+            self.assertEqual(client.post.await_count, 1)
+            self.assertIn(("audit_veto", {"category": reason}), events)
+            self.assertNotIn("private text", str(events))
+
+    async def test_terminal_notes_only_have_no_planner_context(self):
+        from phonedive.review import check_answer
+
+        client = self.client("PARTIAL limited")
+        await check_answer(
+            client,
+            "m",
+            "compare",
+            [("B", "fact")],
+            "",
+            synthesize=True,
+            closeout=True,
+            controller=True,
+            checklist="unverified item",
+        )
+        request = client.post.await_args.kwargs["json"]
+        self.assertNotIn("unverified item", request["input"])
+        self.assertIn("preference order", request["instructions"])

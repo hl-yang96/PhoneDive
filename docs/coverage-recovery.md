@@ -28,3 +28,9 @@ python -m unittest discover -s tests -p 'test_coverage_recovery.py'
 ```
 
 Look for coverage_updated, replan_requested, replan_result and protected_route_veto in a private trace. These events carry counts and fixed reason labels. They omit screen contents, raw coordinates and model output. Count all attempts and time to final output. Report whether a real refusal actually occurred separately from test coverage.
+
+## Handoff to review
+
+The latest accepted MAP travels separately as an unverified checklist for ordinary coverage review and synthesis. The auditor must check the original task and observed evidence even when a field is missing from the checklist. A STOP ends all device access. The terminal summary after a stop receives only committed notes and the original task. Its answer stays partial. Comparison summaries should give a justified preference order, a conditional choice, or explain why ordering cannot be supported.
+
+Look for `coverage_handoff` in new traces. `audit_veto` may carry a coarse category from a fixed vocabulary. Unsupported free text is discarded. This category is diagnostic only. It never changes how a stop is handled.
