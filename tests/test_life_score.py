@@ -51,3 +51,12 @@ class GradingTest(unittest.TestCase):
         )
         self.assertIsNone(pair(r, dict(b, receipts=None))["token_cost"])
         self.assertIsNone(pair(r, dict(b, model="other"))["token_cost"])
+
+    def test_no_cross_protocol(self):
+        a = self.score(10)
+        self.assertIsNone(
+            pair(
+                dict(a, protocol="life-v1"),
+                dict(a, protocol="life-v2", mode="phonedive"),
+            )
+        )

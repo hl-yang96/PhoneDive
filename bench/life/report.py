@@ -150,8 +150,8 @@ def tables(rows, zh):
             ),
             "",
             tr(
-                "|轮次|任务|用时|证据覆盖 / 交付分|已报告 token|复核结论|",
-                "|Run|Case|Time|Coverage / delivery|Reported tokens|Review|",
+                "|轮次|任务|用时|证据覆盖 / 交付分|输入（未缓存 / 缓存）及输出|复核结论|",
+                "|Run|Case|Time|Coverage / delivery|Uncached / cached / output|Review|",
             ),
             "|---|---|---|---|---|---|",
         ]
@@ -162,14 +162,15 @@ def tables(rows, zh):
             if r.get("completion") is not None
             else "—"
         )
-        tokens = (
-            (
-                ("≥" if r["requests"] != r["receipts"] else "")
-                + f"{r['input_tokens'] + r['output_tokens']:,}"
+        tokens = "—"
+        if all(
+            r.get(k) is not None
+            for k in ("input_tokens", "cached_tokens", "output_tokens")
+        ):
+            tokens = (
+                ("≥ " if r["requests"] != r["receipts"] else "")
+                + f"{r['input_tokens'] - r['cached_tokens']:,} / {r['cached_tokens']:,} / {r['output_tokens']:,}"
             )
-            if r["input_tokens"] is not None and r["output_tokens"] is not None
-            else "—"
-        )
         name = NAMES[r["mode"]].split("]")[0].lstrip("[")
         lines.append(
             f"|{r['run']} · {name}|{labels[tasks.index(r['case'])]}|{r['elapsed_s']:.1f}s|{score}|{tokens}|{r['zh' if zh else 'en']}|"
@@ -178,7 +179,7 @@ def tables(rows, zh):
         [
             "",
             tr(
-                "时间含中断等待。≥ 表示回执不全。旧题面按新规则回看，限诊断。接入和设备中断不计分。",
+                "时间含中断等待。≥ 表示回执不全。用量从左到右为未缓存输入、命中缓存的输入、输出。旧题面按新规则回看，限诊断。接入和设备中断不计分。",
                 "Times include waits before stops. ≥ marks partial receipts. Retrospective scores are diagnostic. Adapter and device interruptions are unscored.",
             ),
             "",

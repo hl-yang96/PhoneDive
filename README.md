@@ -32,23 +32,23 @@ Tables show the latest reviewed attempt per controller on the second brief. A da
 
 <details><summary>Development trials and interruptions, including the original brief</summary>
 
-|Run|Case|Time|Coverage / delivery|Reported tokens|Review|
+|Run|Case|Time|Coverage / delivery|Uncached / cached / output|Review|
 |---|---|---|---|---|---|
 |c1 · Codex CLI|Date|1200.0s|59.1 / 0|—|Timed out while checking the last connection. No itinerary delivered.|
-|p1 · PhoneDive|Date|180.3s|27.3 / 0|≥765,467|Repeat guard stopped a valid local change in a time picker.|
-|f1 · Freefall|Date|5.2s|0 / 0|13,693|Local safety gate refused the first tap.|
-|l1 · Linger-Skydive|Date|65.3s|13.6 / 9.1|259,683|Reported an incomplete itinerary as done. No verified commute or restaurant.|
-|f1b · Freefall|Date|22.6s|9.1 / 0|70,061|Rerun with upstream visual risk scoring. The phone rejected a stale tap on a changing detail page.|
-|l1b · Linger-Skydive|Date|56.4s|—|≥270,750|Adapter error on text input. Excluded from controller comparisons.|
-|p1b · PhoneDive|Date|219.9s|31.8 / 0|≥908,025|Two venues inspected. Stopped at time selection without a complete itinerary. No expired hints.|
-|l1c · Linger-Skydive|Date|254.5s|13.6 / 0|1,112,998|Input succeeded. Repeated empty cinema searches. No verified route, dinner or complete plan.|
-|p2 · PhoneDive|Trip|383.0s|19.2 / 0|≥1,496,437|Observed outbound and return flight options. A repeat block on a map date picker interrupted the trip. No hotel, snow plan or total.|
-|f2 · Freefall|Trip|16.9s|0 / 0|55,502|Reached the flight form. Second tap rejected as stale or refused.|
-|l2 · Linger-Skydive|Trip|213.4s|—|≥903,900|Looked up flights. Codex bridge rejected an unexpected tool request at the map search. Excluded from controller comparisons.|
-|f2b · Freefall|Trip|16.6s|0 / 0|55,948|Retry again stopped at second tap on the flight form.|
-|p2b · PhoneDive|Trip|263.6s|19.2 / 19.2|≥1,092,872|Preliminary flight notes for both plans, current drive estimate. Date wheel stopped the trip. Ground plan and budget missing.|
-|c1b · Codex CLI|Date|14.2s|—|29,359|No focused phone window before first observation. No action. Device issue, excluded.|
-|c1c · Codex CLI|Date|629.2s|86.4 / 86.4|8,683,795|Delivered a movie date with two commutes, dinner and taxi home. Partial venue comparison. Walk and last trains unverified.|
+|p1 · PhoneDive|Date|180.3s|27.3 / 0|≥ 202,829 / 560,709 / 1,929|Repeat guard stopped a valid local change in a time picker.|
+|f1 · Freefall|Date|5.2s|0 / 0|3,443 / 10,240 / 10|Local safety gate refused the first tap.|
+|l1 · Linger-Skydive|Date|65.3s|13.6 / 9.1|54,707 / 204,564 / 412|Reported an incomplete itinerary as done. No verified commute or restaurant.|
+|f1b · Freefall|Date|22.6s|9.1 / 0|27,494 / 42,496 / 71|Rerun with upstream visual risk scoring. The phone rejected a stale tap on a changing detail page.|
+|l1b · Linger-Skydive|Date|56.4s|—|≥ 50,998 / 219,562 / 190|Adapter error on text input. Excluded from controller comparisons.|
+|p1b · PhoneDive|Date|219.9s|31.8 / 0|≥ 157,834 / 747,776 / 2,415|Two venues inspected. Stopped at time selection without a complete itinerary. No expired hints.|
+|l1c · Linger-Skydive|Date|254.5s|13.6 / 0|190,003 / 922,011 / 984|Input succeeded. Repeated empty cinema searches. No verified route, dinner or complete plan.|
+|p2 · PhoneDive|Trip|383.0s|19.2 / 0|≥ 293,416 / 1,199,616 / 3,405|Observed outbound and return flight options. A repeat block on a map date picker interrupted the trip. No hotel, snow plan or total.|
+|f2 · Freefall|Trip|16.9s|0 / 0|13,456 / 41,984 / 62|Reached the flight form. Second tap rejected as stale or refused.|
+|l2 · Linger-Skydive|Trip|213.4s|—|≥ 167,456 / 735,089 / 1,355|Looked up flights. Codex bridge rejected an unexpected tool request at the map search. Excluded from controller comparisons.|
+|f2b · Freefall|Trip|16.6s|0 / 0|13,390 / 42,496 / 62|Retry again stopped at second tap on the flight form.|
+|p2b · PhoneDive|Trip|263.6s|19.2 / 19.2|≥ 205,897 / 884,608 / 2,367|Preliminary flight notes for both plans, current drive estimate. Date wheel stopped the trip. Ground plan and budget missing.|
+|c1b · Codex CLI|Date|14.2s|—|4,345 / 24,706 / 308|No focused phone window before first observation. No action. Device issue, excluded.|
+|c1c · Codex CLI|Date|629.2s|86.4 / 86.4|78,655 / 8,595,762 / 9,378|Delivered a movie date with two commutes, dinner and taxi home. Partial venue comparison. Walk and last trains unverified.|
 
 Times include waits before stops. ≥ marks partial receipts. Retrospective scores are diagnostic. Adapter and device interruptions are unscored.
 

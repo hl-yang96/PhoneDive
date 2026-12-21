@@ -66,6 +66,7 @@ def pair(a, b):
     if (
         a["case"] != b["case"]
         or a["mode"] == b["mode"]
+        or a.get("protocol") != b.get("protocol")
         or not a.get("cohort")
         or a["cohort"] != b.get("cohort")
         or any(
