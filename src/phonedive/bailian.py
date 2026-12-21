@@ -21,7 +21,6 @@ MODELS = {
     "qwen3.7-plus",
     "qwen3.6-35b-a3b",
     "qwen3.5-35b-a3b",
-    "qwen3-vl-plus",
     "qwen3.8-27b",
     "qwen4-35b-a3b",
 }

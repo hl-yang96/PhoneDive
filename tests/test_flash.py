@@ -60,7 +60,7 @@ class FlashTests(unittest.IsolatedAsyncioTestCase):
                 text='data: {"choices":[{"delta":{"content":"W;"},"finish_reason":"stop"}]}\n\n',
             )
 
-        for model in ("qwen3.7-plus", "qwen3.6-35b-a3b", "qwen3-vl-plus"):
+        for model in ("qwen3.7-plus", "qwen3.6-35b-a3b", "qwen3.8-27b"):
             actor = Flash(
                 "https://dashscope.aliyuncs.com", "test", model, lambda *a, **kw: None
             )
