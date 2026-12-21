@@ -17,7 +17,6 @@ import httpx
 
 from .agent import (
     Android,
-    audit_observation,
     inspect_screen,
     protect,
     shield_suggestions,
@@ -207,11 +206,7 @@ class StudioDriver(Android):
             self.event("switch_rejected", reason="window_or_display")
             return False
         rows = await asyncio.to_thread(inspect_screen, new.image, self.tool)
-        if any("证件要求" in "".join(r["text"].split()) for r in rows):
-            rows = audit_observation(
-                new.image, rows, allow_extract=self.exit_only_allowed(new)
-            )
-        self._check_launch_source(rows, cmd)
+        self._check_launch_source(self.audit_departure(new, rows), cmd)
         if (
             await asyncio.to_thread(self.focus) != f.window
             or time.monotonic() - new.stamp > 1.5

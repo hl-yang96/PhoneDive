@@ -559,6 +559,14 @@ class Android:
             await asyncio.gather(self.prefetch, return_exceptions=True)
             self.prefetch = None
 
+    def audit_departure(self, frame, rows):
+        """Recheck a new sample before a coordinate-free exit only."""
+        if any("证件要求" in "".join(row["text"].split()) for row in rows):
+            return audit_observation(
+                frame.image, rows, allow_extract=self.exit_only_allowed(frame) is True
+            )
+        return rows
+
     async def valid(self, f, cmd):
         ttl = 75 if cmd.startswith(("F ", "X ")) else 22
         cached = None
@@ -605,7 +613,7 @@ class Android:
                 and stable_page_body(f, new)
             ):
                 rows = await asyncio.to_thread(inspect_screen, new.image, self.tool)
-                protect(rows, "B")
+                protect(self.audit_departure(new, rows), "B")
                 last = await asyncio.to_thread(self.fresh)
                 if (
                     time.monotonic() - f.stamp < ttl
@@ -621,7 +629,7 @@ class Android:
             if stable_chrome(f, new):
                 original = await self.audit
                 rows = await asyncio.to_thread(inspect_screen, new.image, self.tool)
-                protect(rows, "B")
+                protect(self.audit_departure(new, rows), "B")
 
                 if discussion_footer(original, self.size[1]) & discussion_footer(
                     rows, self.size[1]
@@ -640,7 +648,7 @@ class Android:
             band = local_motion(old, current)
             if band and delta(old, current) < 0.245:
                 rows = await asyncio.to_thread(inspect_screen, new.image, self.tool)
-                protect(rows, cmd)
+                protect(self.audit_departure(new, rows), cmd)
                 if await asyncio.to_thread(self.focus) != f.window:
                     return False
                 later = self.latest()

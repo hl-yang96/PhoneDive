@@ -104,6 +104,35 @@ class PublicScreenTest(unittest.IsolatedAsyncioTestCase):
             with self.assertRaises(RuntimeError):
                 audit_observation(im, rows + [more], allow_extract=True)
 
+    async def test_video_header_revalidates_exit_only_catalog_for_back(self):
+        import time
+
+        from phonedive.duplex import Frame
+
+        driver = Android.__new__(Android)
+        driver.tool = "unused"
+        driver.prefetch = driver.pending_resume = None
+        driver.exit_only_allowed = Mock(return_value=True)
+        driver.event = Mock()
+        f = Frame(1, time.monotonic(), Image.new("RGB", (400, 800)), "a/.Catalog")
+        new = Frame(2, f.stamp, f.image.copy(), f.window)
+        driver.fresh = Mock(return_value=new)
+        rows = [
+            {"text": "证件要求", "bounds": (10, 570, 100, 590)},
+            {"text": "去支付", "bounds": (20, 730, 70, 768)},
+        ]
+        with (
+            patch("phonedive.agent.inspect_screen", return_value=rows) as audit,
+            patch("phonedive.agent.changed", return_value=True),
+            patch("phonedive.agent.stable_page_body", return_value=True),
+        ):
+            self.assertTrue(await driver.valid(f, "B"))
+            audit.return_value = rows + [
+                {"text": "订单填写", "bounds": (10, 40, 160, 60)}
+            ]
+            with self.assertRaisesRegex(RuntimeError, "protected action"):
+                await driver.valid(f, "B")
+
     def test_explanatory_copy_is_not_an_order_header_or_clickable(self):
         row = {
             "text": "以上权益可在填写订单时进行兑换操作",

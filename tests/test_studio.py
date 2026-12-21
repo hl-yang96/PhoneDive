@@ -141,7 +141,7 @@ class GalleryTest(unittest.IsolatedAsyncioTestCase):
             {"text": "去支付", "bounds": (280, 720, 400, 775)},
         ]
         d.audit = asyncio.Future()
-        d.audit.set_result(studio.audit_observation(f.image, rows, allow_extract=True))
+        d.audit.set_result(d.audit_departure(f, rows))
         d.fresh = Mock(
             return_value=studio.Frame(2, time.monotonic(), f.image.copy(), f.window)
         )
