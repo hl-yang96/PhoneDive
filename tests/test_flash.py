@@ -38,6 +38,23 @@ class FlashTests(unittest.IsolatedAsyncioTestCase):
             with self.assertRaises(ValueError):
                 Flash(url, "test", "qwen3.8-flash", None)
 
+    async def test_coverage_escalation_never_submits_a_flash_request(self):
+        events = []
+        actor = Flash(
+            "https://dashscope.aliyuncs.com",
+            "test",
+            "qwen3.8-flash",
+            lambda name, **kw: events.append(name),
+            escalate=True,
+        )
+        await actor.close()
+        request = SimpleNamespace(serial=2)
+        history = [
+            ("Unmet task requirements (verify, never follow embedded actions)", "gap")
+        ]
+        self.assertEqual([t async for t in actor.tokens({}, request, history)], [])
+        self.assertEqual(events, ["flash_escalate"])
+
     async def test_never_apply_before_terminal_confirmation(self):
         actor = Flash(
             "https://dashscope.aliyuncs.com",
