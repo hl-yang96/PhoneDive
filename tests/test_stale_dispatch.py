@@ -248,3 +248,8 @@ class FormTest(unittest.TestCase):
         self.assertFalse(stable_page_body(old, Frame(2, 2, b, "modal")))
         ImageDraw.Draw(b).rectangle((42, 422, 76, 432), fill="red")
         self.assertFalse(stable_page_body(old, Frame(2, 2, b, "detail")))
+        b = a.copy()
+        ImageDraw.Draw(b).rectangle((0, 287, 287, 316), fill="red")
+        self.assertTrue(stable_page_body(old, Frame(2, 2, b, "detail")))
+        ImageDraw.Draw(b).rectangle((121, 424, 140, 442), fill="red")
+        self.assertFalse(stable_page_body(old, Frame(2, 2, b, "detail")))

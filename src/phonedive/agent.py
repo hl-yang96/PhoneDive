@@ -129,7 +129,7 @@ def fixed_tab(a, b, cmd):
 
 
 def stable_page_body(a, b):
-    """Bounded next-page drag stays below 40% even with the top carousel moving."""
+    """Validate the body and start of a bounded next-page drag. Never for taps."""
     if (
         not a.window
         or a.window != b.window
@@ -144,10 +144,34 @@ def stable_page_body(a, b):
     old, new = grid(a.image), grid(b.image)
     body = (0, round(old.height * 0.33), old.width, old.height)
     panel = old.crop(body)
+    if delta(old, new) > 0.30 or ImageStat.Stat(panel).stddev[0] <= 14:
+        return False
+    if delta(panel, new.crop(body)) < 0.0008:
+        return True
+    # The finger is already dragging as it crosses a horizontal ticker.
+    # Keep both ends and all surrounding rows static. Reject target-sized
+    # changes, modal sheets, and any displacement of the list itself.
+    from PIL import ImageChops
+
+    mask = ImageChops.difference(old, new).point(lambda n: 255 if n >= 32 else 0)
+    rows = [
+        i
+        for i in range(body[1], old.height)
+        if mask.crop((0, i, old.width, i + 1)).getbbox()
+    ]
+    if (
+        not rows
+        or rows[0] < 0.46 * old.height
+        or rows[-1] > 0.66 * old.height
+        or rows[-1] - rows[0] > 0.07 * old.height
+    ):
+        return False
+    region = mask.crop((0, rows[0], old.width, rows[-1] + 1))
+    cols = region.getbbox()
     return (
-        delta(old, new) <= 0.30
-        and ImageStat.Stat(panel).stddev[0] > 14
-        and delta(panel, new.crop(body)) < 0.0008
+        cols[0] < old.width * 0.16
+        and cols[2] > old.width * 0.84
+        and region.histogram()[255] > 0.04 * region.width * region.height
     )
 
 
