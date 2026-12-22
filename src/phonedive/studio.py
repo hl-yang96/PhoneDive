@@ -332,7 +332,7 @@ class StudioDriver(Android):
 
     async def audit_candidate(self, frame, base, op):
         # Own the window probe. Never change the executor's current focus.
-        check = Phone(self.p.serial, self.p.package)
+        check = self.p.probe()
         if getattr(self, "share_ocr", False):
             _, rows = await asyncio.gather(
                 asyncio.to_thread(check.check), self.inspect_frame(frame)

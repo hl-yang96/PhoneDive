@@ -12,6 +12,8 @@ from pathlib import Path
 from filelock import FileLock
 from PIL import Image
 
+from .focus_pipe import FocusPipe
+
 CACHE = Path(os.getenv("PHONEDIVE_HOME", str(Path.home() / ".phonedive")))
 JAR = CACHE / "scrcpy-server-v5.0.1"
 DIGEST = "764eb6f79811d5211fe9df341120882ba9994c7a61b897d7bf3fb662e53bc536"
@@ -104,6 +106,7 @@ class Phone:
         self.serial = serial
         self.package = package
         self.window = None
+        self._focus_pipe = None
 
     @contextlib.contextmanager
     def lease(self):
@@ -112,15 +115,31 @@ class Phone:
             str(CACHE / (hashlib.sha256(self.serial.encode()).hexdigest() + ".lock")),
             timeout=0,
         ):
-            yield
+            if os.getenv("PHONEDIVE_AUDIT_PIPE") != "1" or os.name != "posix":
+                yield
+                return
+            with contextlib.closing(FocusPipe(self.serial)) as pipe:
+                self._focus_pipe = pipe
+                try:
+                    yield
+                finally:
+                    self._focus_pipe = None
+
+    def probe(self):
+        """Borrow the transport, never the executor's window state."""
+        other = Phone(self.serial, self.package)
+        other._focus_pipe = self._focus_pipe
+        return other
 
     def adb(self, *args):
         return subprocess.check_output(["adb", "-s", self.serial, *args], timeout=8)
 
     def check(self):
-        raw = self.adb("shell", "dumpsys", "window", "displays").decode(
-            errors="replace"
+        pipe = self._focus_pipe
+        data = (
+            pipe.read() if pipe else self.adb("shell", "dumpsys", "window", "displays")
         )
+        raw = data.decode(errors="replace")
         hits = re.findall(r"mCurrentFocus=Window\{([^}]+)", raw)
         if not hits and "mCurrentFocus=null" in raw:
             raise NoFocus("no focused window")
