@@ -134,6 +134,14 @@ class TurnTests(unittest.IsolatedAsyncioTestCase):
         self.c.execute.assert_awaited_once()
         self.c.open_app.assert_not_awaited()
 
+    async def test_descriptive_open_reaches_visual_actor_without_an_early_switch(self):
+        text = "帮我打开能查附近电影院的软件"
+        await self.say(text)
+        await self.c.task
+        self.assertEqual(self.c.execute.await_args.args[0], text)
+        self.c.propose_launch.assert_not_awaited()
+        self.c.open_app.assert_not_awaited()
+
     async def test_revised_open_does_not_continue(self):
         await self.h("start", "")
         await self.h("partial", "打开猫眼")

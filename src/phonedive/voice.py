@@ -68,6 +68,40 @@ def target(text, apps):
     return next((pkg for pkg in apps if LABELS.get(pkg) == match[1]), None)
 
 
+def launcher_apps(phone, allowed):
+    """Keep installed, launchable members of the user-provided list only."""
+    raw = phone.adb(
+        "shell",
+        "cmd",
+        "package",
+        "query-activities",
+        "--brief",
+        "-a",
+        "android.intent.action.MAIN",
+        "-c",
+        "android.intent.category.LAUNCHER",
+    )
+    packages = set(
+        re.findall(r"(?m)^\s*([\w.]+)/[.\w$]+\s*$", raw.decode(errors="replace"))
+    )
+    return tuple(pkg for pkg in dict.fromkeys(allowed) if pkg in packages)
+
+
+def unsupported_open(text, apps):
+    """Enforce grants for a named app. Leave other descriptions to the visual model."""
+    text = addressed(text)
+    if not text.startswith(("打开", "请打开", "帮我打开", "请帮我打开")):
+        return False
+    if STOP.search(text) or not re.sub(r"^(?:请)?(?:帮我)?打开", "", text).strip(
+        " ，。！？,.!?"
+    ):
+        return True
+    if OPEN.match(text):
+        return target(text, apps) is None
+    # A single-app session has no launcher actions.
+    return len(apps) < 2
+
+
 def install(folder, archive=None):
     if all((folder / f).is_file() for f in FILES):
         return

@@ -34,7 +34,15 @@ from .tracks import Tracks, compatible
 from .video import Video
 from .vision import vision_tool
 from .voice import LABELS as APP_NAMES
-from .voice import OPEN, STOP, cloud_enabled, configured_voice, target
+from .voice import (
+    OPEN,
+    STOP,
+    cloud_enabled,
+    configured_voice,
+    launcher_apps,
+    target,
+    unsupported_open,
+)
 
 MODEL = "gpt-6.1-terra"
 LABELS = {
@@ -181,6 +189,12 @@ def device_calendar(phone):
     )
 
 
+def session_apps(phone, grants):
+    """Freeze in grant order so prompt indices match the executor."""
+    available = launcher_apps(phone, grants)
+    return tuple(p for p in grants if p == phone.package or p in available)
+
+
 def navigation(apps, current):
     if len(apps) < 2:
         return ""
@@ -192,7 +206,9 @@ def navigation(apps, current):
             f"A {i}; for {pkg} ({APP_NAMES.get(pkg, pkg)})"
             for i, pkg in enumerate(apps)
         )
-        + ". Save observed facts with A 1|facts; before switching. "
+        + ". Choose an app using the task and the current screen. When no app is named, choose the best fit. "
+        "If the user explicitly names an unavailable app or the goal is unclear, stop and report the gap. "
+        "Save observed facts with A 1|facts; before switching. "
         "Do not use the launcher. Recheck the new screen. Prefer direct availability/list entries over promotional details. Do not select seats or enter checkout. For routes, use the directions form, verify both endpoints and the requested mode. When the user allows current estimates, skip future time pickers and record the actual time basis. Otherwise prefer a relevant forecast if available. Record the verified route distance, time and endpoints before opening a forecast. Never start navigation or set reminders. For place search, use short distinctive words without punctuation. Use reversible filters before scrolling. Never try to control dual-ended sliders with taps. If a filter uses drag handles, close it and open the first relevant detail to inspect times by paging instead. Record all requested facts before switching. Never transact or grant permissions."
     )
 
@@ -788,8 +804,6 @@ class Console:
         key = api_key()
         if not key:
             return False
-        from .speech_run import launcher_apps
-
         available = await asyncio.to_thread(
             launcher_apps, self.p, [pkg for pkg in self.apps if pkg in APP_NAMES]
         )
@@ -920,12 +934,10 @@ class Console:
                 result = "没有收到有效的完整指令，未提交任务。"
                 return
             launched = await launch if launch else False
-            if candidate or text.startswith(
-                ("帮我打开", "打开", "请打开", "请帮我打开")
-            ):
-                if not candidate:
-                    result = "没有识别到允许打开的应用，请核对文字后再试。"
-                    return
+            if unsupported_open(text, self.apps):
+                result = "请指定已授权的应用或说明要做什么。"
+                return
+            if candidate:
                 if launched and (self.p.package != candidate or not self.ready):
                     return
                 if launched and OPEN.fullmatch(text):
@@ -1063,7 +1075,21 @@ class Console:
                     warm.append(PlannerContinuation(key, self.event))
                 for lane in warm:
                     lane.preconnect()
-            await asyncio.to_thread(dev.focus)
+            if len(self.apps) > 1 and isinstance(self.p, Phone):
+                # Use a single per-task snapshot for both model indices and dispatch.
+                # Keep the active app even if it has no public launcher entry.
+                _, dev.apps = await asyncio.gather(
+                    asyncio.to_thread(dev.focus),
+                    asyncio.to_thread(session_apps, self.p, self.apps),
+                )
+                if len(dev.apps) < 2:
+                    query += (
+                        "\nOnly the current app is available: "
+                        + APP_NAMES.get(self.p.package, self.p.package)
+                        + ". If another app is required, report it unavailable."
+                    )
+            else:
+                await asyncio.to_thread(dev.focus)
             if isinstance(self.p, Phone) and mode == "api":
                 size, calendar = await asyncio.gather(
                     asyncio.to_thread(self.p.screen_size, dev.size),
@@ -1177,7 +1203,7 @@ class Console:
                     dev.page_backend = "bounded"
 
                 def plan(im, h, b, request=None):
-                    task = query + navigation(self.apps, self.p.package)
+                    task = query + navigation(dev.apps, self.p.package)
                     if mode == "cli":
                         self.pending = im
                         return cli_turn(im, task, h, deep, self.recent)
@@ -1190,7 +1216,7 @@ class Console:
                         h,
                         b,
                         navigation=navigation(
-                            self.apps, "see current turn" if request else self.p.package
+                            dev.apps, "see current turn" if request else self.p.package
                         ),
                         request=request,
                         supervised_cart=dev.supervised_cart,

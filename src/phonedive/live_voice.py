@@ -12,7 +12,7 @@ from collections import deque
 
 import numpy as np
 
-from .voice import OPEN, RATE, addressed, configured_voice, target
+from .voice import OPEN, RATE, addressed, configured_voice, target, unsupported_open
 
 END = re.compile(
     r"^(?:请)?(?:退出|关闭|结束)(?:语音|连续)?(?:对话|会话|监听|语音)(?:模式)?$"
@@ -347,14 +347,7 @@ class LiveSession:
                     self.delta.update(text)
             self.previous = candidate
             return
-        if (
-            "�" in text
-            or intent != "request"
-            or (
-                text.startswith(("打开", "请打开", "帮我打开", "请帮我打开"))
-                and not candidate
-            )
-        ):
+        if "�" in text or intent != "request" or unsupported_open(text, self.c.apps):
             if self.opened:
                 await self.cancel()
             self.emit(log="未提交，请用“帮我…”或“打开…”发出指令")

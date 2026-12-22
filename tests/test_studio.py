@@ -38,6 +38,37 @@ class StudioTest(unittest.IsolatedAsyncioTestCase):
             self.assertFalse(await c.propose_launch("打开猫眼", c.apps[1], "cli"))
             self.assertEqual(post.await_count, 5)
 
+    def test_prompt_and_dispatch_share_installed_grants_in_original_order(self):
+        phone = Mock(package="com.douban.frodo")
+        phone.adb.return_value = b"com.sankuai.movie/.Cinema\nsecret.other/.Home"
+        choices = studio.session_apps(
+            phone, ("com.taobao.taobao", phone.package, "com.sankuai.movie")
+        )
+        self.assertEqual(choices, (phone.package, "com.sankuai.movie"))
+        prompt = studio.navigation(choices, phone.package)
+        self.assertIn("A 1; for com.sankuai.movie (猫眼)", prompt)
+        self.assertNotIn("淘宝", prompt)
+        self.assertNotIn("secret.other", prompt)
+
+    async def test_dictation_sends_unmatched_description_to_visual_actor(self):
+        c = self.c
+        c.ready = True
+        c.apps = ("com.douban.frodo", "com.sankuai.movie")
+        c.execute = AsyncMock()
+        c.open_app = AsyncMock()
+        text = "打开查最近热映场次的应用"
+
+        async def listen(*args):
+            yield "final", text, 0
+
+        c.voice = Mock(listen=listen)
+        await c.dictate("api", False)
+        c.execute.assert_awaited_once_with(text, "api", False)
+        for text in ("打开淘宝", "打开", "打开猫眼，算了"):
+            await c.dictate("api", False)
+        self.assertEqual(c.execute.await_count, 1)
+        c.open_app.assert_not_awaited()
+
     async def test_spinner_reaudits_once_loaded_but_never_forwards_a_blank(self):
         from unittest.mock import patch
 
