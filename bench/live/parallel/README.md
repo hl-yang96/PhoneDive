@@ -60,3 +60,5 @@ The separate prerecorded speech test fed the local recognizer silently during ac
 `python bench/live/parallel/report.py RUN_DIR ...` regenerates [numeric results](results.json) from private events. Gaps exclude W and are medians between successive events. Applied includes app switches where early versions lacked dispatch events. Preview misses cover only speculative requests. * marks incomplete usage receipts. Estimates use the repository benchmark assumption (input − 0.95 × cached + 0.25 × writes + 5 × output) / 1e6 USD. They exclude missing receipts and are not invoices.
 
 [Separate cache and model-silence probes](CACHE.md)
+
+[Voice interruption and provider comparisons](PROVIDERS.md)

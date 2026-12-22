@@ -1,0 +1,237 @@
+{
+  "dsall2movie": {
+    "end_ms": 34644,
+    "dispatch_ms": [
+      19234,
+      21214,
+      24880,
+      26709,
+      28103
+    ],
+    "median_gap_ms": 1904,
+    "requests": 17,
+    "receipts": 15,
+    "reported_input": 25782,
+    "reported_cached": 6656,
+    "reported_output": 2518,
+    "speech_ms": [
+      808,
+      10001
+    ],
+    "asr_final_ms": [
+      8048,
+      17564
+    ],
+    "hold_delay_ms": 131,
+    "last_result_ms": 34642,
+    "first_action_after_asr_ms": 1670,
+    "result_after_asr_ms": 17078
+  },
+  "terra6movie": {
+    "end_ms": 43260,
+    "dispatch_ms": [
+      22536,
+      26542,
+      30859
+    ],
+    "median_gap_ms": 4161,
+    "requests": 12,
+    "receipts": 9,
+    "reported_input": 35835,
+    "reported_cached": 18118,
+    "reported_output": 595,
+    "speech_ms": [
+      804,
+      10010
+    ],
+    "asr_final_ms": [
+      8033,
+      17551
+    ],
+    "hold_delay_ms": 139,
+    "last_result_ms": 43258,
+    "first_action_after_asr_ms": 4985,
+    "result_after_asr_ms": 25707
+  },
+  "dsall2chart": {
+    "end_ms": 30102,
+    "dispatch_ms": [],
+    "median_gap_ms": null,
+    "requests": 14,
+    "receipts": 12,
+    "reported_input": 18223,
+    "reported_cached": 5632,
+    "reported_output": 1901,
+    "speech_ms": [
+      809,
+      11204
+    ],
+    "asr_final_ms": [
+      6637,
+      17529
+    ],
+    "hold_delay_ms": 120,
+    "last_result_ms": 30100,
+    "first_action_after_asr_ms": null,
+    "result_after_asr_ms": 12571
+  },
+  "terra2chart": {
+    "end_ms": 35810,
+    "dispatch_ms": [
+      20782,
+      23731
+    ],
+    "median_gap_ms": 2948,
+    "requests": 11,
+    "receipts": 9,
+    "reported_input": 35542,
+    "reported_cached": 17846,
+    "reported_output": 449,
+    "speech_ms": [
+      811,
+      11200
+    ],
+    "asr_final_ms": [
+      6627,
+      17544
+    ],
+    "hold_delay_ms": 146,
+    "last_result_ms": 35809,
+    "first_action_after_asr_ms": 3238,
+    "result_after_asr_ms": 18265
+  },
+  "dsallchart": {
+    "end_ms": 46550,
+    "dispatch_ms": [
+      21476,
+      22836,
+      24772,
+      26037,
+      27215,
+      28531,
+      29562,
+      30893,
+      32170,
+      33112,
+      34133,
+      35648
+    ],
+    "median_gap_ms": 1277,
+    "requests": 27,
+    "receipts": 26,
+    "reported_input": 38521,
+    "reported_cached": 5760,
+    "reported_output": 4213,
+    "speech_ms": [
+      807,
+      11210
+    ],
+    "asr_final_ms": [
+      6639,
+      17518
+    ],
+    "hold_delay_ms": 116,
+    "last_result_ms": 46549,
+    "first_action_after_asr_ms": 3959,
+    "result_after_asr_ms": 29031
+  },
+  "terrachart": {
+    "end_ms": 35239,
+    "dispatch_ms": [
+      20612,
+      22549,
+      24647
+    ],
+    "median_gap_ms": 2017,
+    "requests": 11,
+    "receipts": 9,
+    "reported_input": 37254,
+    "reported_cached": 20016,
+    "reported_output": 503,
+    "speech_ms": [
+      810,
+      11205
+    ],
+    "asr_final_ms": [
+      6629,
+      17544
+    ],
+    "hold_delay_ms": 131,
+    "last_result_ms": 35236,
+    "first_action_after_asr_ms": 3069,
+    "result_after_asr_ms": 17692
+  },
+  "all25b": {
+    "end_ms": 14937,
+    "dispatch_ms": [
+      2314,
+      3424,
+      4630,
+      6251,
+      7363,
+      8274,
+      9936
+    ],
+    "median_gap_ms": 1159,
+    "requests": 15,
+    "receipts": 14,
+    "reported_input": 23113,
+    "reported_cached": 1408,
+    "reported_output": 1513
+  },
+  "ds25c": {
+    "end_ms": 22572,
+    "dispatch_ms": [
+      1970,
+      3051,
+      4569,
+      5537,
+      6864,
+      8269,
+      9568,
+      11370
+    ],
+    "median_gap_ms": 1327,
+    "requests": 15,
+    "receipts": 15,
+    "reported_input": 36884,
+    "reported_cached": 3644,
+    "reported_output": 764
+  },
+  "qw25b": {
+    "end_ms": 22867,
+    "dispatch_ms": [
+      2421,
+      4144,
+      5844,
+      7587,
+      9196,
+      10946,
+      13369
+    ],
+    "median_gap_ms": 1733,
+    "requests": 15,
+    "receipts": 15,
+    "reported_input": 37216,
+    "reported_cached": 3644,
+    "reported_output": 697
+  },
+  "terra25p": {
+    "end_ms": 28298,
+    "dispatch_ms": [
+      3211,
+      5713,
+      8761,
+      10626,
+      12605,
+      15223,
+      17759
+    ],
+    "median_gap_ms": 2519,
+    "requests": 16,
+    "receipts": 16,
+    "reported_input": 74472,
+    "reported_cached": 38766,
+    "reported_output": 1154
+  }
+}
