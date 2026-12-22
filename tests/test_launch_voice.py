@@ -98,6 +98,54 @@ class VoiceLaunchTests(unittest.IsolatedAsyncioTestCase):
                 await self.req.launch(self.dev)
         self.dev.act.assert_not_called()
 
+    async def test_wait_on_partial_gets_one_final_decision_even_if_text_is_identical(
+        self,
+    ):
+        async def decide(*args):
+            if not self.req.done:
+                self.req.done = True
+                self.req.changed.set()
+                return "W"
+            return "A 猫眼"
+
+        self.req.propose.side_effect = decide
+        await asyncio.wait_for(self.req.launch(self.dev), 1)
+        self.assertEqual(self.req.propose.await_count, 2)
+        self.dev.act.assert_awaited_once()
+
+    async def test_duplicate_partial_does_not_trigger_another_launch_request(self):
+        waiting = asyncio.Event()
+
+        async def decide(*args):
+            self.req.changed.set()
+            waiting.set()
+            return "W"
+
+        self.req.propose.side_effect = decide
+        pending = asyncio.create_task(self.req.launch(self.dev))
+        await asyncio.wait_for(waiting.wait(), 1)
+        self.req.changed.set()
+        await asyncio.sleep(0)
+        self.req.propose.assert_awaited_once()
+        self.req.done = True
+        self.req.changed.set()
+        with self.assertRaisesRegex(RuntimeError, "unconfirmed app"):
+            await asyncio.wait_for(pending, 1)
+        self.assertEqual(self.req.propose.await_count, 2)
+        self.dev.act.assert_not_called()
+
+    async def test_model_cannot_substitute_another_app_for_an_explicit_open(self):
+        self.req.done = True
+        for text in ("帮我打开携程", "打开豆瓣，看看电影"):
+            self.req.text = text
+            with self.assertRaisesRegex(RuntimeError, "unconfirmed app"):
+                await self.req.launch(self.dev)
+        self.dev.act.assert_not_called()
+        self.req.text = "打开携程，不对，换成猫眼"
+        await self.req.launch(self.dev)
+        self.dev.act.assert_awaited_once()
+        self.assertEqual(self.req.pkg, MOVIE)
+
     async def test_asr_correcting_a_homophone_to_the_chosen_label_does_not_repeat(self):
         self.req.text = "打开猫易，帮我看看"
 
