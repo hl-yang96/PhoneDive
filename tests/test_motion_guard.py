@@ -44,6 +44,28 @@ class MotionChecks(unittest.IsolatedAsyncioTestCase):
             same_skip(a, sample(3, window="other"), label(), label(), 329, 75)
         )
 
+    def test_splash_footer_requires_live_countdown_and_clear_bounds(self):
+        a = sample(1, window="pkg/.HotLauchAdActivity")
+        b = sample(2, window=a.window)
+        box = (329, 705, 374, 719)
+        prior = label("3秒跳过", box)
+        after = label("2秒跳过", box)
+        self.assertTrue(same_skip(a, b, prior, after, 351, 712))
+        for other in (
+            label("1秒跳过", box),
+            label("跳过", box),
+            label("2秒跳过登录", box),
+            label("跳过3", (325, 743, 369, 769)),
+            label("2秒跳过", (300, 691, 338, 706)),
+            label("2秒跳过", box) + label("点击详情", (310, 714, 399, 729)),
+            label("2秒跳过", box) + label(),
+        ):
+            self.assertFalse(same_skip(a, b, prior, other, 351, 712))
+        self.assertIsNone(skip_control(sample(3, window="pkg/.Tutorial"), prior))
+        self.assertIsNone(
+            skip_control(sample(4, window="pkg.launchad/.Details"), prior)
+        )
+
     def test_remote_carousel_vs_popover_or_moved_list(self):
         a, b = sample(1), sample(2, "black")
         self.assertTrue(changed(a, b, "T 70 580"))

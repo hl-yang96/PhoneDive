@@ -9,9 +9,14 @@ from .scan import delta
 
 
 def skip_control(frame, rows):
-    """A single top-corner skip in an ad, never a generic close or onboarding."""
+    """One ad skip only. Lower corners require a splash activity and timer."""
     w, h = frame.image.size
     hits = []
+    splash = re.search(
+        "launchad|startupad|lauchad",
+        (frame.window or "").rsplit("/", 1)[-1],
+        re.IGNORECASE,
+    )
     for row in rows:
         text = "".join(row["text"].split())
         m = re.fullmatch(
@@ -27,18 +32,39 @@ def skip_control(frame, rows):
             )
             or m[1]
             or m[2]
-            or re.search("launchad|startupad|lauchad", frame.window, re.IGNORECASE)
+            or splash
         ):
             continue
         l, t, r, b = row["bounds"]
+        seconds = int(m[1] or m[2] or 0)
+        top = 0.047 * h < t < b < 0.24 * h
+        # The footer can sit near a promotion or Android navigation.
+        # Require an actual timer with time to spare at both observations.
+        bottom = (
+            splash
+            and 2 <= seconds <= 15
+            and not (m[1] and m[2])
+            and 0.8 * h < t < b < 0.93 * h
+            and (l > 0.72 * w or r < 0.28 * w)
+            and not any(
+                other is not row
+                and a <= r + 3
+                and c >= l - 3
+                and u <= b + 3
+                and v >= t - 3
+                for other in rows
+                if other.get("bounds")
+                for a, u, c, v in [other["bounds"]]
+            )
+        )
         if (
             0 <= l < r <= w
             and r - l <= 0.34 * w
-            and 0.047 * h < t < b < 0.24 * h
+            and (top or bottom)
             and b - t < 0.09 * h
             and (l > 0.63 * w or r < 0.37 * w)
         ):
-            hits.append(((l, t, r, b), int(m[1] or m[2] or 0)))
+            hits.append(((l, t, r, b), seconds))
     return hits[0] if len(hits) == 1 else None
 
 
