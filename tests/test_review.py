@@ -239,7 +239,7 @@ class ReviewTest(unittest.IsolatedAsyncioTestCase):
         body = client.post.await_args.kwargs["json"]
         self.assertIs(body["store"], False)
         content = body["input"][0]["content"]
-        self.assertEqual(len(content), 17)
+        self.assertEqual(len(content), len(frames) + 1)
         self.assertIn("real observation", content[0]["text"])
         self.assertNotIn("unverified value", content[0]["text"])
         self.assertNotIn("model suggestion", content[0]["text"])

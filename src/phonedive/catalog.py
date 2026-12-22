@@ -213,7 +213,7 @@ def main():
     parser.add_argument(
         "--deepseek-planner",
         action="store_true",
-        help="Send the bounded planning history and final review to DeepSeek Flash",
+        help="Send task-local planning history and final review to DeepSeek Flash",
     )
     parser.add_argument("--serial", required=True)
     parser.add_argument("--package", required=True)
@@ -225,7 +225,7 @@ def main():
     parser.add_argument(
         "--previous-image",
         action="store_true",
-        help="Include the previous committed screen with the selected Flash provider. Increases input usage.",
+        help="Legacy fallback when the previous screen has no chat transcript. Committed chat history is retained by default.",
     )
     parser.add_argument(
         "--overlap-review",

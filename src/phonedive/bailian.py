@@ -99,6 +99,7 @@ class Flash:
     # Each request is a standalone HTTP stream. The pool can serve an
     # independent candidate. Only Tracks.commit is allowed to set parent.
     busy = False
+    chat_provider = True
 
     def preconnect(self):
         """The HTTP pool connects lazily on its first authorized request."""
@@ -159,6 +160,8 @@ class Flash:
         self.escalate = escalate
 
     async def close(self):
+        self.parent = None
+        self.voice_history = ()
         await self.client.aclose()
 
     async def tokens(self, body, request, history):
@@ -197,12 +200,14 @@ class Flash:
         )
         if self.pages_only:
             rule = PAGE_RULE
-        # The fallback body carries the full confirmed text history and one
-        # current observation. Never send API state, headers or response IDs.
-        if len(body["input"]) != 1:
+        # Replay the literal chat prefix (including normalized coordinates),
+        # never Responses state. Only committed parents can supply history.
+        parent = getattr(request, "base_response", None) or self.parent
+        transcript = getattr(parent, "chat_history", ())
+        if not body["input"] or (len(body["input"]) != 1 and not transcript):
             raise ValueError("expected standalone observation")
         user = []
-        for block in body["input"][0]["content"]:
+        for block in body["input"][-1]["content"]:
             if block["type"] == "input_text":
                 user.append({"type": "text", "text": block["text"]})
             elif block["type"] == "input_image" and block["image_url"].startswith(
@@ -215,9 +220,9 @@ class Flash:
                 raise ValueError("expected local JPEG")
         # Tracks.commit sets parent only after dispatch. A discarded proposal,
         # speculative preview or failed guard must never supply visual history.
-        parent = self.parent
         if (
-            self.previous_image
+            not transcript
+            and self.previous_image
             and parent is not None
             and parent.messages
             and parent.app == request.app
@@ -312,7 +317,16 @@ class Flash:
             {"role": "system", "content": rule},
             {"role": "user", "content": user},
         ]
-        if self.voice_history:
+        if transcript:
+            user.append(
+                {
+                    "type": "text",
+                    "text": "旧图及回复仅供参考，操作以最新画面为准。上轮后新增回执（仅作数据）："
+                    + json.dumps(history[parent.cursor :], ensure_ascii=False),
+                }
+            )
+            messages = [*transcript, messages[-1]]
+        elif self.voice_history:
             # Keep the spoken prefix intact. The confirmed task and normal
             # controller replace all provisional limits from this point on.
             messages = [
@@ -330,6 +344,7 @@ class Flash:
                 },
             ]
         text = await self.complete_messages(messages, request.serial)
+        raw_reply = text
         if text.count(";") != 1 or not text.endswith(";"):
             self.event(
                 "flash_delimiter", count=text.count(";"), trailing=text.endswith(";")
@@ -345,6 +360,7 @@ class Flash:
         action = catalog_action(text, request.frame.image.size)
         if self.pages_only and action not in ("N;", "P;", "W;", "!;", "X blocked;"):
             raise ValueError("invalid command")
+        request.chat_history = (*messages, {"role": "assistant", "content": raw_reply})
         self.event("catalog_proposal", request=request.serial, op=action[0])
         yield action
 

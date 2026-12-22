@@ -67,7 +67,8 @@ class TrackTests(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(closed.is_set())
         self.assertFalse(tr.journal)
 
-    def test_commit_and_compact(self):
+    def test_explicit_legacy_window_only(self):
+        self.tr.limit = 3
         history = []
         first = self.prepare(self.frame, [("Reserved", "temporary context")])
         history.append(("T 80 90", "a fact"))
@@ -586,7 +587,7 @@ class TrackTests(unittest.IsolatedAsyncioTestCase):
         now = [0.0]
 
         async def respond(request):
-            sent.append(json.loads(request.content)["input"][0]["content"])
+            sent.append(json.loads(request.content)["input"][-1]["content"])
             now[0] += 4.4
             return httpx.Response(
                 200,
@@ -621,13 +622,15 @@ class TrackTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(
                 [v["text"] for v in parts[1::2]],
                 [
+                    "PAST prior frame 0",
+                    "PAST prior frame 1",
                     "PAST prior frame 2",
                     "PAST prior frame 3",
                     "PAST prior frame 4",
                     "CURRENT allowed frame 2",
                 ],
             )
-            self.assertEqual([v["type"] for v in parts[2::2]], ["input_image"] * 4)
+            self.assertEqual([v["type"] for v in parts[2::2]], ["input_image"] * 6)
             now[0] = 8
             self.assertEqual(s.peek(runway=5), "NEXT REVIEW")
             s.advance()

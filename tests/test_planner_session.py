@@ -122,6 +122,8 @@ class PlannerSessionTests(unittest.IsolatedAsyncioTestCase):
         self.assertNotIn("previous_response_id", body)
         self.assertIn("goal", str(body["input"]))
         self.assertIn("available", str(body["input"]))
+        self.assertEqual(body["input"][1]["role"], "assistant")
+        self.assertIn("compare offers", body["input"][1]["content"])
         self.assertEqual(body["input"][0]["content"][-1]["type"], "input_image")
 
     async def test_late_objective_only_and_review_freshness(self):

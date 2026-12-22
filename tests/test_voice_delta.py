@@ -101,6 +101,27 @@ class VoiceDeltaTests(unittest.IsolatedAsyncioTestCase):
         self.assertIsNone(await w.finish(TEXT + "不对换成另一个"))
         self.assertFalse(w.tapped)
 
+    async def test_corrected_final_retains_observation_without_old_tap(self):
+        w, dev = self.worker()
+        confirmed = asyncio.Event()
+        updated = TEXT.replace("五", "六")
+        self.actor.complete_messages.return_value = "L;"
+
+        async def verify(*_):
+            w.update(updated)
+            self.assertTrue(dev.dispatch_veto())
+            confirmed.set()
+            return False
+
+        dev.act.side_effect = verify
+        w.update(TEXT)
+        await asyncio.wait_for(confirmed.wait(), 1)
+        actor = await w.finish(updated)
+        self.assertIs(actor, self.actor)
+        self.assertFalse(w.tapped)
+        self.assertEqual(len(actor.voice_history), 3)
+        self.assertIn("电影标题五", str(actor.voice_history[1]))
+
     async def test_one_writer_and_single_early_action(self):
         w, dev = self.worker()
         receipt = asyncio.Queue()

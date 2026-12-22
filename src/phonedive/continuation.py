@@ -107,6 +107,7 @@ class _Socket:
             images=sum(
                 b["type"] == "input_image"
                 for m in packet["input"]
+                if m["role"] == "user"
                 for b in m["content"]
             ),
             request=serial,
@@ -168,8 +169,13 @@ class Continuation(_Socket):
     """Only committed decisions may be parents. Never retry after a delta."""
 
     last_completed_id = None
+    spoken_prefix = ()
     _owner = None
     _usage_only = False
+
+    async def close(self):
+        self.spoken_prefix = ()
+        await super().close()
 
     def retire(self, job):
         """A discarded stream can finish metering, but cannot become a parent."""
@@ -178,6 +184,8 @@ class Continuation(_Socket):
 
     async def tokens(self, body, request, history):
         # The ordinary body is always a complete standalone HTTP recovery point.
+        if self.spoken_prefix and not getattr(request, "speech_only", False):
+            body["input"] = [*self.spoken_prefix, *body["input"]]
         if self.disabled:
             return
         # A committed gesture can beat response.completed by a few ms.
@@ -215,6 +223,15 @@ class Continuation(_Socket):
                 # Append the entire first confirmed user message to it once.
                 if not getattr(parent, "speech_only", False):
                     packet["input"] = request.increment(history, parent)
+                    if not getattr(request, "speech_only", False):
+                        # Keep the exact submitted suffix, including real execution
+                        # receipts, in the local replay copy for socket recovery.
+                        item = packet["input"][0]
+                        count, _, origin = request.messages[-1]
+                        request.messages[-1] = (count, [item], origin)
+                        body["input"][-1] = item
+                elif self.spoken_prefix and not getattr(request, "speech_only", False):
+                    packet["input"] = packet["input"][len(self.spoken_prefix) :]
             await self.send(packet, "actor", request.serial)
             tail = ""
             while True:
@@ -243,6 +260,7 @@ class Continuation(_Socket):
                     elif size and size < 945_000:
                         request.response_id = response.get("id")
                     else:
+                        request.context_full = size >= 945_000
                         self.log("api_context_reset", tokens=size)
                     completed = True
                     if quiet:

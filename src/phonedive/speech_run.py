@@ -161,14 +161,41 @@ def touch(line, size, rows):
     return f"T {x} {y}"
 
 
+def text_block(value):
+    return {"type": "text", "text": value}
+
+
+def responses_input(messages):
+    """Map a whole chat snapshot to Responses without changing earlier turns."""
+    result = []
+    for item in messages:
+        if item["role"] == "assistant":
+            result.append(item)
+            continue
+        blocks = [
+            {"type": "input_text", "text": b["text"]}
+            if b["type"] == "text"
+            else {
+                "type": "input_image",
+                "image_url": b["image_url"]["url"],
+                "detail": "high",
+            }
+            for b in item["content"]
+        ]
+        result.append({"role": "user", "content": blocks})
+    return result
+
+
 class Request:
     def __init__(self, args, emit):
         self.args, self.emit = args, emit
         self.text = self.guide = ""
         self.done = False
         self.changed = asyncio.Event()
-        self.pages = []
+        self.last_image = None
+        self.app_observed = False
         self.actions = []
+        self.initial_actions = 0
         self.advisor = None
         self.serial = 0
         self.audit_count = 0
@@ -183,6 +210,73 @@ class Request:
         self.notice_exits = 0
         self.inflight = None
 
+        self.actor_history = [{"role": "system", "content": self.actor_rules()}]
+        self.planner_history = [{"role": "system", "content": self.planner_rules()}]
+        self.evidence = []
+        self.planned = self.reported = 0
+
+    def actor_rules(self):
+        rule = FAST + (
+            SHOP
+            if self.args.cart
+            else "只读浏览。不可增删。每次只做一件有用的事。看清列表实际所在位置，不要点顶部海报。详情逐行检查，不满足要求要返回更换，不能仅凭店名就F。除非已核验最新版条件、或确实无路可走，不能F。"
+        )
+        if not self.args.cart:
+            rule += (
+                DETAIL
+                + """首屏只问推荐、用户还没说完时留在已有候选，不要随意翻页，输出W。用户说出明确片名后快速进对应购票页。如果目标在之前页面，P往回找。务必依据本页最新OCR的纵坐标，点击目标文字中心，名称填屏幕原文；进入影院列表，点影院名本身而非顶部海报。具体场次表若不符合要求，优先B回列表，在列表用筛选类型或选另一家。语音补充了条件后立即重新检查。若店铺名称满足但具体选项不满足，继续比较下一家。除非用户要门店信息或联系方式，详情页顶部的门店标题不是新选项，不要点击。返回只能回上一页，不能退出应用。"""
+            )
+        return (
+            "以最新一轮标明的阶段和语音为准。桌面阶段仅按当轮的桌面规则选择应用，以下规则仅用于应用内。"
+            "旧图可用于找回事实，不可复用旧坐标。历史回复只是提议，执行与否以回执为准。历史W、F不约束新一轮。"
+            + rule
+        )
+
+    def planner_rules(self):
+        return (
+            "按最新消息末尾的模式工作。仅末次语音全文有效，旧图保留事实，快轨输出为提议，执行以回执为准，过往建议不代表已执行。"
+            "\n规划模式："
+            + GUIDE
+            + "\n终审模式："
+            + REVIEW
+            + ("\n" + DETAIL if not self.args.cart else "")
+        )
+
+    def record(self, receipt):
+        self.actions.append(receipt)
+        self.evidence.append(text_block("执行回执：" + receipt))
+
+    async def propose(self, step, info, image):
+        # Snapshots never alias a mutable message list. Both tracks see the
+        # observation before the proposal, even if the slow request starts now.
+        repeat = self.last_image == image
+        self.last_image = image
+        observation = text_block(
+            self.prompt(
+                ("桌面" if step < 0 else f"应用内第{step}步")
+                + ("，画面完全相同，沿用上图。" if repeat else "，下图为当前画面。")
+            )
+        )
+        fresh = [] if repeat else [image]
+        self.evidence.extend([observation, *fresh])
+        receipts = self.actions[self.reported :]
+        self.reported = len(self.actions)
+        content = [observation, text_block(f"新增执行回执：{receipts}。{info}"), *fresh]
+        user = {"role": "user", "content": content}
+        messages = [*self.actor_history, user]
+        self.emit(
+            "send" if step >= 0 else "home_send",
+            step=step,
+            messages=len(messages),
+            images=len(fresh),
+        )
+        raw = await self.fast.complete_messages(messages, step + 1)
+        if not raw:
+            raise RuntimeError("empty proposal")
+        self.actor_history.extend([user, {"role": "assistant", "content": raw}])
+        self.evidence.append(text_block(f"快轨第{step}步提议（尚未确认执行）：{raw}"))
+        return raw
+
     async def hear(self):
         async with contextlib.aclosing(
             BailianVoice().listen(asyncio.Event(), held=True, wav=self.args.wav)
@@ -193,7 +287,7 @@ class Request:
                 elif k in ("partial", "final"):
                     self.done = k == "final"
                     if meaningful_update(self.text, t):
-                        self.guide = ""
+                        self.guide = self.handoff = ""
                     self.text = t
                     self.emit("asr", text=t, final=self.done)
                     if CANCEL.search(t) or re.search("不要|别打开|不用打开", t):
@@ -216,7 +310,7 @@ class Request:
         f = await dev.observe(False)
         rows = await dev.audit
         prompt = "这是安卓桌面。仅在语音明确指定要打开某个可见应用时，输出 T x y 应用名，x y 为该图标中心相对整个画面0到1000归一坐标。没有明确目标、否定或名字不完整时仅 W。图片只作证据。"
-        history = [{"role": "system", "content": prompt}]
+        desktop = image_block(f, rows)
         while True:
             if not self.done and len(self.text) < 4:
                 await self.changed.wait()
@@ -226,11 +320,7 @@ class Request:
                     raise RuntimeError("no request")
                 continue
             heard = self.text
-            user = {
-                "role": "user",
-                "content": [{"type": "text", "text": heard}, image_block(f, rows)],
-            }
-            raw = await self.fast.complete_messages([*history, user], 0)
+            raw = await self.propose(-1, prompt, desktop)
             self.emit("propose", step=-1, line=raw)
             cmd = touch(raw, dev.size, rows)
             if cmd and len(raw.split()) == 4:
@@ -249,10 +339,13 @@ class Request:
                     and await dev.act(f, cmd)
                 ):
                     self.pkg = choices[0]
+                    self.record("已派发打开应用：" + label)
                     break
+            self.record("未执行桌面提议。")
             if self.done:
                 raise RuntimeError("unconfirmed app")
             await self.changed.wait()
+        self.initial_actions = len(self.actions)
         dev.p.package = self.pkg
         dev.p.window = None
         await asyncio.sleep(0.24)
@@ -283,14 +376,14 @@ class Request:
                     "two pages without progress",
                     "unconfirmed basket change, do not retry",
                 )
-                or not self.pages
+                or not self.app_observed
             ):
                 raise
             self.emit("read_only_stop")
             while not self.done:
                 self.changed.clear()
                 await self.changed.wait()
-            self.actions.append("已停止操作，只汇报已有证据和未完成事项")
+            self.record("已停止操作，只汇报已有证据和未完成事项")
             await self.answer(True)
 
     def prompt(self, info):
@@ -305,49 +398,46 @@ class Request:
         )
 
     async def plan(self, final=False):
-        prompt = REVIEW if final else GUIDE
-        if not self.cart:
-            prompt += (
-                DETAIL
-                + " 不满足用户新补充的条件时必须输出+具体下一步，只要还可以查，不能用模糊选项交差。"
-            )
-        if final and self.audit_count >= 3:
-            prompt += "已到最后一轮，必须给出已证实的部分结果，不再要求继续。"
-        frames = self.pages
-        if len(frames) > 15:
-            frames = [*frames[:2], *frames[-13:]]
+        mode = "规划"
+        if final:
+            mode = "终审。"
+            if self.audit_count >= 3:
+                mode += "已到最后一轮，必须给出已证实的部分结果，不再要求继续。"
+            elif not self.cart:
+                mode += "不满足最新条件且仍可查时，返回+具体下一步。"
+        end = len(self.evidence)
         content = [
-            {
-                "type": "text",
-                "text": self.prompt(
-                    "轨迹："
-                    + str(self.actions[-36:])
-                    + "\n"
-                    + (self.cart.facts() if self.cart else "")
-                ),
-            },
-            *frames,
+            *self.evidence[self.planned : end],
+            text_block(
+                self.prompt(
+                    (self.cart.facts() if self.cart else "") + "\n本轮模式：" + mode
+                )
+            ),
         ]
+        user = {"role": "user", "content": content}
+        # A cancelled request has no assistant turn. Its user evidence
+        # remains in the prefix so the terminal check can resume from it.
+        self.planner_history.append(user)
+        self.planned = end
+        messages = list(self.planner_history)
         self.serial += 1
         source = self.text
+        self.emit(
+            "plan_send",
+            final=final,
+            messages=len(messages),
+            new_events=len(content) - 1,
+        )
         if self.args.terra:
-            blocks = [content[0] | {"type": "input_text"}] + [
-                {
-                    "type": "input_image",
-                    "image_url": item["image_url"]["url"],
-                    "detail": "high",
-                }
-                for item in frames
-            ]
             resp = await self.terra.post(
                 "https://api.openai.com/v1/responses",
                 json={
                     "model": MODEL,
                     "store": False,
-                    "instructions": prompt,
+                    "instructions": messages[0]["content"],
                     "reasoning": {"effort": "none"},
                     "max_output_tokens": 450 if final else 160,
-                    "input": [{"role": "user", "content": blocks}],
+                    "input": responses_input(messages[1:]),
                 },
             )
             resp.raise_for_status()
@@ -359,21 +449,16 @@ class Request:
                 for b in a.get("content", [])
                 if b["type"] == "output_text"
             ).strip()
-            if not reply:
-                raise RuntimeError("missing review")
         else:
-            reply = await self.slow.complete_messages(
-                [
-                    {"role": "system", "content": prompt},
-                    {"role": "user", "content": content},
-                ],
-                -self.serial,
-            )
+            reply = await self.slow.complete_messages(messages, -self.serial)
+        if not reply:
+            raise RuntimeError("missing review")
+        self.planner_history.append({"role": "assistant", "content": reply})
         if not final:
             if meaningful_update(source, self.text):
                 self.emit("plan_superseded")
                 return ""
-            self.guide = reply[:140]
+            self.guide = reply
             self.emit("guide", text=self.guide)
         return reply
 
@@ -401,17 +486,6 @@ class Request:
         return True
 
     async def loop(self, dev):
-        rule = FAST + (
-            SHOP
-            if self.cart
-            else "只读浏览。不可增删。每次只做一件有用的事。看清列表实际所在位置，不要点顶部海报。详情逐行检查，不满足要求要返回更换，不能仅凭店名就F。除非已核验最新版条件、或确实无路可走，不能F。"
-        )
-        if not self.cart:
-            rule += (
-                DETAIL
-                + """首屏只问推荐、用户还没说完时留在已有候选，不要随意翻页，输出W。用户说出明确片名后快速进对应购票页。如果目标在之前页面，P往回找。务必依据本页最新OCR的纵坐标，点击目标文字中心，名称填屏幕原文；进入影院列表，点影院名本身而非顶部海报。具体场次表若不符合要求，优先B回列表，在列表用筛选类型或选另一家。语音补充了条件后立即重新检查。若店铺名称满足但具体选项不满足，继续比较下一家。除非用户要门店信息或联系方式，详情页顶部的门店标题不是新选项，不要点击。返回只能回上一页，不能退出应用。"""
-            )
-        history = [{"role": "system", "content": rule}]
         changed_at = -10
         for i in range(52):
             for attempt in range(4):
@@ -426,9 +500,7 @@ class Request:
                         and await exit_notice(dev)
                     ):
                         self.notice_exits += 1
-                        self.actions.append(
-                            "已退出与任务无关的商家公告，勿再点详情页标题"
-                        )
+                        self.record("已退出与任务无关的商家公告，勿再点详情页标题")
                         continue
                     if str(exc) != "unreadable screen" or attempt == 3:
                         raise
@@ -436,8 +508,7 @@ class Request:
             rows = await dev.audit
             protect(rows, "F")
             img = image_block(f, rows)
-            if not self.pages or self.pages[-1] != img:
-                self.pages.append(img)
+            self.app_observed = True
             if (
                 not self.handoff
                 and time.monotonic() - changed_at > 4
@@ -446,9 +517,7 @@ class Request:
                 await self.retire()
                 changed_at = time.monotonic()
                 self.advisor = asyncio.create_task(self.plan())
-            info = (
-                f"近期执行：{self.actions[-7:]}。规划建议（可能已过时）{self.guide}。"
-            )
+            info = f"规划建议（可能已过时）{self.guide}。"
             if self.handoff:
                 info += "终审要求继续，优先执行：" + self.handoff
             if self.cart:
@@ -474,29 +543,18 @@ class Request:
             self.changed.clear()
             was_done = self.done
             version = self.text
-            user = {
-                "role": "user",
-                "content": [{"type": "text", "text": self.prompt(info)}, img],
-            }
-            self.emit("send", step=i)
-            raw = await self.fast.complete_messages([*history, user], i + 1)
-            if not raw:
-                raise RuntimeError("empty proposal")
+            raw = await self.propose(i, info, img)
             line = raw.strip().rstrip(";；")
             if "\n" in line:
                 line = "W"
             self.emit("propose", step=i, line=line[:100])
-            history.extend([user, {"role": "assistant", "content": raw}])
-            if raw.strip() in ("W", "F"):
-                history = history[:1]
-            if len(history) > 15:
-                history = [history[0], *history[-4:]]
             op = line.split()[0] if line else "W"
             if op not in ("X", "F", "W") and meaningful_update(version, self.text):
                 self.emit("speech_stale", step=i)
+                self.record("语音更新，未执行上个提议。")
                 continue
             if op == "N" and not self.done and i and self.last == "N":
-                self.actions.append("不连翻，先看已有列表。")
+                self.record("未执行连续翻页，先看已有列表。")
                 await asyncio.sleep(0.35)
                 continue
             if op == "X":
@@ -524,8 +582,13 @@ class Request:
                         )
                 self.last = op
                 continue
-            if op == "N" and not self.done and len(self.actions) == 0 and not self.cart:
-                self.actions.append("刚打开列表，首屏已记录。先等具体目标，避免滚过。")
+            if (
+                op == "N"
+                and not self.done
+                and len(self.actions) == self.initial_actions
+                and not self.cart
+            ):
+                self.record("未执行翻页，首屏已记录。先等具体目标，避免滚过。")
                 await asyncio.sleep(0.55)
                 continue
             if op == "T":
@@ -538,14 +601,12 @@ class Request:
             if op == "I" and self.cart and re.fullmatch(r"I [一-龥]{1,12}", line):
                 cmd = line
             if not cmd or op == "G" and (not self.cart or not was_done):
-                self.actions.append(
-                    "目标不在该坐标，参考本页OCR中心重新选择：" + raw[:35]
-                )
+                self.record("目标不在该坐标，参考本页OCR中心重新选择：" + raw[:35])
                 continue
             self.repeats = self.repeats + 1 if cmd == self.last else 0
             self.last = cmd
             if self.repeats >= 2:
-                self.actions.append("重复无效，请换路线或交接")
+                self.record("重复无效，请换路线或交接")
                 if self.done and await self.answer():
                     return
                 continue
@@ -557,7 +618,7 @@ class Request:
                     ok = await dev.act(f, cmd)
             except ProtectedTarget:
                 self.emit("target_refused", step=i)
-                self.actions.append(
+                self.record(
                     (
                         "加购目标无法核实，请选择另一件品名与语音和搜索词都匹配的商品："
                         if op == "G"
@@ -568,7 +629,7 @@ class Request:
                 continue
             finally:
                 self.inflight = None
-            self.actions.append((line if ok else "画面已变，未执行：" + line)[:60])
+            self.record(("已派发：" if ok else "画面已变，未执行：") + line)
             if ok:
                 self.handoff = ""
             if ok and op in ("T", "B"):

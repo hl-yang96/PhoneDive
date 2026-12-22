@@ -159,8 +159,8 @@ class LiveSession:
     def __init__(self, console, mode, deep, early):
         self.c = console
         self.mode, self.deep, self.early = mode, deep, early
-        self.history = deque(maxlen=2)
-        self.pages = deque(maxlen=6)
+        self.history = deque()
+        self.pages = deque()
         self.delta = None
         self.early_job = None
         self.pending = None
@@ -223,7 +223,7 @@ class LiveSession:
                     **({"previous_pages": pages} if pages else {}),
                 )
             if status in ("已完成", "部分完成"):
-                self.history.append((text[:320], result[:640]))
+                self.history.append((text, result))
             if status != "已完成":
                 self.closed = True
         except asyncio.CancelledError:
@@ -359,7 +359,7 @@ class LiveSession:
         if self.interrupted and self.pending and FOLLOW.match(text):
             self.history.append(
                 (
-                    self.last_query[:320],
+                    self.last_query,
                     "上轮已中断，没有确认结果。"
                     + (
                         "未核验摘录：" + json.dumps(self.carry, ensure_ascii=False)

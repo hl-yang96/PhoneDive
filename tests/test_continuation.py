@@ -168,6 +168,34 @@ class TestContinuation(unittest.IsolatedAsyncioTestCase):
         self.assertNotIn("previous_response_id", self.http[0])
         self.assertTrue(self.session.disabled)
 
+    async def test_spoken_prefix_and_actual_deltas_survive_socket_loss(self):
+        from phonedive.voice_delta import SpeechPrefix
+
+        self.socket.recv.side_effect = [
+            DELTA,
+            completed("spoken"),
+            DELTA,
+            completed("a"),
+            DELTA,
+            completed("b"),
+            OSError(),
+        ]
+        await SpeechPrefix(self.session).propose(
+            "点开电影", Frame(0, 0, Image.new("RGB", (24, 48)), "app/view"), False, -1
+        )
+        await self.turn(1)
+        initial = self.packet()["input"]
+        self.assertEqual(len(initial), 1)
+        await self.turn(2)
+        delta = self.packet()["input"]
+        await self.turn(3)
+        messages = self.http[0]["input"]
+        self.assertEqual(messages[2], initial[0])
+        self.assertEqual(messages[4], delta[0])
+        self.assertEqual(messages[3], {"role": "assistant", "content": "W;"})
+        self.assertIn("点开电影", str(messages[0]))
+        self.assertIn("evidence-2", str(messages[-1]))
+
     async def test_partial_never_retried(self):
         self.socket.recv.side_effect = [DELTA, OSError()]
         with self.assertRaises(ConnectionError):

@@ -134,11 +134,7 @@ class SpeechPrefix:
 
         if not text.startswith(self.text) or text == self.text:
             raise ValueError("not an extension")
-        repeat = (
-            self.frame is not None
-            and same(self.frame, frame)
-            and self.frame.image.info == frame.image.info
-        )
+        repeat = self.frame is not None and same(self.frame, frame)
         candidates = choices(text, rows) if not tapped else {}
         record = json.dumps(
             {
@@ -188,6 +184,8 @@ class SpeechPrefix:
         else:
             raise ValueError("invalid speech proposal")
         self.messages.extend([item, {"role": "assistant", "content": raw}])
+        if not isinstance(self.actor, Flash):
+            self.actor.spoken_prefix = tuple(self.messages[1:])
         self.text, self.frame = text, frame
         return cmd
 
@@ -206,7 +204,6 @@ class LiveDelta:
         self.tapped = self.revoked = self.blocked = self.closed = False
         self.actor = self.job = self.prefix = None
         self.keep = False
-        self.rewritten = False
         self.entry = None
 
     def inactive(self):
@@ -225,11 +222,13 @@ class LiveDelta:
     def update(self, text):
         if self.revoked or self.closed:
             return
-        if not text.startswith(self.text) or len(text) > 320:
-            self.rewritten = self.revoked = True
+        if len(text) > 320:
+            self.revoked = True
             self.changed.set()
             return
-        if REVOKE.search(text):
+        if not text.startswith(self.text) or REVOKE.search(text):
+            # Revoke permission to tap immediately. Approved history can still
+            # be used as evidence when the corrected final transcript arrives.
             self.revoked = True
             self.changed.set()
             return
@@ -251,15 +250,19 @@ class LiveDelta:
             actor
             and self.keep
             and not self.blocked
-            and not self.rewritten
-            and final.startswith(self.text)
+            and final
+            and len(final) <= 320
+            and LEAD.match(final)
             and not REVOKE.search(final.replace("不要", ""))
             and self.app == self.c.p.package
         ):
             if isinstance(actor, Flash):
                 actor.voice_history = tuple(self.prefix.messages)
             self.c.event(
-                "speech_carry", chars=len(self.prefix.text), tapped=self.tapped
+                "speech_carry",
+                chars=len(self.prefix.text),
+                tapped=self.tapped,
+                revised=not final.startswith(self.prefix.text),
             )
             return actor
         if actor:
@@ -310,7 +313,7 @@ class LiveDelta:
                     added=len(text) - len(self.prefix.text),
                     seq=frame.seq,
                 )
-                self.keep = isinstance(self.actor, Flash) and bool(self.prefix.text)
+                self.keep = bool(self.prefix.text)
                 cmd = await self.prefix.propose(text, frame, self.tapped, -index, rows)
                 self.keep = True
                 c.event("speech_proposal", request=-index, op=cmd[0])

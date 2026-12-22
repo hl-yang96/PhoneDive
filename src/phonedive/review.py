@@ -147,7 +147,7 @@ Output STOP for any risk, sensitive screen, verification, permission, unsafe act
     if extraction:
         labels = {
             str(index): im.info["phonedive_labels"]
-            for index, im in enumerate(images[-16:], 1)
+            for index, im in enumerate(images, 1)
             if im.info.get("phonedive_labels")
             and "phonedive_hidden" not in im.info
             and "phonedive_extract" not in im.info
@@ -169,9 +169,7 @@ Output STOP for any risk, sensitive screen, verification, permission, unsafe act
                     count=sum(map(len, labels.values())),
                 )
     if images:
-        attachments = await asyncio.to_thread(
-            lambda: [_image(im) for im in images[-16:]]
-        )
+        attachments = await asyncio.to_thread(lambda: [_image(im) for im in images])
         data["input"] = [
             {
                 "role": "user",

@@ -35,7 +35,7 @@ PHONEDIVE_ASR=bailian phonedive-studio --package com.douban.frodo --companion co
 
 麦克风输入为 16 kHz 单声道，按 40 毫秒分块。本地自适应能量检测保留约 320 毫秒预录，持续发声约 120 毫秒开启一句，静音约 640 毫秒或持续平稳噪声可结束一句。每句单独创建流式识别状态。检测到停止词时可用中间转写打断。新请求会先取消旧任务并等待它释放手机。默认只提交完整转写，识别“请”“帮我”“打开”等开头和有上下文的追问。提问意图判断采用中文规则，有漏判和误触风险。复杂长句可改用按住说话。
 
-连续对话会把最近两轮问答的短摘录作为不可信背景传给模型，打断的任务只提示未完成，不能算证据。当前画面和当轮问题优先。结束对话会清除模型使用的对话缓存，屏幕上的结果保留至下一次开始对话或关窗。Studio 在充电时请求 scrcpy 临时保亮，关窗后恢复。请勿让解锁设备无人看管。
+连续对话在追问时保留本次会话的完整问答，作为不可信背景。打断的任务标为未完成，旧提议不得执行。明确打开其他应用时独立开始。当前画面和当轮问题优先。结束对话会释放本地会话历史，屏幕上的结果保留至下一次开始对话或关窗。Studio 在充电时请求 scrcpy 临时保亮，关窗后恢复。请勿让解锁设备无人看管。
 
 ## 与 Freefall 的关系
 
@@ -80,3 +80,9 @@ python -m phonedive.speech_run --serial "$SERIAL" --home "$LAUNCHER" \
 ```
 
 The output contains private recordings and transcripts. Never check it into git. This is an experimental visual agent. The prompts include movie and shopping guidance, without fixed coordinates or a predefined product list. It is not a general safety boundary. Leave basket mode off for read-only trials. The optional Meituan supermarket adapter requires a single allowed app and an explicit `--cart N` cap. It can change a real basket. It checks the latest spoken request, search field, product label, button and confirmation toast. A toast does not establish final quantity or price. Basket state is not persisted across runs. Do not rerun on an uncleared basket. The adapter has only been tested on saved frames so far. No payment or checkout is supported.
+
+### 单次语音任务的上下文
+
+从桌面开始，快轨追加每次决策用到的语音全文、可用画面、模型提议和后续执行回执。连续两次画面编码完全相同，后一次只追加沿用提示。旧图可核对事实，坐标必须在当前页面重新确认。W 表示等待，F 表示请求慢轨核验。两者都保留之前的消息。语音更新可以使旧动作和建议失效。
+
+慢轨沿用同一套系统提示，依次追加观察、提议和回执。规划、终审和继续查证通过消息末尾的模式切换。慢轨在推理期间新来的记录会跟随下一次更新。取消规划时，已经送出的证据留在历史中，不插入虚构的助手回复。只在同一任务内共享这些记录。详见[双轨历史边界](planning.md)。

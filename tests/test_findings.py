@@ -6,7 +6,7 @@ from PIL import Image
 
 from phonedive.duplex import Frame, run
 from phonedive.studio import Findings
-from phonedive.tracks import planner_context
+from phonedive.tracks import numbered_context
 
 
 class FindingsTest(unittest.IsolatedAsyncioTestCase):
@@ -20,7 +20,7 @@ class FindingsTest(unittest.IsolatedAsyncioTestCase):
             driver.settle = AsyncMock()
             output = iter(["T 80 120|sample;", "X blocked;"])
 
-            async def plan(*args):
+            async def plan(*args, output=output):
                 yield next(output)
 
             findings = Findings()
@@ -40,10 +40,10 @@ class FindingsTest(unittest.IsolatedAsyncioTestCase):
         self.assertIn("第 1 步", out)
         self.assertFalse(Findings().items)
 
-    def test_planner_keeps_older_evidence_and_bounds_history(self):
+    def test_planner_keeps_all_records_with_original_numbers(self):
         history = [("Withheld", "discard"), ("B", "fact")] + [("N", "")] * 25
-        self.assertEqual(planner_context(history), [("B", "fact")] + history[-18:])
-        self.assertEqual(len(planner_context([("P", "fact")] * 40)), 30)
+        self.assertEqual(numbered_context(history), list(enumerate(history, 1)))
+        self.assertEqual(len(numbered_context([("P", "fact")] * 40)), 40)
 
     async def test_terminal_summary_has_no_device_channel(self):
         frame = Frame(1, time.monotonic(), Image.new("RGB", (200, 400)), "app")

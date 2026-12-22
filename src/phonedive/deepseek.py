@@ -28,7 +28,7 @@ class DeepSeekReview:
         await self.client.aclose()
 
     def prepare(self, url, body):
-        # Common Responses schema. Only allow bounded, standalone snapshots
+        # Common Responses schema. Allow task-local transcripts
         # and no server-side tools. Never forward another provider's state.
         if (
             url != "https://api.openai.com/v1/responses"

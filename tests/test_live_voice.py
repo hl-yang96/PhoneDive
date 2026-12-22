@@ -107,6 +107,14 @@ class TurnTests(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(self.s.closed)
         self.assertEqual(self.c.execute.await_count, 2)
 
+    async def test_followup_keeps_first_complete_result(self):
+        self.c.execute.return_value = ("证据" * 400 + "末尾票价", "已完成")
+        await self.say("帮我看首屏电影")
+        self.c.execute.return_value = ("下一项", "已完成")
+        for text in ("再看评分", "再看时间", "再看第一部的价格"):
+            await self.say(text)
+        self.assertIn("末尾票价", self.c.execute.await_args.args[0])
+
     async def test_early_only_authorized_once(self):
         await self.h("start", "")
         await self.h("partial", "帮我打开猫眼")
@@ -175,9 +183,9 @@ class TurnTests(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(d.allow_dispatch())
         await self.s.cancel()
 
-    async def test_only_a_spoken_revision_inherits_the_last_six_pages(self):
+    async def test_only_a_spoken_revision_inherits_all_prior_pages(self):
         for text, expected in [
-            ("改成只看评分", tuple(range(2, 8))),
+            ("改成只看评分", tuple(range(8))),
             ("帮我找别的电影", ()),
         ]:
             self.s.last_query = "原任务"

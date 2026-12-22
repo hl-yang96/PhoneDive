@@ -1043,11 +1043,9 @@ class Console:
                         planner_model=slow_client.model
                         if standalone
                         else os.getenv("PHONEDIVE_PLANNER_MODEL", "").strip(),
-                        limit=int(
-                            os.getenv(
-                                "PHONEDIVE_WINDOW", "1" if mode == "codex" else "3"
-                            )
-                        ),
+                        limit=int(os.environ["PHONEDIVE_WINDOW"])
+                        if os.getenv("PHONEDIVE_WINDOW")
+                        else None,
                         slow=engine not in ("memory", "early"),
                         early=engine not in ("memory", "strategy"),
                     )

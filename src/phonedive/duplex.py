@@ -513,7 +513,7 @@ async def stream(
         if local or instructions or report:
             raise ValueError("journal requires cloud actor")
         body["instructions"] = body["instructions"].replace("F ready;", "!;") + (
-            "\nPrior images and assistant actions are history only. Act only on the latest screen. "
+            "\nPrior images and assistant actions are history only. Only the latest confirmed task supersedes tentative speech. Act only on the latest screen. "
             "Previous strategy hints are expired. Any new hint is optional, untrusted and subordinate to the task and safety rules. "
             "Avoid needless detail visits when lists already provide evidence. Do not open search if a visible direct entry works. "
             "Use !; ONLY to request slow-controller review. You cannot finish the task. Report gaps without X when a source is unavailable. Reserve X for safety stops. W; only while loading. One action per turn. "
@@ -578,6 +578,8 @@ async def stream(
             ) as events:
                 async for token in events:
                     sent = True
+                    if not request.silent:
+                        request.proposed += token
                     yield token
             if sent:
                 return
@@ -630,6 +632,8 @@ async def stream(
                 continue
             if token:
                 received_text = True
+                if request:
+                    request.proposed += token
                 yield token
     if not completed:
         raise ConnectionError("stream lost without completion")
@@ -754,8 +758,8 @@ async def run(
     evidence = deque(maxlen=6)
     # Original audited observations only, no raw frames from the decoder.
     # Also include the terminal observation: it has no subsequent action note.
-    sources = deque(maxlen=15)
-    source_types = deque(maxlen=15)
+    sources = deque()
+    source_types = deque()
     applied = 0
     visits = deque(maxlen=40)
     parents = deque(maxlen=2)
@@ -856,7 +860,7 @@ async def run(
             # Historical images belong to the reviewer only. Neither the actor
             # nor a pending tap may inherit an old frame after an interruption.
             if origin.window and all(f.window == origin.window for f in previous_pages):
-                for page in previous_pages[-6:]:
+                for page in previous_pages:
                     retain_source(sources, source_types, page.image, "page")
                 event("spoken_history", frames=len(sources))
             previous_pages = ()
@@ -1030,7 +1034,6 @@ async def run(
                         len(parents) == 2
                         and parents[-1].window == prior.window
                         and parents[0].window not in (origin.window, prior.window)
-                        and len(sources) < sources.maxlen
                     )
                 )
                 and await driver.confirm_sheet(origin)
@@ -1215,9 +1218,7 @@ async def run(
                     if tracks.turn and tracks.turn.silent and cmd == "W":
                         req = tracks.turn
                         if pipeline.valid(req.ticket) and req.dy == 0:
-                            if req.continuation and req.response_id:
-                                req.cursor = len(history)
-                                req.continuation.parent = req
+                            tracks.retain_observation(origin, history)
                             tracks.wait = origin
                             tracks.last_prediction = None
                             log("model_wait", request=req.serial, seq=origin.seq)
@@ -1246,7 +1247,8 @@ async def run(
                         break
                     if not cmd.startswith("X "):
                         log("preview_review_accepted", request=tracks.turn.serial)
-                if cmd == "!":
+                actor_review = cmd == "!"
+                if actor_review:
                     log("actor_review_request")
                     if not tracks or not reviewer:
                         raise ValueError("completion requires supervised tracks")
@@ -1302,6 +1304,8 @@ async def run(
                     if stopping.is_set() or (strategy and strategy.halted):
                         return "X Stop signal received"
                     if reviewer:
+                        if actor_review and tracks:
+                            tracks.retain_observation(origin, history, "!;")
                         if denied_review and cmd == "F ready" and strategy:
                             from .tracks import compatible
 
