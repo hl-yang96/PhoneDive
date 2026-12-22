@@ -431,6 +431,28 @@ class ContinuousBrowseTests(unittest.TestCase):
         for expected in (False, False, True):
             self.assertEqual(r.repeated_action("T 44 66", dev), expected)
 
+    def test_price_prefix_only_on_the_control_under_the_finger(self):
+        from unittest.mock import patch
+
+        from phonedive.speech_run import refine_label
+
+        size = (576, 1280)
+        f = SimpleNamespace(image=Image.new("RGB", size))
+        row = {"text": "19.9元起 特惠购票", "bounds": [188, 1160, 386, 1186]}
+        cmd = "T 500 922 购票"
+        with patch("phonedive.speech_run.inspect_screen", return_value=[]) as read:
+            line = refine_label(cmd, f, [row], None)
+            read.assert_not_called()
+            self.assertEqual(line, "T 500 922 19.9元起特惠购票")
+            self.assertEqual(
+                touch(labeled_target(line, [row], size), size, [row]), "T 288 1180"
+            )
+            for rows in ([row, row], [dict(row, text="19元起 即刻购票")]):
+                self.assertFalse(refine_label(cmd, f, rows, None))
+            self.assertFalse(refine_label("T 500 903 购票", f, [row], None))
+            self.assertIsNone(touch(cmd, size, [dict(row, text="购票支付")]))
+            self.assertIsNone(touch("T 500 958 购票", size, [row]))
+
     def test_merged_control_needs_exact_local_read(self):
         from unittest.mock import patch
 

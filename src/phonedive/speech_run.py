@@ -268,8 +268,35 @@ def refine_label(line, frame, rows, tool):
         ):
             boxes.append((l, t, r, b))
     if len(boxes) != 1:
+        if (
+            sum(
+                a <= x * w / 1000 <= c and b <= y * h / 1000 <= d
+                for a, b, c, d in boxes
+            )
+            > 1
+        ):
+            return ""
         return line
     l, t, r, b = boxes[0]
+    # A price and its navigation label can form one centered text run.
+    # Only complete the label under the proposed finger, never retarget a
+    # neighbouring offer or turn an abbreviated label into a purchase.
+    if l < x * w / 1000 < r and t < y * h / 1000 < b:
+        inside = [
+            "".join(row["text"].split())
+            for row in rows
+            for a, c, d, e in [row["bounds"]]
+            if a <= x * w / 1000 <= d and c <= y * h / 1000 <= e
+        ]
+        if (
+            len(inside) == 1
+            and re.fullmatch(
+                r"[¥￥]?\d{1,5}(?:\.\d{1,2})?元起(?:特惠|优惠)?" + re.escape(parts[3]),
+                inside[0],
+            )
+            and not RISK.search(inside[0])
+        ):
+            return f"T {x} {y} {inside[0]}"
     left = max(0, round((r + l) / 2 - w / 4))
     left = min(left, w // 2)
     # Small one-pixel changes in the detector's baseline must not shift
