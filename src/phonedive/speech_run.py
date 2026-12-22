@@ -53,79 +53,26 @@ def meaningful_update(before, after):
     return not re.fullmatch(r"(?:哦|对了?|嗯|啊|那个|然后|另外|这个|怎么样)+", tail)
 
 
-# A transcript revision changes the evidence available to the next inference.
-# Only a conflicting revision should revoke a pending read-only navigation.
-REDIRECT = re.compile(
-    r"不对|不是|不要|不用|不看|不去|不想|取消|停止|先停|(?<!特)别|暂停|等一|算了|慢着|停下|停一下|留在|保持|"
-    r"换家|换个|换一|换成|换到|改为|改成|改看|切到|切换|重来|重新|只看|只要|仅看|排除|除了|还是看|而是|另一个|"
-    r"留着|别退|不要退|先不|不许|回到|退回|返回|打开|(?<![几0-9一二三四五六七八九十])点开|先看|想看|指定|选择第|第[一二三四五六七八九十0-9]+[个家项部条]"
+# The display is validated separately at dispatch. For reversible navigation
+# a transcript change is context for the next turn, not a new screen epoch.
+HALT = re.compile(
+    r"取消|暂停|停止|停下|停一|先停|算了|等一|等等|慢着|留在|保持不动|"
+    r"(?:别|不要|不用|不许|先不|不准|禁止|不能|不再)(?:再|继续|往上|往下|往回|去|给我|帮我)*(?:翻|滑|滚|点|按|动|打|操作|进入|进|退出|退|返|回|选|切|跳|查|看)"
 )
 
 
-def stable_filter(before, after, selection):
-    """An intact selection survives corrections in a subsequent question only."""
-    if not selection:
-        return False
-    base, left, right = map(compact, (selection, before, after))
-    if not base or not left.startswith(base) or not right.startswith(base):
-        return False
-    # Treat a changed name, number, format, restriction or negation as a conflict.
-    old, new = left[len(base) :], right[len(base) :]
-    if any(m.end() > len(base) for m in REDIRECT.finditer(right)):
-        return False
-    if re.search(r"[a-z0-9一二三四五六七八九十]|不|换|改|限定|必须|仅|只|取消", new):
-        return False
-    return bool(
-        re.search("附近|远近|离我|最近|多远|价格|票价|多少钱|几点|多久|时长", new)
-        and len(old) <= 32
-        and len(new) <= 40
-    )
-
-
-def stale_action(before, after, op, selection=""):
-    """Recheck at proposal and dispatch. A changed target never authorizes a write."""
+def stale_action(before, after, op):
+    """Only an explicit stop revokes an in-flight read. Recheck writes strictly."""
     if not meaningful_update(before, after):
         return False
+    if op not in ("T", "N", "P", "B"):
+        return True
     left, right = compact(before), compact(after)
-    if op == "T" and stable_filter(before, after, selection):
-        return False
-    if op not in ("T", "B", "N") or not left or not right.startswith(left):
+    if not left or not right:
         return True
-    # Look across the ASR boundary too (e.g. "先" + "别点").
-    if any(m.end() > len(left) for m in REDIRECT.finditer(right)):
-        return True
-    tail = right[len(left) :]
-    if op == "N":
-        # One bounded page on an established reading task may overlap an
-        # additive question. Corrections, redirects and changes of direction
-        # require a new observation. Do not extend this to taps or writes.
-        return (
-            len(left) < 8
-            or not re.search(
-                "哪些|几[个家场种]|列表|查找|比较|对比|所有|分别|各自|排片|时间表|明细|榜单|逐|往下",
-                left,
-            )
-            or bool(
-                re.search(
-                    "上[面页一]|前[面一]|刚才|最先|回去|回头|往回|向回|停|等|慢|别|不要|别翻|不翻|不需|点|换|改|跳|打开|切|返回|选择|这一|这里|这页|首[屏页]|[a-z]",
-                    re.sub(r"[零一二三四五六七八九十0-9]点", "", tail),
-                )
-            )
-        )
-    # A new format/title or a number completing a previous target can
-    # invalidate a tap. Returning to the list remains useful for refinements.
-    return bool(
-        op == "T"
-        and (
-            re.search(r"[a-z]", tail)
-            or re.match(
-                r"[0-9一二三四五六七八九十]+(?![0-9一二三四五六七八九十个分小时天元点])",
-                tail,
-            )
-            or after.count("《") > before.count("《")
-            or re.search(r"版本|制式|限定|必须|只选|不要|不能", tail)
-        )
-    )
+    # ASR can revise an earlier word or complete “先别” across two chunks.
+    common = len(os.path.commonprefix((left, right)))
+    return any(m.end() > common for m in HALT.finditer(right))
 
 
 def public_notice(rows):
@@ -375,6 +322,16 @@ def image_block(frame, rows):
     return {"type": "image_url", "image_url": {"url": _image(im)["image_url"]}}
 
 
+def timetable(rows):
+    return (
+        sum(
+            bool(re.fullmatch(r"\d{1,2}[:：]\d{2}", row["text"].strip()))
+            for row in rows
+        )
+        >= 3
+    )
+
+
 def touch(line, size, rows):
     m = re.fullmatch(r"([TG]) (\d{1,4}) (\d{1,4})(?: (.*))?", line)
     if not m:
@@ -446,7 +403,6 @@ class Request:
         self.notice_exits = 0
         self.inflight = None
         self.launching = None
-        self.filter_prefix = ""
         self.revision = 0
 
         self.actor_history = [{"role": "system", "content": self.actor_rules()}]
@@ -490,7 +446,7 @@ class Request:
             )
         return (
             "以最新一轮标明的阶段和语音为准。桌面阶段仅按当轮的桌面规则选择应用，以下规则仅用于应用内。"
-            "旧图可用于找回事实，不可复用旧坐标。历史回复只是提议，执行与否以回执为准。历史W、F不约束新一轮。"
+            "旧图可用于找回事实，不可复用旧坐标。历史回复只是提议，执行与否以回执为准。历史W、F不约束新一轮。语音增补时上一个浏览动作可能已经执行。若偏离最新要求，按回执和当前画面直接纠正。"
             + rule
         )
 
@@ -556,14 +512,18 @@ class Request:
                 elif k in ("partial", "final"):
                     self.done = k == "final"
                     if meaningful_update(self.text, t):
-                        self.guide = self.handoff = ""
+                        self.handoff = ""
+                        if not compact(t).startswith(
+                            compact(self.text)
+                        ) or stale_action(self.text, t, "N"):
+                            self.guide = ""
                     self.text = t
                     self.revision += 1
                     self.emit("asr", text=t, final=self.done, revision=self.revision)
                     if (
                         CANCEL.search(t)
-                        or re.search("不要|别打开|不用打开", t)
-                        or (self.args.cart and re.search("不对|改成|改为", t))
+                        or re.search("别打开|不用打开|不要打开|不要再操作|不要操作", t)
+                        or (self.args.cart and re.search("不对|改成|改为|不要", t))
                     ):
                         self.revoked = True
                         raise RuntimeError("spoken command withdrawn")
@@ -578,8 +538,8 @@ class Request:
             return spoken_launch(self.text, self.args.app) != self.launching
         if self.inflight is None:
             return False
-        source, op, *saved = self.inflight
-        return stale_action(source, self.text, op, *saved)
+        source, op = self.inflight
+        return stale_action(source, self.text, op)
 
     async def launch(self, dev):
         prompt = "这是安卓桌面。仅在语音明确指定要打开某个可见应用时，输出 T x y 应用名，x y 为该图标中心相对整个画面0到1000归一坐标。没有明确目标、否定或名字不完整时仅 W。图片只作证据。"
@@ -651,7 +611,7 @@ class Request:
                         for l, b in label_hits(rows, label, dev.size)
                     ):
                         reason = "tap_recheck"
-                        self.inflight = (heard, "T")
+                        self.inflight = (heard, "launch")
                         try:
                             ok = not self.dispatch_veto() and await dev.act(frame, cmd)
                         finally:
@@ -765,7 +725,7 @@ class Request:
         if final and not self.cart:
             content.append(
                 text_block(
-                    "交付前逐项核对最新语音。只列符合时段和条件的项，每项的时间和价格要逐行配对，勿把白天算作今晚。"
+                    "交付前逐项核对最新语音。如果用户问有哪些，列表没有查到底时不可断言仅此一项，必须继续查。只列符合时段和条件的项，每项的时间和价格要逐行配对，勿把白天算作今晚。"
                     "若尚缺用户所问的字段，且能从展开、更多、全部、筛选或下一页等入口核查，"
                     + (
                         "只答已核实内容，注明缺项。"
@@ -833,8 +793,15 @@ class Request:
         self.planner_history.append({"role": "assistant", "content": reply})
         if not final:
             if meaningful_update(source, self.text):
-                self.emit("plan_superseded")
-                return ""
+                if (
+                    self.cart
+                    or not compact(self.text).startswith(compact(source))
+                    or stale_action(source, self.text, "N")
+                ):
+                    self.emit("plan_superseded")
+                    return ""
+                self.emit("plan_background")
+                reply = "较早语音下的参考信息，后续条件优先：" + reply
             self.guide = reply
             self.emit("guide", text=self.guide)
         return reply
@@ -996,6 +963,8 @@ class Request:
                 ):
                     info += "需要核实名单、人名等完整信息时，注意更多、全部、展开入口。只有截断的姓名不可视作已查到。"
                 info += f"第{i}页。语音点名的历史标题及首次所在页{matches}。本页文本与纵坐标{screen}。"
+                if timetable(rows):
+                    info += "这是时间表。查阅模式下时间和价格是数据，不是按钮。不要点时间、价格或场次行。要列出所有符合条件的选项，必须翻到时段结束或列表底部，不能只找第一个。"
                 if self.done and self.last in ("W", "F"):
                     info += "指令已经完整，重新按最后的限定条件判断是否有证据，缺项请立刻继续。"
             info += "当前可见标签与中心：" + str(navigation_anchors(f.image, rows))
@@ -1018,15 +987,8 @@ class Request:
                 line = "W"
             self.emit("propose", step=i, line=line[:100])
             op = line.split()[0] if line else "W"
-            selection = (
-                self.filter_prefix
-                if not self.cart
-                and re.fullmatch(r"T [0-9]+ [0-9]+ (?:确定|应用|完成)", line)
-                and any("筛选" in row["text"] for row in rows)
-                else ""
-            )
             if op not in ("X", "F", "W") and meaningful_update(version, self.text):
-                if stale_action(version, self.text, op, selection):
+                if stale_action(version, self.text, op):
                     self.emit("speech_stale", step=i, op=op)
                     self.record("语音修订或操作范围变化，未执行上个提议。")
                     continue
@@ -1039,7 +1001,7 @@ class Request:
                 and (self.cart or dev.stuck_pages)
             ):
                 self.record("未执行连续翻页，先看已有列表。")
-                await asyncio.sleep(0.35)
+                await self.wait_update(dev, f)
                 continue
             if op == "X":
                 self.emit("handoff_stop")
@@ -1094,9 +1056,19 @@ class Request:
                 and not self.cart
             ):
                 self.record("未执行翻页，首屏已记录。先等具体目标，避免滚过。")
-                await asyncio.sleep(0.55)
+                await self.wait_update(dev, f)
                 continue
             if op == "T":
+                if (
+                    not self.cart
+                    and re.fullmatch(r"T \d+ \d+ \d{1,2}[:：]\d{2}", line)
+                    and timetable(rows)
+                ):
+                    self.record(
+                        "未点时间，时间表查阅只读各行，若没看到完整区间请继续翻页。"
+                    )
+                    self.emit("time_row_skipped", step=i)
+                    continue
                 if not self.cart:
                     line = await asyncio.to_thread(
                         refine_label, line, f, rows, dev.tool
@@ -1132,7 +1104,7 @@ class Request:
                 if self.done and await self.answer():
                     return
                 continue
-            self.inflight = (version, op, selection)
+            self.inflight = (version, op)
             attempts += 1
             try:
                 if self.cart:
@@ -1157,23 +1129,11 @@ class Request:
                     "not_dispatched",
                     step=i,
                     op=op,
-                    speech_conflict=stale_action(version, self.text, op, selection),
+                    speech_conflict=stale_action(version, self.text, op),
                 )
             self.record(("已派发：" if ok else "校验未通过，未执行：") + line)
             if ok:
                 self.handoff = ""
-                self.filter_prefix = ""
-                parts = line.split(maxsplit=3)
-                if (
-                    not self.cart
-                    and op == "T"
-                    and len(parts) == 4
-                    and len(parts[3]) >= 2
-                ):
-                    key = compact(parts[3])
-                    start = compact(version).rfind(key)
-                    if key and start >= 0 and any(label_hits(rows, parts[3], dev.size)):
-                        self.filter_prefix = compact(version)[: start + len(key)]
             if ok and op in ("T", "B"):
                 if self.cart:
                     await asyncio.sleep(0.24)

@@ -35,47 +35,36 @@ class ReplayTests(unittest.IsolatedAsyncioTestCase):
             ("T", "看看", "价格和距离"),
         ]:
             self.assertFalse(stale_action(old, old + extra, op), extra)
-        for op in ("N", "P", "G", "I"):
+        for op in ("G", "I", "launch"):
             self.assertTrue(stale_action("查一下", "查一下附近商店", op))
 
-    def test_one_forward_page_survives_additive_speech_only(self):
-        task = "比较一下列表里有哪些合适的，分别"
-        for extra in ("是多少钱", "告诉我", "看一下晚上六点以后"):
-            self.assertFalse(stale_action(task, task + extra, "N"))
-            for op in ("I", "G", "P"):
-                self.assertTrue(stale_action(task, task + extra, op))
-        for extra in (
-            "点开这个",
-            "改成第二个",
-            "停",
-            "别翻了",
-            "看看上面",
-            "换成IMAX",
-            "不需要",
-        ):
-            self.assertTrue(stale_action(task, task + extra, "N"))
-        self.assertTrue(stale_action(task, "重新看看", "N"))
+    def test_read_only_navigation_uses_revisions_on_the_next_turn(self):
+        for op in ("T", "N", "P", "B"):
+            for before, after in (
+                ("查一下", "查一下附近商店"),
+                ("影片武士", "影片5"),
+                ("电影", "电影改成第二个"),
+                ("帮我看看", "帮我看看IMAX"),
+                ("比较票价", "比较票价，最后告诉我两家分别多少钱"),
+                ("看第一场", "看第一场，特别便宜的"),
+            ):
+                self.assertFalse(stale_action(before, after, op))
+            for before, after in (
+                ("先", "先别点"),
+                ("帮我先", "帮我先停一下"),
+                ("帮我", "帮我不要往上滑"),
+                ("详情", "详情等一下"),
+                ("不要", "不要翻页"),
+                ("保持", "保持不动"),
+                ("看", "看，别返回"),
+            ):
+                self.assertTrue(stale_action(before, after, op))
         r = Request(SimpleNamespace(cart=None), Mock())
-        r.inflight = (task, "N")
-        r.text = task + "多少钱"
+        r.inflight = ("选最近的一家", "N")
+        r.text = "选第二家，看看价格"
         self.assertFalse(r.dispatch_veto())
-        r.text += "先别翻"
+        r.text += "，先别滑"
         self.assertTrue(r.dispatch_veto())
-
-    def test_conflicts_revoke_pending_navigation(self):
-        for old, new in [
-            ("影片武士", "影片5"),
-            ("看看", "看看，改成另一家"),
-            ("帮我先", "帮我先别点"),
-            ("详情", "详情，等一下"),
-            ("这个", "这个，不对"),
-            ("看看", "看看，别返回"),
-            ("哦，对", "哦，对了，我想看一"),
-        ]:
-            for op in ("B", "T"):
-                self.assertTrue(stale_action(old, new, op), new)
-        for tail in ("5", "IMAX", "《另一部》", "限定版本"):
-            self.assertTrue(stale_action("打开影片", "打开影片" + tail, "T"))
 
     def test_check_again_at_dispatch(self):
         r = Request(SimpleNamespace(cart=None), Mock())
@@ -118,27 +107,6 @@ class ReplayTests(unittest.IsolatedAsyncioTestCase):
         )
         im.info["phonedive_hidden"] = True
         self.assertFalse(navigation_anchors(im, rows))
-
-    def test_correction_after_confirmed_filter(self):
-        prefix = "想看IMAX厅"
-        before = prefix + "你和最近的那家"
-        after = prefix + "离我最近的那家，今晚"
-        self.assertTrue(stale_action(before, after, "T"))
-        self.assertFalse(stale_action(before, after, "T", prefix))
-        self.assertFalse(
-            stale_action(after + "几点开车", after + "几点开场多少钱", "T", prefix)
-        )
-        for replacement in (
-            "改成另一家",
-            "不看了",
-            "只看两点",
-            "别点",
-            "换一家",
-            "最近的第3家",
-        ):
-            self.assertTrue(stale_action(before, after + replacement, "T", prefix))
-        self.assertTrue(stale_action(before, "想看其他厅最近的", "T", prefix))
-        self.assertTrue(stale_action(before, after, "G", prefix))
 
     def test_numbers_in_reading_order(self):
         im = Image.new("RGB", (500, 1000))

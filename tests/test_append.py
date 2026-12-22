@@ -85,7 +85,7 @@ class AppendTests(unittest.IsolatedAsyncioTestCase):
         await r.propose(0, "", image_block(frame(0), []))
         job = asyncio.create_task(r.plan())
         await started.wait()
-        r.text += "看票价"
+        r.text = "改看航班"
         r.record("未派发旧提议")
         await r.propose(1, "", image_block(frame(1), []))
         release.set()
@@ -98,6 +98,19 @@ class AppendTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("已过期建议", str(after[-2]))
         self.assertIn("未派发旧提议", str(after[-1]))
         self.assertEqual(len(pictures(after)), 2)
+
+    async def test_additive_asr_keeps_advice_as_background(self):
+        r = self.r
+        r.text = "查看附近场次"
+
+        async def delay(*args):
+            r.text += "，还有票价"
+            return "查到了两场"
+
+        r.slow.complete_messages.side_effect = delay
+        await r.plan()
+        self.assertIn("查到了两场", r.guide)
+        self.assertIn("后续条件优先", r.guide)
 
     async def test_cancelled_planning_retains_exact_input_once(self):
         r = self.r
