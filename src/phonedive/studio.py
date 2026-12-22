@@ -495,6 +495,14 @@ class StudioDriver(Android):
                 continue
             protect(rows, "F")
             deadline = getattr(self, "launch_until", None)
+            # A splash may cover a fully drawn home page *after* launch.
+            # The first non-loading frame cannot rule out a late ad.
+            if getattr(self, "voice_browse", False) and skip_control(frame, rows):
+                if not getattr(self, "skip_sent", False):
+                    self.skip_source = frame
+                    return frame
+                if not deadline:
+                    self.launch_until = deadline = time.monotonic() + 4
             if not deadline:
                 return frame
             if not loading_app(frame, rows):
@@ -502,13 +510,6 @@ class StudioDriver(Android):
                 return frame
             if time.monotonic() >= deadline:
                 raise RuntimeError("app launch unconfirmed")
-            if (
-                getattr(self, "voice_browse", False)
-                and not getattr(self, "skip_sent", False)
-                and skip_control(frame, rows)
-            ):
-                self.skip_source = frame
-                return frame
             self.event("launch_wait")
             await asyncio.sleep(0.32)
 

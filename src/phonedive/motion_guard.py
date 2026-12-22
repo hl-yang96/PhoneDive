@@ -21,6 +21,10 @@ def skip_control(frame, rows):
             continue
         if not (
             "广告" in text
+            or any(
+                "跳转至详情页或第三方应用" in "".join(item["text"].split())
+                for item in rows
+            )
             or m[1]
             or m[2]
             or re.search("launchad|startupad|lauchad", frame.window, re.IGNORECASE)

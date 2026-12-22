@@ -59,6 +59,20 @@ class MotionChecks(unittest.IsolatedAsyncioTestCase):
             ImageDraw.Draw(c.image).rectangle(box, fill="black")
             self.assertFalse(changed(a, c, "T 70 580"))
 
+    async def test_late_ad_after_launcher_already_cleared(self):
+        f = sample(1)
+        rows = label("跳过") + label("跳转至详情页或第三方应用", (32, 96, 366, 121))
+        dev = StudioDriver(
+            None, SimpleNamespace(latest=lambda: (1, f.stamp, f.image)), None, Mock()
+        )
+        dev.voice_browse = True
+        dev.audit = asyncio.Future()
+        dev.audit.set_result(rows)
+        dev.launch_until = None
+        with patch("phonedive.studio.Android.observe", AsyncMock(return_value=f)):
+            await dev._launch_observation(False)
+        self.assertIs(dev.skip_source, f)
+
     async def test_actual_pre_dispatch_checks(self):
         a, b, c = sample(1), sample(2, "black"), sample(3, "purple")
         events = []
