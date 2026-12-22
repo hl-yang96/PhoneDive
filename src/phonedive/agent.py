@@ -26,6 +26,7 @@ from .duplex import (
     stream,
 )
 from .guard import ProtectedTarget
+from .motion_guard import remote_band
 from .paging import drag, page
 from .readiness import dim_overlay, placeholders
 from .record import Recording
@@ -400,6 +401,7 @@ class Android:
         self.refresh_idle = False
         self.socket_back = False
         self.low_latency = False
+        self.voice_browse = False
         self.input_after = None
         self.last_skeleton = None
         self.coalesce_fades = False
@@ -631,7 +633,8 @@ class Android:
                 valid = time.monotonic() - f.stamp < ttl and not changed(f, cached, cmd)
                 if valid and cmd.startswith("T "):
                     self.dispatch_frame = cached
-                return valid
+                if valid or not self.voice_browse or not cmd.startswith("T "):
+                    return valid
         try:
             new = await asyncio.to_thread(self.fresh)
         except CaptureTransition:
@@ -720,6 +723,7 @@ class Android:
             ):
                 self.event("page_revalidated")
                 valid = True
+        band = not valid and self.voice_browse and remote_band(f, new, cmd)
         tab = not valid and fixed_tab(f, new, cmd)
         dual = not valid and isolated_banner(f, new, cmd, dual=True)
         header = not valid and isolated_banner(f, new, cmd)
@@ -738,13 +742,13 @@ class Android:
             and self.pending_resume is None
             and not getattr(self, "supervised_cart", False)
             and time.monotonic() - f.stamp < ttl
-            and (label or panel or tab or dual or header)
+            and (label or panel or tab or dual or header or band)
         ):
             # Re-audit even the changed header. No action is sent before
             # confirming the window and body again after this audit.
             rows = await asyncio.to_thread(inspect_screen, new.image, self.tool)
             protect(rows, cmd)
-            if label or panel or dual or tab:
+            if label or panel or dual or tab or band:
                 # Require a text label under the tap in both safety audits.
                 _, x, y = cmd.split()
 
@@ -771,7 +775,9 @@ class Android:
             if (
                 time.monotonic() - f.stamp < ttl
                 and (
-                    static_label_target(f, last, cmd)
+                    remote_band(f, last, cmd)
+                    if band
+                    else static_label_target(f, last, cmd)
                     if label
                     else stable_form(f, last, cmd)
                     if panel
@@ -781,13 +787,17 @@ class Android:
                 )
                 and last.seq >= new.seq
                 and (
-                    static_label_target(new, last, cmd)
+                    remote_band(new, last, cmd)
+                    if band
+                    else static_label_target(new, last, cmd)
                     if label
                     else not changed(new, last, cmd)
                 )
             ):
                 self.event(
-                    "label_revalidated"
+                    "remote_band_revalidated"
+                    if band
+                    else "label_revalidated"
                     if label
                     else "form_revalidated"
                     if panel

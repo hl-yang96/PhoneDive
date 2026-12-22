@@ -16,6 +16,7 @@ from .bailian import DEEPSEEK, Flash, anchors_for_frame
 from .cloud_voice import BailianVoice
 from .continuation import api_key
 from .guard import ProtectedTarget
+from .motion_guard import skip_control
 from .record import Recording
 from .review import _image
 from .runtime import grid
@@ -633,6 +634,7 @@ class Request:
         dev.p.display = await asyncio.to_thread(dev.p.screen_size, dev.size)
         await self.launch(dev)
         self.initial_actions = len(self.actions)
+        dev.voice_browse = not self.args.cart
         dev.launch_until = time.monotonic() + 9
         self.emit("opened")
         dev.apps = (self.pkg,)
@@ -940,6 +942,13 @@ class Request:
                     info += "这是时间表。查阅模式下时间和价格是数据，不是按钮。不要点时间、价格或场次行。要列出所有符合条件的选项，必须翻到时段结束或列表底部，不能只找第一个。"
                 if self.done and self.last in ("W", "F"):
                     info += "指令已经完整，重新按最后的限定条件判断是否有证据，缺项请立刻继续。"
+            skip = (
+                skip_control(f, rows)
+                if getattr(dev, "skip_source", None) is f
+                else None
+            )
+            if skip:
+                info += "当前开屏广告，若确有跳过按钮只输出 K 跳过，否则 W 等待。"
             info += "当前可见标签与中心：" + str(navigation_anchors(f.image, rows))
             if (
                 not self.cart
@@ -960,6 +969,25 @@ class Request:
                 line = "W"
             self.emit("propose", step=i, line=line[:100])
             op = line.split()[0] if line else "W"
+            if skip and op != "X":
+                if op != "K" or line != "K":
+                    await self.wait_update(dev, f)
+                    continue
+                (l, t, r, b), _ = skip
+                self.inflight = (version, "T")
+                attempts += 1
+                try:
+                    ok = await dev.act(f, f"T {(l + r) // 2} {(t + b) // 2}")
+                finally:
+                    self.inflight = None
+                if ok:
+                    dev.skip_source = None
+                    dev.skip_sent = True
+                    self.record("已点跳过广告，等待进入应用")
+                    await self.transition(dev, f)
+                else:
+                    self.record("跳过控件已变化，未点")
+                continue
             if op not in ("X", "F", "W") and meaningful_update(version, self.text):
                 if stale_action(version, self.text, op):
                     self.emit("speech_stale", step=i, op=op)

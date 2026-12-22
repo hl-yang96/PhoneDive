@@ -1,0 +1,95 @@
+"""Narrow exceptions for read-only controls on animated pages."""
+
+import re
+
+from PIL import ImageChops, ImageStat
+
+from .runtime import grid
+from .scan import delta
+
+
+def skip_control(frame, rows):
+    """A single top-corner skip in an ad, never a generic close or onboarding."""
+    w, h = frame.image.size
+    hits = []
+    for row in rows:
+        text = "".join(row["text"].split())
+        m = re.fullmatch(
+            r"(?:(\d{1,2})[sS秒]?[|丨]?)?跳过(?:广告)?(?:[|丨]?(\d{1,2})[sS秒]?)?", text
+        )
+        if not m or not row.get("bounds"):
+            continue
+        if not (
+            "广告" in text
+            or m[1]
+            or m[2]
+            or re.search("launchad|startupad|lauchad", frame.window, re.IGNORECASE)
+        ):
+            continue
+        l, t, r, b = row["bounds"]
+        if (
+            0 <= l < r <= w
+            and r - l <= 0.34 * w
+            and 0.047 * h < t < b < 0.24 * h
+            and b - t < 0.09 * h
+            and (l > 0.63 * w or r < 0.37 * w)
+        ):
+            hits.append(((l, t, r, b), int(m[1] or m[2] or 0)))
+    return hits[0] if len(hits) == 1 else None
+
+
+def same_skip(old, current, prior, rows, x, y):
+    if (
+        not old.window
+        or old.window != current.window
+        or old.image.size != current.image.size
+    ):
+        return False
+    first, second = skip_control(old, prior), skip_control(current, rows)
+    if not first or not second or second[1] > first[1]:
+        return False
+    for (l, t, r, b), _ in (first, second):
+        if not (l + 1 <= x <= r - 1 and t + 1 <= y <= b - 1):
+            return False
+        if abs(x - (l + r) / 2) > max(5, (r - l) * 0.32) or abs(y - (t + b) / 2) > max(
+            4, (b - t) * 0.33
+        ):
+            return False
+    return True
+
+
+def remote_band(a, b, cmd):
+    """One distant strip may animate. Require a stable, textured target row."""
+    if (
+        not cmd.startswith("T ")
+        or not a.window
+        or a.window != b.window
+        or a.image.size != b.image.size
+        or b.seq < a.seq
+        or b.stamp < a.stamp
+    ):
+        return False
+    x, y = map(int, cmd.split()[1:])
+    w, h = a.image.size
+    if not (0 < x < w and 0.06 * h < y < 0.94 * h):
+        return False
+    old, new = grid(a.image), grid(b.image)
+    if delta(old, new) > 0.29:
+        return False
+    moved = [
+        i
+        for i in range(0, 288, 12)
+        if delta(old.crop((0, i, 144, i + 12)), new.crop((0, i, 144, i + 12))) > 0.007
+    ]
+    if moved and (
+        moved[-1] - moved[0] > 84 or moved[0] - 16 <= 288 * y / h <= moved[-1] + 28
+    ):
+        return False
+    region = (0, max(0, y - 36), w, min(h, y + 36))
+    target = a.image.crop(region).convert("RGB")
+    return max(ImageStat.Stat(target).stddev) > 14 and all(
+        hi < 24
+        for _, hi in ImageChops.difference(target, b.image.crop(region).convert("RGB"))
+        .reduce(3)
+        .getextrema()
+    )

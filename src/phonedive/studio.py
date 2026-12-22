@@ -25,6 +25,7 @@ from .agent import (
 from .continuation import Continuation, PlannerContinuation, api_key
 from .device import CACHE, NoFocus, Phone, select, server
 from .duplex import RULE, Frame, run, stable_page_body, stream
+from .motion_guard import same_skip, skip_control
 from .readiness import placeholders
 from .review import check_answer, checked_synthesis
 from .runtime import grid, mask, model_image
@@ -437,6 +438,47 @@ class StudioDriver(Android):
                 return
             last = current.seq
 
+    async def valid(self, f, cmd):
+        if getattr(self, "skip_source", None) is not f:
+            return await super().valid(f, cmd)
+        if (
+            not self.voice_browse
+            or not cmd.startswith("T ")
+            or self.pending_resume
+            or self.supervised_cart
+        ):
+            return False
+        x, y = map(int, cmd.split()[1:])
+        fresh = await asyncio.to_thread(self.fresh)
+        if (
+            fresh.window != f.window
+            or fresh.seq < f.seq
+            or time.monotonic() - f.stamp > 3
+        ):
+            return False
+        rows = await self.inspect_frame(fresh)
+        if not same_skip(f, fresh, await self.audit, rows, x, y):
+            return False
+        await self.check_action(fresh, rows, cmd)
+        if await asyncio.to_thread(self.focus) != f.window:
+            return False
+        last = self.latest()
+        if (
+            last.seq < fresh.seq
+            or last.window != fresh.window
+            or time.monotonic() - fresh.stamp > 0.8
+        ):
+            return False
+        # The numeral may change before re-audit. From audit to touch the
+        # button itself must remain in place, including its immediate border.
+        l, t, r, b = skip_control(fresh, rows)[0]
+        patch = (l - 4, t - 4, r + 4, b + 4)
+        if delta(grid(fresh.image.crop(patch)), grid(last.image.crop(patch))) > 0.01:
+            return False
+        self.dispatch_frame = last
+        self.event("skip_revalidated")
+        return True
+
     async def _launch_observation(self, base):
         # Some apps keep their splash activity for the entire session. Check
         # the visible skip control, not just the Android component name.
@@ -460,6 +502,13 @@ class StudioDriver(Android):
                 return frame
             if time.monotonic() >= deadline:
                 raise RuntimeError("app launch unconfirmed")
+            if (
+                getattr(self, "voice_browse", False)
+                and not getattr(self, "skip_sent", False)
+                and skip_control(frame, rows)
+            ):
+                self.skip_source = frame
+                return frame
             self.event("launch_wait")
             await asyncio.sleep(0.32)
 
