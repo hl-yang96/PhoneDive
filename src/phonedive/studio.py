@@ -32,7 +32,7 @@ from .scan import delta
 from .tracks import Tracks, compatible
 from .video import Video
 from .vision import vision_tool
-from .voice import OPEN, STOP, Voice, target
+from .voice import OPEN, STOP, cloud_enabled, configured_voice, target
 
 MODEL = "gpt-6.1-terra"
 LABELS = {
@@ -752,8 +752,8 @@ class Console:
         result = "未提交任务，请检查麦克风、语音模型和前台应用。"
         try:
             if self.voice is None:
-                self.messages.put_nowait({"status": "加载本地语音模型…"})
-                self.voice = await asyncio.to_thread(Voice)
+                self.messages.put_nowait({"status": "初始化语音识别…"})
+                self.voice = await asyncio.to_thread(configured_voice)
             self.messages.put_nowait(
                 {
                     "status": "正在听，说完自动开始"
@@ -800,7 +800,9 @@ class Console:
                 return
             if launch:
                 await launch
-            if text.startswith(("帮我打开", "打开", "请打开", "请帮我打开")):
+            if candidate or text.startswith(
+                ("帮我打开", "打开", "请打开", "请帮我打开")
+            ):
                 if not candidate:
                     result = "没有识别到允许打开的应用，请核对文字后再试。"
                     return
@@ -1427,12 +1429,12 @@ class Console:
         from .voice import FILES
         from .voice import MODEL as ASR
 
-        if all((CACHE / ASR / name).is_file() for name in FILES):
+        if cloud_enabled() or all((CACHE / ASR / name).is_file() for name in FILES):
             from .live_voice import delta_enabled
 
             await page.evaluate(
-                "([n,d])=>enableVoice(n,true,d)",
-                [len(self.apps), self.api and delta_enabled()],
+                "([n,d,b])=>enableVoice(n,true,d,b)",
+                [len(self.apps), self.api and delta_enabled(), cloud_enabled()],
             )
         await page.bring_to_front()
         tasks = [

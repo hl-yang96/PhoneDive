@@ -12,7 +12,7 @@ from collections import deque
 
 import numpy as np
 
-from .voice import OPEN, RATE, Voice, target
+from .voice import OPEN, RATE, addressed, configured_voice, target
 
 END = re.compile(
     r"^(?:请)?(?:退出|关闭|结束)(?:语音|连续)?(?:对话|会话|监听|语音)(?:模式)?$"
@@ -29,7 +29,7 @@ FOLLOW = re.compile(
 
 
 def classify(text, has_context):
-    text = text.strip(" ，。！？,.!?")
+    text = addressed(text).strip(" ，。！？,.!?")
     if END.fullmatch(text):
         return "end"
     if CANCEL.match(text) or text in ("停", "不对", "不要", "别", "不用了"):
@@ -403,8 +403,8 @@ class LiveSession:
         reason = "连续对话已关闭"
         try:
             if self.c.voice is None:
-                self.emit(status="加载本地语音模型…")
-                self.c.voice = await asyncio.to_thread(Voice)
+                self.emit(status="初始化语音识别…")
+                self.c.voice = await asyncio.to_thread(configured_voice)
             async with contextlib.aclosing(
                 self.c.voice.listen(threading.Event(), live=True)
             ) as stream:

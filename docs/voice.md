@@ -1,6 +1,6 @@
 # Mandarin voice · 普通话语音操作
 
-Optional offline speech recognition on the Mac. The agent still sends the task text and selected phone images to its configured model. The microphone starts only on a button press or shortcut. Escape cancels future work. An already launched app stays open.
+Speech recognition is local by default. Select Bailian explicitly to upload audio. The agent still sends the task text and selected phone images to its configured model. The microphone starts only on a button press or shortcut. Escape cancels future work. An already launched app stays open.
 
 ```bash
 python -m pip install '.[bench,voice]'
@@ -19,7 +19,19 @@ phonedive-studio --package com.douban.frodo --companion com.sankuai.movie
 - 执行中说“停止”或点“打断本轮”，取消后续动作并继续监听。说“结束对话”、点击“结束对话”或按 Esc 关闭麦克风。空闲两分钟、音频断流、验证或任务异常会结束会话。已经发出的触控无法撤回。
 - 语音可直接触发任务，勿在有其他人说话、账号或交易页面使用。没有声纹认证。原始音频不写文件，识别后的文字与所需画面按普通任务发给模型。
 
-## 连续对话如何分轮
+## 可选百炼流式语音
+
+设置环境变量 `DASHSCOPE_API_KEY`（中国内地），不要把密钥提交到仓库。以下两种方式都会实时上传音频到阿里云百炼，按服务端计费。Studio 启动时会标明云端转写。无需下载离线权重。
+
+```bash
+# Silent 1× replay of mono 16 kHz signed PCM16 WAV. Prints private transcripts.
+phonedive-voice bailian-stream --wav sample.wav
+PHONEDIVE_ASR=bailian phonedive-studio --package com.douban.frodo --companion com.sankuai.movie
+```
+
+使用 [DashScope 双工协议](https://help.aliyun.com/zh/model-studio/qwen-audio-asr-streaming-client-events) 和 qwen-audio-3.0-asr-flash-streaming。按 40 ms 发音频，按语句 ID 替换临时转写，不把修订当新词。WAV 和按住说话合并所有句子，等待服务端结束后提交一次。连续对话按云端断句分轮，长指令请用按住说话。断线不提交未完成草稿。云端模式下连续对话也会发送静音和背景声，请在私密环境使用。
+
+## 本地连续对话如何分轮
 
 麦克风输入为 16 kHz 单声道，按 40 毫秒分块。本地自适应能量检测保留约 320 毫秒预录，持续发声约 120 毫秒开启一句，静音约 640 毫秒或持续平稳噪声可结束一句。每句单独创建流式识别状态。检测到停止词时可用中间转写打断。新请求会先取消旧任务并等待它释放手机。默认只提交完整转写，识别“请”“帮我”“打开”等开头和有上下文的追问。提问意图判断采用中文规则，有漏判和误触风险。复杂长句可改用按住说话。
 

@@ -1,4 +1,4 @@
-"""Opt-in streaming speech. Audio stays in process."""
+"""Opt-in streaming speech. Local by default, Bailian by explicit selection."""
 
 import argparse
 import asyncio
@@ -49,12 +49,20 @@ STOP = re.compile(
 OPEN = re.compile(
     r"^(?:请)?(?:帮我)?打开("
     + "|".join(LABELS.values())
-    + r")(?=$|然|帮|看|搜|查|找|去|告|请|给)"
+    + r")(?=$|[，。！？,、\s]|的|然|帮|看|搜|查|找|去|告|请|给)"
 )
 
 
+def addressed(text):
+    return re.sub(
+        r"^(?:哎|嗯|哦|诶|那你|你)[，,。\s]*(?=请|帮我|打开|再|停止|取消|结束|我想)",
+        "",
+        text.strip(),
+    )
+
+
 def target(text, apps):
-    match = OPEN.match(text)
+    match = OPEN.match(addressed(text))
     if not match or STOP.search(text):
         return None
     return next((pkg for pkg in apps if LABELS.get(pkg) == match[1]), None)
@@ -203,18 +211,44 @@ class Voice:
             await asyncio.to_thread(thread.join, 1)
 
 
+def cloud_enabled():
+    name = os.getenv("PHONEDIVE_ASR", "local")
+    if name not in ("local", "bailian"):
+        raise ValueError("PHONEDIVE_ASR must be local or bailian")
+    return name == "bailian"
+
+
+def configured_voice():
+    if cloud_enabled():
+        from .cloud_voice import BailianVoice
+
+        return BailianVoice()
+    return Voice()
+
+
+async def stream_file(path):
+    from .cloud_voice import BailianVoice
+
+    async for kind, text, t in BailianVoice().listen(threading.Event(), wav=path):
+        print(f"{t:.3f} {kind} {text}", flush=True)
+
+
 def main():
     os.umask(0o077)
     p = argparse.ArgumentParser(
-        description="Install local Mandarin speech or check a WAV offline"
+        description="Local setup and check, or upload a WAV in real time with bailian-stream"
     )
-    p.add_argument("command", choices=["setup", "check"])
+    p.add_argument("command", choices=["setup", "check", "bailian-stream"])
     p.add_argument("--archive", type=Path)
     p.add_argument("--wav", type=Path)
     args = p.parse_args()
     if args.command == "setup":
         install(CACHE / MODEL, args.archive)
         print("PhoneDive voice ready")
+    elif args.command == "bailian-stream":
+        if not args.wav:
+            p.error("bailian-stream uploads --wav to DashScope")
+        asyncio.run(stream_file(args.wav))
     elif args.wav:
         for kind, text, seconds in Voice().decode(wav_blocks(args.wav)):
             print(f"{seconds:.2f} {kind} {text}")
