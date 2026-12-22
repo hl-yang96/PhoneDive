@@ -69,3 +69,14 @@ PHONEDIVE_TEST_VOICE_WINDOW=1 python -m unittest discover -s tests -p test_voice
 - 真实小米手机，使用合成音频替代麦克风。第一次屏幕熄灭，未切换。重跑“帮我打开猫眼，查一下明天晚上的电影”，3.27 秒发起切换流程，5.56 秒音频输入结束，6.76 秒检查到猫眼前台。下游电影查询用前台断言替代，未验收排片结果。核对截图发现是开屏广告，随后增加广告等待和超时。另一次“帮我打开豆瓣”4.67 秒确认目标前台，截图可见榜单。数字取自增加广告判定前，包含回放调度，已预载模型。
 - Chrome 中实测点击、按住、松开、Esc 及转写显示，自动化用例另覆核改口、等待和重复动作保护。未在真实麦克风和噪声下对比识别率或端到端延迟。
 - 加入开屏等待后，猫眼曾在切换中短暂无焦点，程序停止，没有误报成功。改成在 12 秒窗口内只等待短暂无焦点、保持对陌生窗口的拦截。复测“帮我打开豆瓣”4.14 秒、“帮我打开猫眼”4.73 秒，核对截图分别为电影榜和热映页。复测时 App 已启动过，不能据此估计冷启动广告耗时。
+
+## Experimental single-request benchmark
+
+`python -m phonedive.speech_run` is a separate Mac benchmark entry point. It streams a single WAV in real time to Bailian, including silence. Two DeepSeek Flash clients handle Android control and concurrent planning. Set `DASHSCOPE_API_KEY` and `DEEPSEEK_API_KEY` privately. With `--terra`, planning uses the configured OpenAI API instead. Visual providers receive screenshots, recognized speech and selected screen text. Use only a device and account you control, with a non-sensitive home screen and the requested icon visible. There is no audio playback.
+
+```bash
+python -m phonedive.speech_run --serial "$SERIAL" --home "$LAUNCHER" \
+  --app com.sankuai.movie --wav request.wav --out "$PRIVATE_NEW_DIRECTORY"
+```
+
+The output contains private recordings and transcripts. Never check it into git. This is an experimental visual agent. The prompts include movie and shopping guidance, without fixed coordinates or a predefined product list. It is not a general safety boundary. Leave basket mode off for read-only trials. The optional Meituan supermarket adapter requires a single allowed app and an explicit `--cart N` cap. It can change a real basket. It checks the latest spoken request, search field, product label, button and confirmation toast. A toast does not establish final quantity or price. Basket state is not persisted across runs. Do not rerun on an uncleared basket. The adapter has only been tested on saved frames so far. No payment or checkout is supported.
