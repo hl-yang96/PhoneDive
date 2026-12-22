@@ -286,3 +286,52 @@ class FlashTests(unittest.IsolatedAsyncioTestCase):
                 self.assertIn(task, body["input"][0]["content"][0]["text"])
         self.assertIn("未见说明", messages[0][-1]["text"])
         self.assertNotIn("未见说明", messages[1][-1]["text"])
+
+    async def test_provider_isolation_and_parallel_transport(self):
+        import json
+
+        from phonedive.bailian import DEEPSEEK
+        from phonedive.catalog import Driver
+
+        for base, model in [
+            ("https://dashscope.aliyuncs.com", DEEPSEEK),
+            ("https://api.deepseek.com", "qwen3.8-flash"),
+            ("https://api.deepseek.com.example.org", DEEPSEEK),
+        ]:
+            with self.assertRaises(ValueError):
+                Flash(base, "test", model, lambda *a, **k: None)
+        actor = Flash(
+            "https://api.deepseek.com", "test", DEEPSEEK, lambda *a, **k: None
+        )
+        actor.preconnect()
+        self.assertFalse(actor.busy)
+        actor.retire(None)
+        await actor.close()
+
+        def respond(request):
+            self.assertEqual(
+                str(request.url), "https://api.deepseek.com/chat/completions"
+            )
+            payload = json.loads(request.content)
+            self.assertEqual(payload["thinking"], {"type": "disabled"})
+            self.assertNotIn("enable_thinking", payload)
+            self.assertNotIn("previous_response_id", payload)
+            return httpx.Response(
+                200,
+                text='data: {"choices":[{"delta":{"content":"N;"},"finish_reason":"stop"}]}\n\n',
+            )
+
+        req = SimpleNamespace(
+            serial=2, frame=SimpleNamespace(image=SimpleNamespace(size=(576, 1280)))
+        )
+        async with httpx.AsyncClient(
+            transport=httpx.MockTransport(respond)
+        ) as actor.client:
+            body = {
+                "input": [{"content": [{"type": "input_text", "text": "public"}]}],
+                "previous_response_id": "other",
+            }
+            self.assertEqual(await anext(actor.tokens(body, req, [])), "N;")
+        for text in ("联系人", "证件要求", "去支付"):
+            with self.assertRaises(RuntimeError):
+                Driver.public_rows([{"text": text}])

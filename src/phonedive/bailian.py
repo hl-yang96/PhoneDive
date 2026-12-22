@@ -1,4 +1,4 @@
-"""Opt-in, read-only Bailian vision actor for controlled public-screen trials.
+"""Opt-in, read-only Bailian and DeepSeek vision actors for controlled public-screen trials.
 
 Use only with sanitized data. A separate client owns the provider credential.
 The OpenAI planner and evidence reviewer are unchanged. This is a benchmark
@@ -13,6 +13,7 @@ import httpx
 
 from .duplex import parse
 
+DEEPSEEK = "deepseek-flash"
 MODELS = {
     "qwen3.5-flash",
     "qwen3.6-flash",
@@ -68,6 +69,16 @@ def command(raw, size):
 
 
 class Flash:
+    # Each request is a standalone HTTP stream. The pool can serve an
+    # independent candidate. Only Tracks.commit is allowed to set parent.
+    busy = False
+
+    def preconnect(self):
+        """The HTTP pool connects lazily on its first authorized request."""
+
+    def retire(self, job):
+        """No stateful socket or response cursor to detach on retirement."""
+
     def __init__(
         self,
         base,
@@ -81,16 +92,22 @@ class Flash:
     ):
         url = urlsplit(base)
         host = url.hostname or ""
+        self.deepseek = model == DEEPSEEK
+        allowed = (
+            host == "api.deepseek.com"
+            if self.deepseek
+            else model in MODELS
+            and (
+                host == "dashscope.aliyuncs.com" or host.endswith(".maas.aliyuncs.com")
+            )
+        )
         if (
             url.scheme != "https"
             or url.netloc != host
             or url.path not in ("", "/")
             or url.query
             or url.fragment
-            or not (
-                host == "dashscope.aliyuncs.com" or host.endswith(".maas.aliyuncs.com")
-            )
-            or model not in MODELS
+            or not allowed
             or not key
         ):
             raise ValueError("Invalid trial configuration")
@@ -101,7 +118,11 @@ class Flash:
         self.client = httpx.AsyncClient(
             headers={"Authorization": "Bearer " + key}, http2=True, timeout=18
         )
-        self.url = base.rstrip("/") + "/compatible-mode/v1/chat/completions"
+        self.url = base.rstrip("/") + (
+            "/chat/completions"
+            if self.deepseek
+            else "/compatible-mode/v1/chat/completions"
+        )
         self.model, self.event = model, event
         self.previous_image = previous_image
         self.parent = None
@@ -141,7 +162,10 @@ class Flash:
             return
         # The general actor also knows compound visits and free-form notes.
         # This single-app benchmark accepts neither. Never advertise them.
-        rule = CATALOG_RULE
+        rule = (
+            CATALOG_RULE
+            + "\n坐标原点左上角，x从左向右、y从上向下，右下角为1000 1000。小图标对准中心。连续列表要看清当前任务所需的最后一行再交接，不反复上下翻页。"
+        )
         # The fallback body carries the full confirmed text history and one
         # current observation. Never send API state, headers or response IDs.
         if len(body["input"]) != 1:
@@ -229,7 +253,11 @@ class Flash:
             "model": self.model,
             "stream": True,
             "stream_options": {"include_usage": True},
-            "enable_thinking": False,
+            **(
+                {"thinking": {"type": "disabled"}}
+                if self.deepseek
+                else {"enable_thinking": False}
+            ),
             "max_tokens": 350,
             "messages": [
                 {"role": "system", "content": rule},
@@ -269,6 +297,13 @@ class Flash:
                         request=request.serial,
                         tokens=bill["prompt_tokens"],
                         output=bill["completion_tokens"],
+                        cached=bill.get(
+                            "prompt_cache_hit_tokens",
+                            (bill.get("prompt_tokens_details") or {}).get(
+                                "cached_tokens"
+                            ),
+                        ),
+                        model=self.model,
                     )
         if not finished:
             raise ConnectionError("stream lost without completion")

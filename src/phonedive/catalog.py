@@ -18,7 +18,7 @@ from unittest.mock import patch
 from phonedive.agent import protect
 from phonedive.record import Recording
 
-from .bailian import MODELS, Flash
+from .bailian import DEEPSEEK, MODELS, Flash
 from .device import Phone, select, server
 from .studio import MODEL, Console, StudioDriver, Video, packages, vision_tool
 
@@ -26,9 +26,8 @@ from .studio import MODEL, Console, StudioDriver, Video, packages, vision_tool
 class Driver(StudioDriver):
     visual_evidence = True
 
-    async def observe(self, base):
-        frame = await super().observe(base)
-        rows = await self.audit
+    @staticmethod
+    def public_rows(rows):
         if any(
             re.search(
                 r"\d[＊*]{3}|联系人|证件要求|去支付|订单详情|用车人|\d{11}",
@@ -37,6 +36,16 @@ class Driver(StudioDriver):
             for r in rows
         ):
             raise RuntimeError("protected action")
+
+    async def inspect_frame(self, frame):
+        rows = await super().inspect_frame(frame)
+        self.public_rows(rows)
+        return rows
+
+    async def observe(self, base):
+        frame = await super().observe(base)
+        rows = await self.audit
+        self.public_rows(rows)
         self.event("observation", seq=frame.seq, app=0)
         return frame
 
@@ -67,8 +76,10 @@ async def trial(args):
     task = args.task.read_text(encoding="utf-8").strip()
     if not task or (args.escalate and model == MODEL):
         raise ValueError("Require task text and a Flash actor for escalation")
-    if model != MODEL and not os.getenv("DASHSCOPE_API_KEY"):
-        raise ValueError("Set DASHSCOPE_API_KEY for the trial")
+    is_ds = model == DEEPSEEK
+    env_key = "DEEPSEEK_API_KEY" if is_ds else "DASHSCOPE_API_KEY"
+    if model != MODEL and not os.getenv(env_key):
+        raise ValueError(f"Set {env_key} for the trial")
     out = args.out
     out.mkdir(mode=0o700, exist_ok=False)
 
@@ -92,8 +103,10 @@ async def trial(args):
             if model == MODEL:
                 return super().make_actor(key)
             return Flash(
-                os.getenv("DASHSCOPE_BASE_URL", "https://dashscope.aliyuncs.com"),
-                os.environ["DASHSCOPE_API_KEY"],
+                "https://api.deepseek.com"
+                if is_ds
+                else os.getenv("DASHSCOPE_BASE_URL", "https://dashscope.aliyuncs.com"),
+                os.environ[env_key],
                 model,
                 self.event,
                 escalate=args.escalate,
@@ -109,7 +122,11 @@ async def trial(args):
         patch.dict(
             os.environ,
             {
-                "PHONEDIVE_ENGINE": "strategy",
+                "PHONEDIVE_ENGINE": "parallel" if args.parallel else "strategy",
+                "PHONEDIVE_STAGE": "3",
+                "PHONEDIVE_PIPELINE": "1" if args.parallel else "0",
+                "PHONEDIVE_BRISK": "1" if args.parallel else "0",
+                "PHONEDIVE_PARALLEL_REVIEW": "1" if args.parallel else "0",
                 "PHONEDIVE_API_SESSION": "1",
                 "PHONEDIVE_PLANNER_MODEL": MODEL,
                 "PHONEDIVE_PLANNER_SESSION": "1",
@@ -133,6 +150,7 @@ async def trial(args):
             log(
                 "start",
                 case="catalog",
+                parallel=args.parallel,
                 mode="phonedive",
                 model=model,
                 escalation=args.escalate,
@@ -151,15 +169,22 @@ async def trial(args):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--parallel",
+        action="store_true",
+        help="Use the stage 3 observer and serial executor",
+    )
     parser.add_argument("--serial", required=True)
     parser.add_argument("--package", required=True)
     parser.add_argument("--task", type=Path, required=True)
     parser.add_argument("--out", type=Path, required=True)
-    parser.add_argument("--actor", choices=sorted(MODELS | {MODEL}), required=True)
+    parser.add_argument(
+        "--actor", choices=sorted(MODELS | {MODEL, DEEPSEEK}), required=True
+    )
     parser.add_argument(
         "--previous-image",
         action="store_true",
-        help="Include the previous committed screen with Bailian. Increases input usage.",
+        help="Include the previous committed screen with the selected Flash provider. Increases input usage.",
     )
     parser.add_argument(
         "--overlap-review",
@@ -184,7 +209,7 @@ def main():
     ):
         parser.error("use --escalate with a positive --navigation-limit")
     if args.previous_image and args.actor == MODEL:
-        parser.error("--previous-image is only for Bailian actors")
+        parser.error("--previous-image is only for Flash actors")
     os.umask(0o077)
     asyncio.run(trial(args))
 
