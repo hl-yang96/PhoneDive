@@ -591,6 +591,47 @@ def compare_times(text, observations):
     return note
 
 
+def outside_start(text, observations, reply):
+    """Flag a reported start, never the end of an overnight event or a rejection."""
+    if (
+        not observations
+        or reply.startswith(("+", "＋"))
+        or re.search("跨[日天]|次日|凌晨|第二天|通宵|结束前|散场前|到达前", text)
+    ):
+        return ""
+    bounds = list(time_bounds(text))
+    if len(bounds) != 1:
+        return ""
+    _, clock, direction = bounds[0]
+    tags = {t.upper() for t in re.findall(r"[A-Za-z]{2,12}", text)}
+    for start, tag, _price in sorted(observations):
+        if (
+            tag not in tags
+            or start == clock
+            or (start > clock) == direction.endswith("后")
+        ):
+            continue
+        for match in re.finditer(r"(?<!\d)" + re.escape(start) + r"(?!\d)", reply):
+            before = reply[: match.start()].rstrip()[-12:]
+            after = reply[match.end() :].lstrip()[:28]
+            # Scope qualifiers to this timestamp. "17:00开场，19:31散场"
+            # still lists the first time as a start.
+            if re.search(
+                r"(?:排除|不含|不算|不计|不考虑|去掉|散场|结束|到达|→|至)(?:时间)?[为是于：: ]*$",
+                before,
+            ):
+                continue
+            if re.match(r"[（(]?(?:散场|到达|结束)", after):
+                continue
+            local = re.split(r"[；;。\n、]|[，,]\s*\d{1,2}[:：]", after, 1)[0]
+            if re.search(
+                "排除|不含|不算|不计|早于|晚于|不考虑|不符|不满足|不在范围", local
+            ):
+                continue
+            return start
+    return ""
+
+
 def questions(text):
     """Reiterate distinct spoken clauses to the reviewer, never infer missing slots."""
     clauses = [v.strip() for v in re.split(r"[。？！?!]+", text) if v.strip()]
@@ -1075,6 +1116,21 @@ class Request:
             reply = await self.slow.complete_messages(messages, -self.serial)
         if not reply:
             raise RuntimeError("missing review")
+        if (
+            not final
+            and not self.cart
+            and outside_start(self.text, self.observed_times, reply)
+        ):
+            # Never promote an inconsistent proposal to confirmed memory.
+            # Keep the observation and log the rejected model output locally.
+            self.emit("guide_out_of_range", text=reply)
+            # A scan can correctly report earlier rows while still looking
+            # for the requested range. Preserve its independent next step.
+            follow = re.search(r"(?:^|[。；\n])\s*(下一步[^\n]+)$", reply)
+            if not follow or outside_start(self.text, self.observed_times, follow[1]):
+                self.guide = ""
+                return ""
+            reply = follow[1]
         self.planner_history.append({"role": "assistant", "content": reply})
         if not final:
             if meaningful_update(source, self.text):
@@ -1134,6 +1190,20 @@ class Request:
         self.emit("review_start")
         self.audit_count += 3 if force else 1
         answer = await self.plan(True)
+        if not self.cart and (
+            invalid := outside_start(self.text, self.observed_times, answer)
+        ):
+            self.emit("review_out_of_range")
+            self.evidence.append(
+                text_block(
+                    f"终审核对反馈：前一答案的{invalid}开场与时间限定不符。仅纠正答案，不操作手机。移除不符合条件的条目，重新计数，保留其他问题的回答。"
+                )
+            )
+            self.audit_count = max(3, self.audit_count)
+            answer = await self.plan(True)
+            if outside_start(self.text, self.observed_times, answer):
+                self.emit("review_unresolved")
+                answer = "时段核对未通过，无法可靠确认符合时间条件的结果。"
         # A planner may emit a draft followed by a separate continuation
         # line. Never publish that draft as a finished answer.
         # Some replies place the continuation inline after a sentence.

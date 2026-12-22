@@ -17,6 +17,7 @@ from phonedive.speech_run import (
     meaningful_update,
     navigation_anchors,
     numeric_evidence,
+    outside_start,
     public_notice,
     questions,
     spoken_boundary,
@@ -175,6 +176,73 @@ class ReplayTests(unittest.IsolatedAsyncioTestCase):
         r.revoked = True
         r.text = "选一家"
         self.assertTrue(r.dispatch_veto())
+
+    def test_start_constraints_are_local_to_a_single_requested_time_and_tag(self):
+        text = "看ABC晚上六点之后"
+        index = {("17:00", "ABC", "127元起"), ("19:50", "ABC", "99元起")}
+        for reply in ("17:00开场，19:31散场", "17:00、19:50", "17:00，19:50已排除"):
+            self.assertEqual(outside_start(text, index, reply), "17:00")
+        for reply in (
+            "17:00→19:31散场（不符，已排除）",
+            "排除17:00",
+            "17:00散场",
+            "结束于17:00",
+            "14:30→17:00",
+            "19:50",
+            "+ 查17:00",
+        ):
+            self.assertFalse(outside_start(text, index, reply), reply)
+        for request in (
+            "看XYZ晚上六点之后",
+            text + "或者次日",
+            text + "或下午四点以前",
+            "ABC晚上六点之前",
+        ):
+            self.assertFalse(outside_start(request, index, "17:00"))
+
+    async def test_outside_rows_cannot_become_planner_facts_but_next_step_survives(
+        self,
+    ):
+        r = Request(SimpleNamespace(cart=None, terra=False), Mock())
+        r.text = "看ABC晚上六点之后"
+        r.observed_times = {("17:00", "ABC", "127元起"), ("19:30", "ABC", "110元起")}
+        r.slow = SimpleNamespace(
+            complete_messages=AsyncMock(
+                side_effect=[
+                    "今晚有17:00场。",
+                    "已见17:00。下一步查更晚的时间。",
+                    "只有19:30场。",
+                ]
+            )
+        )
+        self.assertEqual(await r.plan(), "")
+        self.assertEqual(r.guide, "")
+        self.assertEqual(await r.plan(), "下一步查更晚的时间。")
+        self.assertNotIn(
+            "17:00", str([m for m in r.planner_history if m["role"] == "assistant"])
+        )
+        prefix = str(r.planner_history)
+        self.assertEqual(await r.plan(True), "只有19:30场。")
+        self.assertEqual(str(r.planner_history[:-2]), prefix)
+
+    async def test_review_can_correct_once_without_issuing_an_action(self):
+        import tempfile
+        from pathlib import Path
+
+        for second in ("仅19:30", "两场17:00、19:30"):
+            with tempfile.TemporaryDirectory() as folder:
+                r = Request(SimpleNamespace(cart=None, out=Path(folder)), Mock())
+                r.text = "看ABC晚上六点之后"
+                r.observed_times = {("17:00", "ABC", "127元起")}
+                r.plan = AsyncMock(side_effect=["两场17:00、19:30", second])
+                self.assertTrue(await r.answer())
+                self.assertEqual(r.plan.await_count, 2)
+                self.assertEqual(r.actions, [])
+                answer = (Path(folder) / "answer.txt").read_text()
+                self.assertNotIn("17:00", answer)
+                self.assertIn(
+                    "19:30" if second.startswith("仅") else "核对未通过", answer
+                )
 
     async def test_deadline_in_review_only(self):
         import time
