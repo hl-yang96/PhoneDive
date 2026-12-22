@@ -1,3 +1,4 @@
+import asyncio
 import unittest
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, Mock
@@ -9,6 +10,7 @@ from phonedive.speech_run import (
     Request,
     ScreenReference,
     exit_notice,
+    image_block,
     labeled_target,
     meaningful_update,
     navigation_anchors,
@@ -45,6 +47,27 @@ class ReplayTests(unittest.IsolatedAsyncioTestCase):
         self.assertFalse(questions("有哪几家？"))
         q = questions("最近有啥？换成附近两家。差12.5元吗？")
         self.assertTrue(q.endswith("1. 最近有啥\n2. 换成附近两家\n3. 差12.5元吗"))
+
+    async def test_late_sheet_needs_a_new_observation_before_review(self):
+        r = Request(SimpleNamespace(cart=None), Mock())
+        r.answer = AsyncMock(return_value=True)
+        old = SimpleNamespace(seq=1, image=Image.new("RGB", (100, 200)))
+        arriving = SimpleNamespace(seq=2, image=Image.new("RGB", (100, 200), "white"))
+        current = SimpleNamespace(seq=3, image=Image.new("RGB", (100, 200), "gray"))
+        dev = Mock(stuck_pages=0)
+        dev.latest.return_value = arriving
+        dev.observe = AsyncMock(return_value=current)
+        dev.audit = asyncio.Future()
+        dev.audit.set_result([{"text": "列表", "bounds": (5, 30, 35, 60)}])
+        self.assertTrue(await r.review_observation(dev, old))
+        dev.observe.assert_awaited_once_with(False)
+        self.assertEqual(r.evidence[-1], image_block(current, []))
+        self.assertNotEqual(r.evidence[-1], image_block(arriving, []))
+        dev.latest.return_value = current
+        await r.review_observation(dev, current)
+        self.assertEqual(len(r.evidence), 2)
+        dev.act.assert_not_called()
+        await r.memory.close()
 
     def test_late_speech(self):
         self.assertTrue(meaningful_update("哦，对", "哦，对了，我想看一"))

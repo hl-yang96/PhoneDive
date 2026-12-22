@@ -657,6 +657,11 @@ class Request:
         entering = step >= 0 and not self.app_rules_sent
         if entering:
             content.insert(1, text_block("应用内操作规则：" + self.actor_rules()))
+            content.append(
+                text_block(
+                    "应用已在前台，桌面选择已结束。只输出应用内动作，禁止A或重复打开。已在目标页时无需再点当前标签。"
+                )
+            )
         user = {"role": "user", "content": content}
         messages = self.wire([*self.actor_history, user], "actor")
         self.emit(
@@ -948,6 +953,37 @@ class Request:
             await asyncio.gather(self.advisor, return_exceptions=True)
             self.advisor = None
 
+    async def review_observation(self, dev, prior):
+        """Capture a late-arriving sheet once before review. No new action."""
+        if not self.cart:
+            latest = dev.latest()
+            if (
+                latest.seq > prior.seq
+                and delta(grid(prior.image), grid(latest.image)) > 0.12
+            ):
+                current = await dev.observe(False)
+                rows = await dev.audit
+                protect(rows, "F")
+                if (
+                    current.seq > prior.seq
+                    and delta(grid(prior.image), grid(current.image)) > 0.12
+                ):
+                    image = image_block(current, rows)
+                    fields = numeric_evidence(current.image, rows)
+                    self.extent = timeline_extent(fields) if not dev.stuck_pages else ""
+                    self.evidence.extend(
+                        [
+                            text_block(
+                                "快轨请求终审后界面已更新。先核对这张最新实机图，避免重复操作。可见数值："
+                                + str(fields)
+                            ),
+                            image,
+                        ]
+                    )
+                    self.memory.stage(image)
+                    self.emit("review_refresh", seq=current.seq)
+        return await self.answer()
+
     async def answer(self, force=False):
         await self.retire()
         self.emit("review_start")
@@ -1201,11 +1237,11 @@ class Request:
                         and not self.cart
                     ):
                         self.emit("review_on_final", step=i)
-                        if await self.answer():
+                        if await self.review_observation(dev, f):
                             return
                     continue
                 if was_done and (op == "F" or self.last == "W"):
-                    if await self.answer():
+                    if await self.review_observation(dev, f):
                         return
                 elif not self.cart:
                     await self.wait_update(dev, f)
