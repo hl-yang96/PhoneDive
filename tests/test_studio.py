@@ -201,6 +201,14 @@ class GalleryTest(unittest.IsolatedAsyncioTestCase):
         driver.focus = Mock(return_value=f.window)
         with patch.object(studio, "inspect_screen", return_value=rows) as audit:
             self.assertTrue(await driver.recheck_switch(f, "A 1"))
+            driver.voice_launcher = True
+            driver.v = Mock()
+            driver.v.refresh.return_value = True
+            self.assertTrue(await driver.recheck_switch(f, "A 1"))
+            driver.fresh.assert_called_with(False)
+            driver.v.refresh.return_value = False
+            self.assertTrue(await driver.recheck_switch(f, "A 1"))
+            driver.fresh.assert_called_with(True)
             self.assertFalse(await driver.recheck_switch(f, "T 12 100"))
             audit.return_value = [dict(rows[0], text="搜索结果")]
             self.assertTrue(await driver.recheck_switch(f, "A 1"))

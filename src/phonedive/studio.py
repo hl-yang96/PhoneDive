@@ -224,7 +224,14 @@ class StudioDriver(Android):
             or not 0 <= time.monotonic() - f.stamp < 22
         ):
             return False
-        new = await asyncio.to_thread(self.fresh, True)
+        # A confirmed codec reset is a new capture. Avoid an additional
+        # full-display PNG over USB on the spoken launcher path only.
+        if getattr(self, "voice_launcher", False) and await asyncio.to_thread(
+            self.v.refresh
+        ):
+            new = await asyncio.to_thread(self.fresh, False)
+        else:
+            new = await asyncio.to_thread(self.fresh, True)
         if (
             new.window != f.window
             or new.seq < f.seq

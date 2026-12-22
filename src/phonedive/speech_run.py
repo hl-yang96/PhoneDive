@@ -472,6 +472,12 @@ class Request:
                 await self.changed.wait()
             if len(self.text) < 4:
                 raise RuntimeError("no request")
+            # A partial verb has no destination. A model seeing the launcher
+            # cannot resolve it any earlier than ASR.
+            if not self.done and re.fullmatch(r"(?:请)?(?:帮我)?打开", compact(self.text)):
+                self.changed.clear()
+                await self.changed.wait()
+                continue
             # A long pause or a failed freshness check invalidates the old
             # launcher observation. Never reuse an expired tap or its OCR.
             if frame is None or time.monotonic() - frame.stamp >= 15:
@@ -486,9 +492,11 @@ class Request:
                 # resolved component, foreground, new audit and speech veto.
                 dev.apps = (dev.p.package, package)
                 self.launching = package
+                dev.voice_launcher = True
                 try:
                     ok = await dev.act(frame, "A 1")
                 finally:
+                    dev.voice_launcher = False
                     self.launching = None
                 if ok:
                     self.pkg = package
