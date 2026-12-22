@@ -224,14 +224,19 @@ def displaced_title(line, rows, prior_titles, size):
         return True
     if any(label_hits(rows, parts[3], size)):
         return False  # labeled_target checks current bounds and ambiguity.
-    # OCR can merge a rank, punctuation or edition suffix into the title.
-    # In that case require the proposed point to be on the current text.
+    # OCR can merge ranks and edition suffixes or shift a box by a few
+    # pixels. A point on a different row is a conflict. Whitespace beside
+    # a still-visible title is left to the existing target checks.
     x, y = (int(v) * d / 1000 for v, d in zip(parts[1:3], size))
-    return not any(
-        word in compact(row["text"]) and l <= x <= r and t <= y <= b
-        for row in rows
-        for l, t, r, b in [row["bounds"]]
-    )
+    present = False
+    for row in rows:
+        label = compact(row["text"])
+        l, t, r, b = row["bounds"]
+        if word in label:
+            present = True
+        elif len(label) >= 2 and l <= x <= r and t <= y <= b:
+            return True
+    return not present
 
 
 def labeled_target(line, rows, size):

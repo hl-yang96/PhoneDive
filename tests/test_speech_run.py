@@ -604,6 +604,12 @@ class ContinuousBrowseTests(unittest.TestCase):
             displaced_title(cmd.replace("610", "825"), rows, old, (1000, 1000))
         )
 
+    def test_merged_title_boundary_is_not_a_different_row(self):
+        rows = [{"text": "3秋日旅行", "bounds": (40, 460, 190, 480)}]
+        self.assertFalse(
+            displaced_title("T 90 459 秋日旅行", rows, ["秋日旅行"], (1000, 1000))
+        )
+
     def test_page_progress_is_not_a_repeated_tap(self):
         r = Request(SimpleNamespace(cart=None), Mock())
         dev = SimpleNamespace(stuck_pages=0)
