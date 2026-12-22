@@ -9,7 +9,7 @@ from unittest.mock import AsyncMock, Mock
 from PIL import Image
 
 from phonedive.duplex import Frame
-from phonedive.speech_run import Request, spoken_launch
+from phonedive.speech_run import Request, launcher_apps
 
 MOVIE = "com.sankuai.movie"
 TRIP = "ctrip.android.view"
@@ -19,35 +19,52 @@ class VoiceLaunchTests(unittest.IsolatedAsyncioTestCase):
     def setUp(self):
         self.req = Request(SimpleNamespace(app=[MOVIE, TRIP], cart=0), Mock())
         self.req.text = "帮我打开猫眼"
-        self.req.propose = AsyncMock(return_value="W")
+        self.req.propose = AsyncMock(return_value="A 猫眼")
         self.frame = Frame(1, time.monotonic(), Image.new("RGB", (100, 200)), "home")
         self.dev = Mock(size=(100, 200))
+        self.dev.p.adb.return_value = f"3 activities found:\n    {MOVIE}/.Movie\n    {TRIP}/.Trip\n    com.secret/.Private".encode()
         self.dev.observe = AsyncMock(return_value=self.frame)
         self.dev.act = AsyncMock(return_value=True)
         self.dev.audit = asyncio.Future()
         self.dev.audit.set_result([{"text": "猫眼", "bounds": (5, 60, 15, 70)}])
 
-    def test_allowlist_and_intent_boundaries(self):
-        for text in [
-            "不要打开猫眼",
-            "帮我打开猫眼还是携程",
-            "想看猫眼",
-            "请打开美团",
-            "打开猫眼，改成携程",
-            "打开猫眼石",
-        ]:
-            self.assertIsNone(spoken_launch(text, self.req.args.app), text)
+    def test_allowlist_intersection(self):
         self.assertEqual(
-            spoken_launch("嗯，帮我打开 猫 眼，看看电影", self.req.args.app), MOVIE
+            launcher_apps(self.dev.p, [TRIP, "com.sankuai.meituan", TRIP]), (TRIP,)
         )
-        self.assertEqual(spoken_launch("打开携程旅行", self.req.args.app), TRIP)
 
-    async def test_no_wait_for_end_and_no_model_call(self):
-        await self.req.launch(self.dev)
-        self.req.propose.assert_not_awaited()
-        self.dev.act.assert_awaited_once_with(self.frame, "A 1")
-        self.assertEqual(self.dev.apps[1], MOVIE)
-        self.assertEqual(self.req.pkg, MOVIE)
+    async def test_explicit_and_implicit_requests_always_use_a_model(self):
+        for spoken, choice in (
+            ("帮我打开猫眼", "猫眼"),
+            ("帮我查下明天的航班", "携程"),
+        ):
+            self.req.text = spoken
+            self.req.propose.return_value = "A " + choice
+            await self.req.launch(self.dev)
+            self.req.propose.assert_awaited_once()
+            step, prompt, image = self.req.propose.await_args.args
+            self.assertEqual(step, -1)
+            self.assertIn("猫眼、携程", prompt)
+            self.assertNotIn("com.secret", prompt)
+            self.assertEqual(image["type"], "image_url")
+            self.dev.act.assert_awaited_once_with(self.frame, "A 1")
+            self.assertEqual(self.req.pkg, MOVIE if choice == "猫眼" else TRIP)
+            self.req.propose.reset_mock()
+            self.dev.act.reset_mock()
+
+    async def test_wait_or_unknown_target_never_launches_even_for_literal_name(self):
+        self.req.done = True
+        for raw in (
+            "W",
+            "A 美团",
+            "A 猫眼\nA 携程",
+            "T 100 290 猫眼",
+            "A com.secret/.Main",
+        ):
+            self.req.propose.return_value = raw
+            with self.assertRaisesRegex(RuntimeError, "unconfirmed app"):
+                await self.req.launch(self.dev)
+        self.dev.act.assert_not_called()
 
     async def test_dispatch_rechecks_latest_asr(self):
         async def change(frame, cmd):
@@ -60,6 +77,7 @@ class VoiceLaunchTests(unittest.IsolatedAsyncioTestCase):
             self.assertTrue(self.req.dispatch_veto())
             return False
 
+        self.req.propose.side_effect = ["A 猫眼", "A 携程"]
         self.dev.act.side_effect = change
         await self.req.launch(self.dev)
         self.assertEqual(self.dev.act.await_count, 2)
@@ -78,7 +96,7 @@ class VoiceLaunchTests(unittest.IsolatedAsyncioTestCase):
             await self.req.launch(self.dev)
         self.dev.act.assert_awaited_once()
 
-    async def test_model_tap_handles_delimiter_and_recaptures_old_home(self):
+    async def test_model_launch_handles_delimiter_and_recaptures_old_home(self):
         self.req.text = "请帮我查一下"
         self.req.done = True
         prior = Frame(0, time.monotonic() - 30, self.frame.image, "home")
@@ -88,9 +106,9 @@ class VoiceLaunchTests(unittest.IsolatedAsyncioTestCase):
             if self.req.text == "请帮我查一下":
                 self.req.text += "猫眼热映"
                 return "W"
-            return "T 100 290 猫眼；"
+            return "A 猫眼；"
 
         self.req.propose.side_effect = propose
         await self.req.launch(self.dev)
-        self.dev.act.assert_awaited_once_with(self.frame, "T 10 58")
+        self.dev.act.assert_awaited_once_with(self.frame, "A 1")
         self.assertEqual(self.req.pkg, MOVIE)
