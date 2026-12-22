@@ -141,7 +141,7 @@ class StudioTest(unittest.IsolatedAsyncioTestCase):
             self.assertFalse(await c.propose_launch("打开日历", "api"))
             flash.assert_not_called()
             stub = flash.return_value.complete_messages = AsyncMock(
-                side_effect=["W", "A 0", "A 1; T 30 40", TimeoutError(), "A 1"]
+                side_effect=["W", "A 时钟", "A 日历; T 30 40", TimeoutError(), "A 日历"]
             )
             with patch.dict("os.environ", DEEPSEEK_API_KEY="test"):
                 self.assertIsNone(await c.propose_launch("帮我查一下明早", "api"))
@@ -161,8 +161,31 @@ class StudioTest(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(
                 messages[-1], {"role": "user", "content": "帮我看看国庆是星期几"}
             )
-            self.assertIn("A 0 时钟、A 1 日历", messages[0]["content"])
+            self.assertIn("时钟、日历", messages[0]["content"])
             self.assertNotIn("私有应用", str(messages))
+
+    async def test_flash_launch_grants_are_order_independent_and_unambiguous(self):
+        from unittest.mock import patch
+
+        c = self.c
+        c.p.package = "com.miui.home"
+        c.ready = c.flash_launch = True
+        c.open_app = AsyncMock()
+        c.app_names = {"a.first": "影院", "b.second": "书评"}
+        c.p.adb.return_value = b"a.first/.Movie\nb.second/.Read"
+        c.router = Mock()
+        choose = c.router.complete_messages = AsyncMock(return_value="A 书评")
+        with patch.dict("os.environ", DEEPSEEK_API_KEY="test"):
+            for a, b in [("a.first", "b.second"), ("b.second", "a.first")]:
+                c.apps = (c.p.package, a, b)
+                self.assertTrue(await c.propose_launch("文学榜单有哪些书", "api"))
+                c.open_app.assert_awaited_with("b.second")
+            choose.return_value = "A 1"
+            self.assertFalse(await c.propose_launch("文学榜单有哪些书", "api"))
+            c.app_names["a.first"] = "书评"
+            self.assertFalse(await c.propose_launch("文学榜单有哪些书", "api"))
+            self.assertEqual(choose.await_count, 3)
+            self.assertEqual(c.open_app.await_count, 2)
 
     async def test_early_model_chooses_by_capability_among_installed_grants(self):
         from unittest.mock import patch
