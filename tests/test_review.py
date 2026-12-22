@@ -10,6 +10,22 @@ from phonedive.review import check_answer
 
 
 class ReviewTest(unittest.IsolatedAsyncioTestCase):
+    def test_short_labels_from_visible_rows_only(self):
+        from phonedive.review import list_labels
+
+        image = Image.new("RGB", (520, 1200))
+        rows = [
+            {"bounds": [30, 300, 120, 329], "text": "星空"},
+            {"bounds": [30, 320, 120, 353], "text": "星空"},
+            {"bounds": [30, 12, 120, 45], "text": "状态栏"},
+            {"bounds": [30, 320, 120, 333], "text": "小字"},
+            {"bounds": [30, 320, 120, 353], "text": "电话123"},
+        ]
+        self.assertEqual(list_labels(image, rows), ("星空",))
+        for key in ("phonedive_hidden", "phonedive_extract"):
+            image.info = {key: ()}
+            self.assertEqual(list_labels(image, rows), ())
+
     async def test_extraction_keeps_evidence_and_requires_independent_approval(self):
         from phonedive.review import InvalidFormat, checked_synthesis
 

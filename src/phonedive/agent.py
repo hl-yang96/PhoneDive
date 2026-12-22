@@ -487,6 +487,14 @@ class Android:
         audited = audit_observation(
             f.image, rows, allow_extract=self.exit_only_allowed(f) is True
         )
+        if (
+            self.scroll_only is True
+            and audited is rows
+            and os.getenv("PHONEDIVE_LIST_WRITER") == "1"
+        ):
+            from .review import list_labels
+
+            f.image.info["phonedive_labels"] = list_labels(f.image, rows)
         if audited is not rows:
             self.audit = asyncio.get_running_loop().create_future()
             self.audit.set_result(audited)
