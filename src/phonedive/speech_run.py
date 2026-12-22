@@ -13,6 +13,7 @@ from pathlib import Path
 import httpx
 
 from .agent import protect, reject_private_form
+from .app_inventory import NAME, PACKAGE, session_labels
 from .bailian import DEEPSEEK, Flash, anchors_for_frame
 from .cloud_voice import BailianVoice
 from .continuation import api_key
@@ -150,25 +151,25 @@ def label_hits(rows, word, size):
         yield round(500 * (l + r) / w), round(500 * (t + b) / h)
 
 
-def app_catalog(specs):
+def app_catalog(specs, labels=None):
     """Accept known packages or explicit, unambiguous package=label grants."""
     result = {}
     reserved = {compact(name): pkg for pkg, name in LABELS.items()}
     for spec in specs:
         pkg, sep, name = spec.partition("=")
         if not sep:
-            name = LABELS.get(pkg, "")
+            name = LABELS.get(pkg) or (labels or {}).get(pkg, "")
         label = compact(name)
         if (
-            not re.fullmatch(r"[A-Za-z][A-Za-z0-9_]*(?:[.][A-Za-z][A-Za-z0-9_]*)+", pkg)
-            or not re.fullmatch(r"[一-龥A-Za-z0-9_·.+-]{1,48}", name)
+            not PACKAGE.fullmatch(pkg)
+            or not NAME.fullmatch(name)
             or not label
             or (pkg in LABELS and name != LABELS[pkg])
             or (pkg in result and result[pkg] != name)
             or reserved.get(label, pkg) != pkg
         ):
             raise ValueError(
-                "Use a known package or a unique package=label (no spaces)"
+                "Could not resolve a unique app. Check phonedive apps or use package=label (no spaces)"
             )
         result[pkg] = name
         reserved[label] = pkg
@@ -889,6 +890,12 @@ class Request:
                     "应用已在前台，桌面选择已结束。只输出应用内动作，禁止A或重复打开。已在目标页时无需再点当前标签。"
                 )
             )
+        if step < 0:
+            content.append(
+                text_block(
+                    "只按本轮候选原名选择，桌面上其他图标不可选。指定应用不在候选中时只输出W，不能改选同类应用。"
+                )
+            )
         user = {"role": "user", "content": content}
         messages = self.wire([*self.actor_history, user], "actor")
         self.emit(
@@ -948,7 +955,7 @@ class Request:
         return stale_action(source, self.text, op)
 
     async def launch(self, dev):
-        catalog = app_catalog(self.args.app)
+        catalog = app_catalog(self.args.app, getattr(self.args, "display_names", None))
         apps = await asyncio.to_thread(launcher_apps, dev.p, catalog)
         if not apps:
             raise RuntimeError("no launchable apps")
@@ -1727,16 +1734,26 @@ async def run(args):
             "Basket mode requires a single supported supermarket host and a 1–12 item limit"
         )
 
-    app_catalog(args.app)  # Fail before recording or streaming audio.
+    packages = [spec.partition("=")[0] for spec in args.app]
+    if not all(PACKAGE.fullmatch(pkg) for pkg in packages):
+        raise ValueError("Invalid package name")
     args.out.mkdir(mode=0o700)
     phone = Phone(args.serial, args.home)
     tool = vision_tool()
-    with (
-        phone.lease(),
-        Video(
-            phone.serial, server(), size=1280, control=True, stay_awake=True
-        ) as video,
-    ):
+    with phone.lease():
+        # Name lookup is cold-start work, never a round trip per speech update.
+        started = time.monotonic()
+        labels = session_labels(phone, [spec for spec in args.app if "=" not in spec])
+        app_catalog(args.app, labels)
+        args.display_names = labels
+        lookup_ms = round((time.monotonic() - started) * 1000)
+        await run_prepared(args, phone, tool, lookup_ms)
+
+
+async def run_prepared(args, phone, tool, lookup_ms):
+    with Video(
+        phone.serial, server(), size=1280, control=True, stay_awake=True
+    ) as video:
         phone.check()
         inspect_screen(video.latest()[2], tool)
         with (
@@ -1760,6 +1777,7 @@ async def run(args):
 
             emit(
                 "start",
+                catalog_setup_ms=lookup_ms,
                 planner=MODEL if args.terra else DEEPSEEK,
                 model=DEEPSEEK,
                 clock=time.strftime("%F %T"),
@@ -1781,7 +1799,7 @@ if __name__ == "__main__":
         action="append",
         required=True,
         metavar="PACKAGE[=LABEL]",
-        help="Allow a launcher package, repeat to let the model choose. Supply a unique name for unknown packages.",
+        help="Allow a launcher package, repeat to let the model choose. Use Android display names by default or supply a unique label.",
     )
     p.add_argument("--out", type=Path, required=True)
     p.add_argument("--wav", type=Path, required=True)

@@ -61,6 +61,14 @@ def main():
         if args.command == "setup":
             print(server(True))
             return
+        if args.command == "apps":
+            from .app_inventory import inventory
+
+            phone = Phone(select(args.serial), "")
+            with phone.lease():
+                for pkg, label in sorted(inventory(phone).items()):
+                    print(f"{label}\t{pkg}")
+            return
         if args.command == "doctor":
             server()
             select(args.serial)

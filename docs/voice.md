@@ -11,6 +11,8 @@ phonedive-studio --package com.douban.frodo --companion com.sankuai.movie
 
 首次安装从 [sherpa-onnx 上游](https://github.com/k2-fsa/sherpa-onnx/releases/tag/asr-models)下载普通话 Zipformer 2025-06-30 模型，约 567 MiB，校验 SHA-256 后只提取模型和词表。也可用 `phonedive-voice setup --archive FILE` 离线安装。模型权重单独下载，请查阅[上游模型](https://huggingface.co/yuekai/icefall-asr-multi-zh-hans-zipformer-large)的使用条件。
 
+用 `phonedive apps` 在本机查看可启动的应用名和包名。多台设备时指定 `--serial`。清单只输出到本机终端，建议别把它贴到公开日志。授权哪些应用仍由你指定。多应用 Studio 和独立语音测试遇到未收录的包名，会在录音前通过已校验的 scrcpy 服务查询一次设备名称。启动阶段耗时单独计算。应用名仅用作候选标签，不能授予权限。重名或读不到名称时，Studio 退回包名，独立语音测试可显式传入不同标签。启动前仍会检查实际可用的入口。程序不会按“机票”“电影”等关键词替你挑选应用。
+
 先解锁设备、手动打开指定应用的公开页面，并允许终端或启动器访问 Mac 麦克风。首次等“正在听”再说话。
 
 - 点“说一句”说一句，检测到停顿自动提交，也可点“结束并执行”。按住 Ctrl + 空格说话时，松开才提交。系统输入法占用快捷键时用按钮。最长 60 秒，长停顿可能截断任务。
@@ -80,7 +82,7 @@ python -m phonedive.speech_run --serial "$SERIAL" --home "$LAUNCHER" \
   --app com.sankuai.movie --app com.douban.frodo --wav request.wav --out "$PRIVATE_NEW_DIRECTORY"
 ```
 
-Repeat `--app` to grant a choice of apps. Use a [known package](../src/phonedive/voice.py) or supply your own installed app as `--app org.example.calendar=日历` with a unique short label without spaces. Confirm that the package belongs to the intended app. Avoid sensitive apps. The local launcher query filters these grants. The model sees the current screen and the names of allowed, launchable candidates. Other icons may still appear in the screenshot. It may choose an app from the request alone, or wait for clarification. Only a single authorized launch is available per request. The current speech benchmark has a 120-second timeout.
+Repeat `--app` to grant a choice of apps. Run `phonedive apps` locally to find a package. Android labels are resolved before recording for packages outside the [built-in list](../src/phonedive/voice.py). You can also label an unknown package as `--app org.example.calendar=日历` with a unique short label without spaces. Confirm that the package belongs to the intended app. Avoid sensitive apps. The local launcher query filters these grants. The model sees the current screen and the names of allowed, launchable candidates. Other icons may still appear in the screenshot. It may choose an app from the request alone, or wait for clarification. Only a single authorized launch is available per request. The current speech benchmark has a 120-second timeout.
 
 The output contains private recordings and transcripts. Never check it into git. This is an experimental visual agent. The prompts include movie and shopping guidance, without fixed coordinates or a predefined product list. It is not a general safety boundary. Leave basket mode off for read-only trials. The optional Meituan supermarket adapter requires a single allowed app and an explicit `--cart N` cap. It can change a real basket. It checks the latest spoken request, search field, product label, button and confirmation toast. A toast does not establish final quantity or price. Basket state is not persisted across runs. Do not rerun on an uncleared basket. The adapter has only been tested on saved frames so far. No payment or checkout is supported.
 

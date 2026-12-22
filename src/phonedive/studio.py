@@ -22,6 +22,7 @@ from .agent import (
     protect,
     shield_suggestions,
 )
+from .app_inventory import session_labels
 from .continuation import Continuation, PlannerContinuation, api_key
 from .device import CACHE, NoFocus, PermissionOverlay, Phone, select, server
 from .duplex import RULE, Frame, run, stable_page_body, stream
@@ -197,7 +198,8 @@ def session_apps(phone, grants):
     return tuple(p for p in grants if p == phone.package or p in available)
 
 
-def navigation(apps, current):
+def navigation(apps, current, names=None):
+    names = APP_NAMES if names is None else names
     if len(apps) < 2:
         return ""
     return (
@@ -205,8 +207,7 @@ def navigation(apps, current):
         + current
         + ". Switch with "
         + " or ".join(
-            f"A {i}; for {pkg} ({APP_NAMES.get(pkg, pkg)})"
-            for i, pkg in enumerate(apps)
+            f"A {i}; for {pkg} ({names.get(pkg, pkg)})" for i, pkg in enumerate(apps)
         )
         + ". Choose an app using the task and the current screen. When no app is named, choose the best fit. "
         "If the user explicitly names an unavailable app or the goal is unclear, stop and report the gap. "
@@ -638,6 +639,7 @@ class Console:
 
     def __init__(self, p, v, page, tool, companion=None):
         self.apps = packages(p.package, companion)
+        self.app_names = APP_NAMES
         self.steps = 100
         self.timeout = 1200
         self.driver_class = StudioDriver
@@ -816,7 +818,7 @@ class Console:
         if not available or (expected and expected not in available):
             return False
         options = "、".join(
-            f"A {i} {APP_NAMES.get(p, p)}" for i, p in enumerate(available)
+            f"A {i} {self.app_names.get(p, p)}" for i, p in enumerate(available)
         )
         body = {
             "model": MODEL,
@@ -826,7 +828,7 @@ class Console:
             "instructions": "根据正在补充的语音判断是否现在需要切换应用。允许的候选为"
             + options
             + "。当前应用为"
-            + APP_NAMES.get(self.p.package, self.p.package)
+            + self.app_names.get(self.p.package, self.p.package)
             + "。明确指定应用时必须尊重指定。也可只说查询目标，无需说打开。仅当查询对象明确、当前应用不能满足且另有唯一明确适合的候选时，才按用途切换。缺少查询对象、指代当前画面、名称不完整、指定应用不可用、多个适合、有歧义、条件未定、改口或非只读任务，只返回W。只返回W或A 空格 序号，例如A 0。",
             "input": text,
         }
@@ -1125,7 +1127,7 @@ class Console:
                 if len(dev.apps) < 2:
                     query += (
                         "\nOnly the current app is available: "
-                        + APP_NAMES.get(self.p.package, self.p.package)
+                        + self.app_names.get(self.p.package, self.p.package)
                         + ". If another app is required, report it unavailable."
                     )
             else:
@@ -1243,7 +1245,7 @@ class Console:
                     dev.page_backend = "bounded"
 
                 def plan(im, h, b, request=None):
-                    task = query + navigation(dev.apps, self.p.package)
+                    task = query + navigation(dev.apps, self.p.package, self.app_names)
                     if mode == "cli":
                         self.pending = im
                         return cli_turn(im, task, h, deep, self.recent)
@@ -1256,7 +1258,9 @@ class Console:
                         h,
                         b,
                         navigation=navigation(
-                            dev.apps, "see current turn" if request else self.p.package
+                            dev.apps,
+                            "see current turn" if request else self.p.package,
+                            self.app_names,
                         ),
                         request=request,
                         supervised_cart=dev.supervised_cart,
@@ -1646,6 +1650,12 @@ class Console:
 async def launch(p, tool, companion=None):
     from playwright.async_api import Error, async_playwright
 
+    grants = packages(p.package, companion)
+    names = (
+        await asyncio.to_thread(session_labels, p, grants)
+        if len(grants) > 1
+        else APP_NAMES
+    )
     async with async_playwright() as pw:
         browser = await pw.chromium.launch(
             channel="chrome",
@@ -1664,7 +1674,9 @@ async def launch(p, tool, companion=None):
             with Video(
                 p.serial, server(), size=1280, control=True, stay_awake=True
             ) as v:
-                await Console(p, v, page, tool, companion).serve()
+                console = Console(p, v, page, tool, companion)
+                console.app_names = names
+                await console.serve()
         except Error:
             if browser.is_connected() and (page is None or not page.is_closed()):
                 raise
