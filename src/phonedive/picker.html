@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>PhoneDive · 选择应用</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#10161c;color:#f2f6f7;font:15px/1.6 -apple-system,"PingFang SC",sans-serif;color-scheme:dark}
+main{width:min(800px,94%);height:100dvh;margin:auto;display:flex;flex-direction:column;padding:5vh 0 4vh;gap:16px}
+header,footer,label{display:flex;align-items:center;gap:12px}
+header,footer{justify-content:space-between}
+header{color:#73f2ce;font-weight:650;letter-spacing:-.4px;font-size:20px}
+h1,p{margin:0}h1{font-size:26px;font-weight:600}
+p,small,output{color:#a4b6c4;font-size:14px}small{font-weight:400}
+input,button{font:inherit;border-radius:10px}
+#search{width:100%;padding:12px 16px;border:1px solid #43505b;background:#1a242e}
+#choices{min-height:0;overflow:auto;flex:1}
+label{padding:12px 16px;cursor:pointer;border-bottom:1px solid #28323b}
+label:hover{background:#192129}
+input[type=checkbox]{accent-color:#73f2ce;width:18px;height:18px;flex:none}
+span,code{overflow-wrap:anywhere}code{color:#a4b6c4;margin-left:auto;font-size:12px}
+button{background:#73f2ce;color:#09211b;font-weight:650;padding:10px 18px;cursor:pointer;border:0}
+button:disabled{opacity:.45;cursor:default}
+:focus-visible{outline:2px solid #73f2ce;outline-offset:-2px}
+[hidden]{display:none}
+@media(max-width:540px){code{max-width:42%}main{padding:18px 0;gap:10px}h1{font-size:21px}}
+</style>
+<main>
+<header>PhoneDive <small>本次会话 · 最多选 7 个</small></header>
+<section><h1>让模型从哪些应用里选？</h1>
+<p id="current"></p>
+<p>应用清单仅在本机展示。任务开始后，模型会收到可用应用信息和选取的画面，桌面上的其他图标也可能可见。</p></section>
+<input id="search" type="search" placeholder="搜索应用名或包名" aria-label="搜索应用名或包名" autocomplete="off">
+<div id="choices" role="group" aria-label="可启动的应用"></div>
+<footer><output id="count"></output><button id="confirm" disabled>进入 Studio →</button></footer>
+</main>
+<script>
+function pick({current,apps}) {
+  const list=document.getElementById('choices'), search=document.getElementById('search')
+  const confirm=document.getElementById('confirm'), count=document.getElementById('count')
+  document.getElementById('current').textContent=current
+  const boxes=apps.map(([pkg,name])=>{
+    const row=document.createElement('label'), box=document.createElement('input')
+    const title=document.createElement('span'), code=document.createElement('code')
+    box.type='checkbox'; box.value=pkg; title.textContent=name; code.textContent=pkg
+    row.append(box,title,code);list.append(row)
+    return box
+  })
+  const selected=()=>boxes.filter(b=>b.checked).map(b=>b.value)
+  function update(){
+    const n=selected().length
+    for(const b of boxes) b.disabled=!b.checked && n>=7
+    count.textContent='已选 '+n+' / 7'
+    confirm.disabled=n===0 || n>7
+  }
+  list.onchange=update
+  search.oninput=()=>{
+    const q=search.value.trim().toLowerCase()
+    for(const b of boxes) b.parentElement.hidden=!b.parentElement.textContent.toLowerCase().includes(q)
+  }
+  update();search.focus()
+  return new Promise(resolve=>{confirm.onclick=()=>resolve(selected())})
+}
+</script>
+</html>

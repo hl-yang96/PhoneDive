@@ -68,15 +68,16 @@ def inventory(phone):
     return {p: names[p] for p in launcher_apps(phone, names)}
 
 
-def session_labels(phone, grants):
+def session_labels(phone, grants, *, found=None):
     """Resolve only missing names, once before audio capture. Keep grants separate."""
     names = {p: LABELS[p] for p in grants if p in LABELS}
     if len(names) == len(grants):
         return names
-    try:
-        found = device_labels(phone)
-    except (OSError, RuntimeError, subprocess.SubprocessError):
-        return names
+    if found is None:
+        try:
+            found = device_labels(phone)
+        except (OSError, RuntimeError, subprocess.SubprocessError):
+            return names
     reserved = {label_key(label) for label in LABELS.values()}
     missing = {p: found[p] for p in grants if p not in names and p in found}
     keys = [label_key(n) for n in missing.values()]

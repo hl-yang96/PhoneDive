@@ -95,3 +95,80 @@ class InventoryTests(unittest.TestCase):
             app_catalog(grants, session_labels(Mock(), grants))
         device.side_effect = OSError("offline")
         self.assertEqual(session_labels(Mock(), ["a.app"]), {})
+
+
+class PickerTests(unittest.IsolatedAsyncioTestCase):
+    async def test_picker_shares_only_selected_names_with_agent(self):
+        from unittest.mock import AsyncMock
+
+        from phonedive.studio import pick_apps
+
+        page = AsyncMock()
+        phone = Mock(package="com.miui.home")
+        page.evaluate.return_value = ["a.clock", "b.calendar"]
+        with (
+            patch(
+                "phonedive.studio.inventory",
+                return_value={
+                    "com.miui.home": "桌面",
+                    "a.clock": "时钟",
+                    "b.calendar": "日历",
+                    "c.private": "其他",
+                    "com.android.settings": "设置",
+                },
+            ),
+            patch("phonedive.app_inventory.device_labels") as read,
+        ):
+            apps, names = await pick_apps(page, phone)
+            read.assert_not_called()
+            self.assertEqual(
+                names,
+                {"com.miui.home": "安卓桌面", "a.clock": "时钟", "b.calendar": "日历"},
+            )
+            self.assertNotIn(
+                "com.android.settings", dict(page.evaluate.await_args.args[1]["apps"])
+            )
+            prompt = navigation((phone.package, *apps), phone.package, names)
+            self.assertIn("A 1; for a.clock (时钟)", prompt)
+            self.assertNotIn("A 0;", prompt)
+            self.assertNotIn("c.private", prompt)
+            for bad in (
+                [],
+                ["bad.app"],
+                ["a.clock"] * 2,
+                ["com.miui.home"],
+                ["com.android.settings"],
+            ):
+                page.evaluate.return_value = bad
+                with self.assertRaises(ValueError):
+                    await pick_apps(page, phone)
+
+    async def test_home_is_opt_in_and_never_a_gesture_or_target(self):
+        from phonedive.device import foreground
+        from phonedive.studio import StudioDriver
+
+        with patch(
+            "subprocess.check_output",
+            return_value="mCurrentFocus=Window{1 u0 com.miui.home/.Launcher}",
+        ):
+            with self.assertRaises(RuntimeError):
+                foreground("a")
+            self.assertEqual(foreground("a", allow_home=True), "com.miui.home")
+        with (
+            patch(
+                "subprocess.check_output",
+                return_value="mCurrentFocus=Window{1 u0 com.android.systemui/.Lock}",
+            ),
+            self.assertRaises(RuntimeError),
+        ):
+            foreground("a", allow_home=True)
+        d = StudioDriver.__new__(StudioDriver)
+        d.apps = ("com.miui.home", "example.clock")
+        d.p = Mock(package=d.apps[0])
+        for cmd in ("T 30 70", "B", "I hello", "N"):
+            with self.assertRaisesRegex(RuntimeError, "Home"):
+                await d.act(None, cmd)
+        d.p.package = d.apps[1]
+        with self.assertRaisesRegex(RuntimeError, "Home"):
+            await d.act(None, "A 0")
+        d.p.adb.assert_not_called()

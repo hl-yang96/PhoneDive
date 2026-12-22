@@ -130,7 +130,7 @@ phonedive doctor
 phonedive-studio
 ```
 
-Ask **“Read the time on screen. Do not tap.”** For multiple devices, add `--serial DEVICE` to doctor and Studio. To allow two apps, open the first one and launch with `phonedive-studio --package com.sankuai.movie --companion com.autonavi.minimap`.
+Ask **“Read the time on screen. Do not tap.”** For multiple devices, add `--serial DEVICE` to doctor and Studio. Run `phonedive-studio --choose-apps` to select installed apps locally. Try “Find a train to Shanghai tomorrow” and let the model choose an app from your selection. [App selection and voice setup](docs/voice.md)
 
 **Use public screens only.** Cloud calls can incur charges and reveal private content. Keep other controllers closed. Avoid logins, purchases and sensitive apps. Esc stops future actions. It cannot undo a gesture already sent.
 

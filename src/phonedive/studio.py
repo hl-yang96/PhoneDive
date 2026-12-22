@@ -22,9 +22,17 @@ from .agent import (
     protect,
     shield_suggestions,
 )
-from .app_inventory import session_labels
+from .app_inventory import inventory, session_labels
 from .continuation import Continuation, PlannerContinuation, api_key
-from .device import CACHE, NoFocus, PermissionOverlay, Phone, select, server
+from .device import (
+    CACHE,
+    HOME_PACKAGES,
+    NoFocus,
+    PermissionOverlay,
+    Phone,
+    select,
+    server,
+)
 from .duplex import RULE, Frame, run, stable_page_body, stream
 from .motion_guard import same_skip, skip_control
 from .readiness import placeholders
@@ -206,14 +214,21 @@ def navigation(apps, current, names=None):
     return (
         "\nOnly the listed apps are allowed. Current app: "
         + current
+        + (
+            ". On Android Home, only an A switch to a listed app is allowed. Never tap the launcher or switch back to Home"
+            if HOME_PACKAGES.intersection(apps)
+            else ""
+        )
         + ". Switch with "
         + " or ".join(
-            f"A {i}; for {pkg} ({names.get(pkg, pkg)})" for i, pkg in enumerate(apps)
+            f"A {i}; for {pkg} ({names.get(pkg, pkg)})"
+            for i, pkg in enumerate(apps)
+            if pkg not in HOME_PACKAGES
         )
         + ". Choose an app using the task and the current screen. When no app is named, choose the best fit. "
         "If the user explicitly names an unavailable app or the goal is unclear, stop and report the gap. "
         "Save observed facts with A 1|facts; before switching. "
-        "Do not use the launcher. Recheck the new screen. Prefer direct availability/list entries over promotional details. Do not select seats or enter checkout. For routes, use the directions form, verify both endpoints and the requested mode. When the user allows current estimates, skip future time pickers and record the actual time basis. Otherwise prefer a relevant forecast if available. Record the verified route distance, time and endpoints before opening a forecast. Never start navigation or set reminders. For place search, use short distinctive words without punctuation. Use reversible filters before scrolling. Never try to control dual-ended sliders with taps. If a filter uses drag handles, close it and open the first relevant detail to inspect times by paging instead. Record all requested facts before switching. Never transact or grant permissions."
+        "Do not tap launcher icons. Recheck the new screen. Prefer direct availability/list entries over promotional details. Do not select seats or enter checkout. For routes, use the directions form, verify both endpoints and the requested mode. When the user allows current estimates, skip future time pickers and record the actual time basis. Otherwise prefer a relevant forecast if available. Record the verified route distance, time and endpoints before opening a forecast. Never start navigation or set reminders. For place search, use short distinctive words without punctuation. Use reversible filters before scrolling. Never try to control dual-ended sliders with taps. If a filter uses drag handles, close it and open the first relevant detail to inspect times by paging instead. Record all requested facts before switching. Never transact or grant permissions."
     )
 
 
@@ -281,6 +296,8 @@ class StudioDriver(Android):
 
     async def act(self, f, cmd):
         if not cmd.startswith("A "):
+            if self.p.package in HOME_PACKAGES:
+                raise RuntimeError("Use only an authorized app switch on Home")
             return await super().act(f, cmd)
         if (
             len(self.apps) < 2
@@ -289,6 +306,8 @@ class StudioDriver(Android):
         ):
             raise RuntimeError("unauthorized app")
         target = self.apps[int(cmd[-1])]
+        if target in HOME_PACKAGES:
+            raise RuntimeError("Home is not a launch target")
         if target == self.p.package:
             return False
         self._check_launch_source(await self.audit, cmd)
@@ -815,6 +834,7 @@ class Console:
         if not key:
             return False
         available = await asyncio.to_thread(launcher_apps, self.p, self.apps)
+        available = tuple(pkg for pkg in available if pkg not in HOME_PACKAGES)
         # A literal name may veto a wrong choice, never select the app.
         expected = target(text, self.apps, self.app_names)
         if not available or (expected and expected not in available):
@@ -1614,8 +1634,18 @@ class Console:
             Path(__file__).with_name("studio.html").read_text(encoding="utf-8")
         )
         await page.evaluate(
-            "([a,c,n])=>{providers(a,c);update({name:n,log:'设备已连接，等待任务'});}",
-            [self.api, self.cli, self.p.package],
+            "([a,c,n,scope])=>{providers(a,c);update({name:n,log:scope});}",
+            [
+                self.api,
+                self.cli,
+                self.p.package,
+                "本次允许的应用 · "
+                + "、".join(
+                    self.app_names.get(p, p)
+                    for p in self.apps
+                    if p not in HOME_PACKAGES
+                ),
+            ],
         )
         from .voice import FILES
         from .voice import MODEL as ASR
@@ -1647,13 +1677,55 @@ class Console:
             await asyncio.gather(*tasks, return_exceptions=True)
 
 
-async def launch(p, tool, companion=None):
+async def pick_apps(page, phone):
+    """Ask locally before opening the video or attaching the Studio bridge."""
+    found = await asyncio.to_thread(inventory, phone)
+    forbidden = HOME_PACKAGES | {
+        phone.package,
+        "com.android.systemui",
+        "com.android.settings",
+    }
+    choices = {p: n for p, n in found.items() if p not in forbidden}
+    if not choices:
+        raise RuntimeError("No companion apps available")
+    current = (
+        "从桌面开始，只能打开下方勾选的应用。"
+        if phone.package in HOME_PACKAGES
+        else "已包含当前应用 "
+        + found.get(phone.package, phone.package)
+        + "，可再选下方应用。"
+    )
+    await page.route("**/*", lambda route: route.abort())
+    await page.set_content(
+        Path(__file__).with_name("picker.html").read_text(encoding="utf-8")
+    )
+    chosen = await page.evaluate(
+        "data=>pick(data)",
+        {
+            "current": current,
+            "apps": sorted(choices.items(), key=lambda x: x[1].casefold()),
+        },
+    )
+    if (
+        not isinstance(chosen, list)
+        or not chosen
+        or not all(isinstance(pkg, str) and pkg in choices for pkg in chosen)
+    ):
+        raise ValueError("Invalid selection")
+    grants = packages(phone.package, chosen)
+    names = session_labels(phone, grants, found=found)
+    if phone.package in HOME_PACKAGES:
+        names[phone.package] = "安卓桌面"
+    return chosen, names
+
+
+async def launch(p, tool, companion=None, *, choose_apps=False):
     from playwright.async_api import Error, async_playwright
 
     grants = packages(p.package, companion)
     names = (
         await asyncio.to_thread(session_labels, p, grants)
-        if len(grants) > 1
+        if len(grants) > 1 and not choose_apps
         else APP_NAMES
     )
     async with async_playwright() as pw:
@@ -1666,11 +1738,21 @@ async def launch(p, tool, companion=None):
                 "--disable-session-crashed-bubble",
             ],
             ignore_default_args=["--enable-automation"],
-            env={k: v for k, v in os.environ.items() if k != "OPENAI_API_KEY"},
+            env={
+                k: v
+                for k, v in os.environ.items()
+                if k not in {"OPENAI_API_KEY", "DASHSCOPE_API_KEY", "DEEPSEEK_API_KEY"}
+            },
         )
         page = None
         try:
             page = await browser.new_page(no_viewport=True)
+            if choose_apps:
+                companion, names = await pick_apps(page, p)
+                # Destroy the full local inventory before exposing any bindings.
+                prior = page
+                page = await browser.new_page(no_viewport=True)
+                await prior.close()
             with Video(
                 p.serial, server(), size=1280, control=True, stay_awake=True
             ) as v:
@@ -1697,12 +1779,21 @@ def main():
         action="append",
         help="Authorize another package, repeat up to seven times",
     )
+    parser.add_argument(
+        "--choose-apps",
+        action="store_true",
+        help="Choose installed apps locally before starting Studio. May start on Android Home.",
+    )
     args = parser.parse_args()
+    if args.choose_apps and (args.package or args.companion):
+        parser.error(
+            "--choose-apps starts from the current screen and replaces manual package flags"
+        )
     from .device import foreground
 
     try:
         serial = select(args.serial)
-        args.package = args.package or foreground(serial)
+        args.package = args.package or foreground(serial, allow_home=args.choose_apps)
         packages(args.package, args.companion)
     except (RuntimeError, ValueError, OSError, subprocess.SubprocessError) as e:
         parser.error(str(e))
@@ -1711,7 +1802,7 @@ def main():
     p = Phone(serial, args.package)
     server(True)
     with p.lease():
-        asyncio.run(launch(p, str(tool), args.companion))
+        asyncio.run(launch(p, str(tool), args.companion, choose_apps=args.choose_apps))
 
 
 if __name__ == "__main__":

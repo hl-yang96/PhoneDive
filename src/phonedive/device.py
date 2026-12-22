@@ -41,7 +41,12 @@ def server(fetch=False):
     return JAR
 
 
-def foreground(serial):
+HOME_PACKAGES = frozenset(
+    {"com.miui.home", "com.android.launcher3", "com.google.android.apps.nexuslauncher"}
+)
+
+
+def foreground(serial, *, allow_home=False):
     raw = subprocess.check_output(
         ["adb", "-s", serial, "shell", "dumpsys", "window", "displays"],
         timeout=8,
@@ -50,13 +55,15 @@ def foreground(serial):
     hits = re.findall(r"mCurrentFocus=Window\{([^}]+)", raw)
     component = hits[0].split()[-1] if len(hits) == 1 else ""
     pkg = component.split("/")[0]
-    if "/" not in component or pkg in {
-        "com.android.systemui",
-        "com.android.settings",
-        "com.miui.home",
-        "com.android.launcher3",
-        "com.google.android.apps.nexuslauncher",
-    }:
+    if (
+        "/" not in component
+        or pkg
+        in {
+            "com.android.systemui",
+            "com.android.settings",
+        }
+        or (not allow_home and pkg in HOME_PACKAGES)
+    ):
         raise RuntimeError("Unlock the device and open a public app page first")
     return pkg
 

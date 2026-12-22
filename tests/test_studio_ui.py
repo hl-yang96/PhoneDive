@@ -121,3 +121,24 @@ class StudioBrowserTests(unittest.TestCase):
         p.evaluate("update({handoff:false,resuming:true})")
         self.assertEqual(p.evaluate("calls"), [["takeover"], ["resume"]])
         self.assertTrue(p.is_disabled("#go"))
+
+    def test_local_picker_keeps_checked_apps_when_searching(self):
+        p = self.page
+        p.set_content((ROOT / "src/phonedive/picker.html").read_text())
+        p.evaluate(
+            """()=>{window.chosen=null;pick({current:'桌面',apps:Array.from({length:10},(_,i)=>['org.test'+i,'应用'+i])}).then(a=>window.chosen=a)}"""
+        )
+        self.assertTrue(p.is_disabled("#confirm"))
+        p.fill("#search", "应用8")
+        p.check("input[value='org.test8']")
+        p.fill("#search", "")
+        for i in range(6):
+            p.check(f"input[value='org.test{i}']")
+        self.assertTrue(p.is_disabled("input[value='org.test7']"))
+        p.uncheck("input[value='org.test0']")
+        self.assertFalse(p.is_disabled("input[value='org.test7']"))
+        p.click("#confirm")
+        self.assertEqual(
+            p.evaluate("window.chosen"), [f"org.test{i}" for i in (1, 2, 3, 4, 5, 8)]
+        )
+        self.assertEqual(p.evaluate("window.calls"), [])

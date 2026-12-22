@@ -11,6 +11,12 @@ phonedive-studio --package com.douban.frodo --companion com.sankuai.movie
 
 首次安装从 [sherpa-onnx 上游](https://github.com/k2-fsa/sherpa-onnx/releases/tag/asr-models)下载普通话 Zipformer 2025-06-30 模型，约 567 MiB，校验 SHA-256 后只提取模型和词表。也可用 `phonedive-voice setup --archive FILE` 离线安装。模型权重单独下载，请查阅[上游模型](https://huggingface.co/yuekai/icefall-asr-multi-zh-hans-zipformer-large)的使用条件。
 
+### 让模型选应用
+
+运行 `phonedive-studio --choose-apps`。可以从小米桌面、Launcher3、Pixel Launcher 或一个已打开的公开页面开始。先在本机按名称或包名搜索，勾选 1 到 7 个应用，核对后进入 Studio。当前打开的普通应用也会纳入本次会话。以上三种桌面仅作起点，不允许点图标、滑动或切回桌面。启动时的应用范围固定，重新启动可重新选。此选项与 `--package` 和 `--companion` 互斥。
+
+只说“明早去上海的高铁还有票吗”，让模型在候选中选。会话内模型会看到任务、候选名和选取的画面，完整导航还包含候选包名。勾选前的应用清单只在本机展示，但截图可能包含其他图标或通知。提前切换由模型根据语音片段、当前应用和可用名单决定，正式任务可以看画面。未启用提前切换时，Studio 等语音说完再开始。未加启动参数时仍只允许当前应用。
+
 用 `phonedive apps` 在本机查看可启动的应用名和包名。多台设备时指定 `--serial`。清单只输出到本机终端，建议别把它贴到公开日志。授权哪些应用仍由你指定。多应用 Studio 和独立语音测试遇到未收录的包名，会在录音前通过已校验的 scrcpy 服务查询一次设备名称。启动阶段耗时单独计算。应用名仅用作候选标签，不能授予权限。重名或读不到名称时，Studio 退回包名，独立语音测试可显式传入不同标签。启动前仍会检查实际可用的入口。程序不会按“机票”“电影”等关键词替你挑选应用。
 
 先解锁设备、手动打开指定应用的公开页面，并允许终端或启动器访问 Mac 麦克风。首次等“正在听”再说话。

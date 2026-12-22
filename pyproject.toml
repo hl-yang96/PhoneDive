@@ -30,4 +30,4 @@ phonedive-ios = "phonedive.ios:main"
 where = ["src"]
 
 [tool.setuptools.package-data]
-phonedive = ["*.swift", "studio.html"]
+phonedive = ["*.swift", "studio.html", "picker.html"]
