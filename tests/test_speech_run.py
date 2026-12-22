@@ -179,6 +179,13 @@ class ReplayTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(r.handoff, "+再核查时间")
             self.assertNotIn("result", [a.args[0] for a in r.emit.call_args_list])
 
+    async def test_inline_followup_after_sentence_requests_more_evidence(self):
+        r = Request(SimpleNamespace(cart=None), Mock())
+        r.plan = AsyncMock(return_value="无法确认。+下一步只读：核实详情。")
+        self.assertFalse(await r.answer())
+        self.assertEqual(r.handoff, "+下一步只读：核实详情。")
+        self.assertNotIn("result", [a.args[0] for a in r.emit.call_args_list])
+
     async def test_notice_back_only(self):
         rows = [
             {"text": "影院公告"},

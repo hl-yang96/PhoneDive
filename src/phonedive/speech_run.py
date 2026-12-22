@@ -644,7 +644,13 @@ class Request:
         answer = await self.plan(True)
         # A planner may emit a draft followed by a separate continuation
         # line. Never publish that draft as a finished answer.
-        followup = re.search(r"(?m)^[ \t]*[+＋][ \t]*(\S[^\n]*)", answer)
+        # Some replies place the continuation inline after a sentence.
+        # Require an explicit instruction marker there, not a price or format.
+        followup = re.search(
+            r"(?m)(?:^|[。！？；!?;](?=[ \t]*[+＋][ \t]*(?:下一步|继续查|请核实)))"
+            r"[ \t]*[+＋][ \t]*(\S[^\n]*)",
+            answer,
+        )
         if followup:
             answer = "+" + followup.group(1).strip()
         if answer.startswith("+") and self.audit_count < 3:
