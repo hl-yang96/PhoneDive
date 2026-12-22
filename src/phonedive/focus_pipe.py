@@ -46,9 +46,8 @@ class FocusPipe:
     def _probe(self, timeout):
         p = self._process
         marker = secrets.token_hex(16).encode()
-        command = (
-            b"""dumpsys window displays; printf '\\n""" + marker + b""" %d\\n' "$?"\n"""
-        )
+        # Android's echo is built in. printf can spawn an extra process.
+        command = b'dumpsys window displays; echo "' + marker + b' $?"\n'
         limit = time.monotonic() + timeout
         if p.stdin.write(command) != len(command):
             raise RuntimeError("incomplete foreground query")
