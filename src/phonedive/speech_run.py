@@ -89,12 +89,29 @@ def stale_action(before, after, op, selection=""):
     left, right = compact(before), compact(after)
     if op == "T" and stable_filter(before, after, selection):
         return False
-    if op not in ("T", "B") or not left or not right.startswith(left):
+    if op not in ("T", "B", "N") or not left or not right.startswith(left):
         return True
     # Look across the ASR boundary too (e.g. "先" + "别点").
     if any(m.end() > len(left) for m in REDIRECT.finditer(right)):
         return True
     tail = right[len(left) :]
+    if op == "N":
+        # One bounded page on an established reading task may overlap an
+        # additive question. Corrections, redirects and changes of direction
+        # require a new observation. Do not extend this to taps or writes.
+        return (
+            len(left) < 8
+            or not re.search(
+                "哪些|几[个家场种]|列表|查找|比较|对比|所有|分别|各自|排片|时间表|明细|榜单|逐|往下",
+                left,
+            )
+            or bool(
+                re.search(
+                    "上[面页一]|前[面一]|刚才|最先|回去|回头|往回|向回|停|等|慢|别|不要|别翻|不翻|不需|点|换|改|跳|打开|切|返回|选择|这一|这里|这页|首[屏页]|[a-z]",
+                    re.sub(r"[零一二三四五六七八九十0-9]点", "", tail),
+                )
+            )
+        )
     # A new format/title or a number completing a previous target can
     # invalidate a tap. Returning to the list remains useful for refinements.
     return bool(
@@ -430,6 +447,7 @@ class Request:
         self.inflight = None
         self.launching = None
         self.filter_prefix = ""
+        self.revision = 0
 
         self.actor_history = [{"role": "system", "content": self.actor_rules()}]
         self.planner_history = [{"role": "system", "content": self.planner_rules()}]
@@ -451,6 +469,7 @@ class Request:
         self.emit(
             "voice_context",
             lane=lane,
+            revision=self.revision,
             messages=len(projected),
             images=len(images),
             image_bytes=sum(map(len, images)),
@@ -506,7 +525,12 @@ class Request:
         self.evidence.extend([observation, *fresh])
         receipts = self.actions[self.reported :]
         self.reported = len(self.actions)
-        content = [observation, text_block(f"新增执行回执：{receipts}。{info}"), *fresh]
+        content = [
+            observation,
+            text_block(f"新增执行回执：{receipts}"),
+            text_block(info),
+            *fresh,
+        ]
         user = {"role": "user", "content": content}
         messages = self.wire([*self.actor_history, user], "actor")
         self.emit(
@@ -534,7 +558,8 @@ class Request:
                     if meaningful_update(self.text, t):
                         self.guide = self.handoff = ""
                     self.text = t
-                    self.emit("asr", text=t, final=self.done)
+                    self.revision += 1
+                    self.emit("asr", text=t, final=self.done, revision=self.revision)
                     if (
                         CANCEL.search(t)
                         or re.search("不要|别打开|不用打开", t)
@@ -904,7 +929,10 @@ class Request:
 
     async def loop(self, dev):
         changed_at = -10
-        for i in range(52):
+        # Bound operations independently from partial ASR, W/F and
+        # superseded proposals. The run also has a wall-clock deadline.
+        attempts = 0
+        for i in range(121):
             for attempt in range(4):
                 try:
                     f = await dev.observe(False)
@@ -926,6 +954,16 @@ class Request:
             protect(rows, "F")
             img = image_block(f, rows)
             self.app_observed = True
+            if attempts >= 52 or i == 120:
+                self.emit("action_limit", attempts=attempts, rounds=i)
+                self.evidence.extend(
+                    [text_block("最后一次操作后实际画面，未再执行动作"), img]
+                )
+                while not self.done:
+                    self.changed.clear()
+                    await self.changed.wait()
+                await self.answer(True)
+                return
             if (
                 not self.handoff
                 and time.monotonic() - changed_at > 4
@@ -993,7 +1031,13 @@ class Request:
                     self.record("语音修订或操作范围变化，未执行上个提议。")
                     continue
                 self.emit("speech_compatible", step=i, op=op)
-            if op == "N" and not self.done and i and self.last == "N":
+            if (
+                op == "N"
+                and not self.done
+                and i
+                and self.last == "N"
+                and (self.cart or dev.stuck_pages)
+            ):
                 self.record("未执行连续翻页，先看已有列表。")
                 await asyncio.sleep(0.35)
                 continue
@@ -1089,6 +1133,7 @@ class Request:
                     return
                 continue
             self.inflight = (version, op, selection)
+            attempts += 1
             try:
                 if self.cart:
                     ok = await self.cart.apply(f, rows, line, cmd, self.text)
@@ -1139,9 +1184,6 @@ class Request:
                         )
             elif ok and op not in ("G", "I"):
                 await dev.settle(after=f.seq)
-        if not self.done:
-            raise RuntimeError("speech incomplete at step limit")
-        await self.answer(True)
 
     async def run(self, dev):
         self.fast, self.slow = [

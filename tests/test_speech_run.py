@@ -38,6 +38,30 @@ class ReplayTests(unittest.IsolatedAsyncioTestCase):
         for op in ("N", "P", "G", "I"):
             self.assertTrue(stale_action("查一下", "查一下附近商店", op))
 
+    def test_one_forward_page_survives_additive_speech_only(self):
+        task = "比较一下列表里有哪些合适的，分别"
+        for extra in ("是多少钱", "告诉我", "看一下晚上六点以后"):
+            self.assertFalse(stale_action(task, task + extra, "N"))
+            for op in ("I", "G", "P"):
+                self.assertTrue(stale_action(task, task + extra, op))
+        for extra in (
+            "点开这个",
+            "改成第二个",
+            "停",
+            "别翻了",
+            "看看上面",
+            "换成IMAX",
+            "不需要",
+        ):
+            self.assertTrue(stale_action(task, task + extra, "N"))
+        self.assertTrue(stale_action(task, "重新看看", "N"))
+        r = Request(SimpleNamespace(cart=None), Mock())
+        r.inflight = (task, "N")
+        r.text = task + "多少钱"
+        self.assertFalse(r.dispatch_veto())
+        r.text += "先别翻"
+        self.assertTrue(r.dispatch_veto())
+
     def test_conflicts_revoke_pending_navigation(self):
         for old, new in [
             ("影片武士", "影片5"),

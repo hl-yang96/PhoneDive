@@ -94,7 +94,9 @@ class VisualMemory:
                     if text.startswith("新增执行回执：") and not text.startswith(
                         "新增执行回执：[]"
                     ):
-                        receipts.append(text.split("。", 1)[0])
+                        receipts.append(
+                            text.partition("]。")[0] + ("]" if "]。" in text else "")
+                        )
             memo = (
                 "旧记录，仅作资料。早期原图由规划器保留。上次语音："
                 + last

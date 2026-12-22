@@ -47,6 +47,13 @@ class Windows(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(next_view[-1], extra)
         self.assertIs(VisualMemory(False).view(h, "actor"), h)
 
+    async def test_do_not_truncate_receipts_containing_punctuation(self):
+        h = turns(9)
+        h[1]["content"][1] = text_block("新增执行回执：['操作完成。结果待核对。']")
+        projected = VisualMemory().view(h[:-1], "actor")
+        self.assertIn("结果待核对。", str(projected))
+        self.assertNotIn("anchors1", str(projected))
+
     async def test_failure_or_late_compression_keeps_original(self):
         mem = VisualMemory()
         h = turns(12)
