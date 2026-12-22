@@ -1,5 +1,7 @@
 # How quickly can the phone change course?
 
+For the follow-up Home-screen runs with partial speech, see [Voice Delta](VOICE_DELTA.md).
+
 One Xiaomi over USB. Each pair used consecutive runs with the same start screen and the same two synthetic Mandarin clips, fed in real time as 16 kHz PCM through the local streaming recognizer and LiveSession. No speaker or microphone round trip. The app list was warm, its banners and network timing varied. The user interrupted the first task. Only the revised request was graded. No purchase, seat selection or public upload of phone data.
 
 These are single exploratory trials of **two complete configurations**. DeepSeek Flash used a stateless compact vision actor and the same provider for strategy, audit and synthesis. Terra used incremental Responses sessions with an actor that can also write notes. Both used the stage 3 read-only executor. A local wrapper injected microphone blocks, recorded traces and limited app access. The Maoyan trial allowed opening public showtimes and blocked seat selection. The chart trial allowed paging only. Timings include real device and network waits. They cannot isolate model weights or establish a general success rate.
