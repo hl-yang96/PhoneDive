@@ -7,6 +7,24 @@ from bench.life.flash import Flash, catalog_action, command
 
 
 class FlashTests(unittest.IsolatedAsyncioTestCase):
+    def test_screen_labels_normalize_centers_and_respect_hidden_data(self):
+        from PIL import Image
+
+        from phonedive.bailian import anchors_for_frame
+
+        image = Image.new("RGB", (500, 1000))
+        rows = [
+            {"text": "热门", "bounds": [50, 100, 100, 130]},
+            {"text": "数字123", "bounds": [50, 200, 100, 220]},
+            {"text": "屏幕外", "bounds": [0, 0, 200, 20]},
+            {"text": "越界", "bounds": [100, 210, 505, 240]},
+            {"text": "坐标丢失"},
+        ]
+        self.assertEqual(anchors_for_frame(image, rows), (("热门", 150, 115),))
+        for key in ("phonedive_hidden", "phonedive_extract"):
+            image.info = {key: ()}
+            self.assertEqual(anchors_for_frame(image, rows), ())
+
     def test_catalog_accepts_no_notes_or_multi_action_syntax(self):
         size = (576, 1280)
         for raw in [

@@ -18,7 +18,7 @@ from unittest.mock import patch
 from phonedive.agent import protect
 from phonedive.record import Recording
 
-from .bailian import DEEPSEEK, MODELS, Flash
+from .bailian import DEEPSEEK, MODELS, Flash, anchors_for_frame
 from .deepseek import DeepSeekReview
 from .device import Phone, select, server
 from .studio import MODEL, Console, StudioDriver, Video, packages, vision_tool
@@ -43,10 +43,26 @@ class Driver(StudioDriver):
         self.public_rows(rows)
         return rows
 
+    def annotate(self, frame, rows):
+        if not self.scroll_only and os.getenv("PHONEDIVE_LABEL_ANCHORS") == "1":
+            frame.image.info["phonedive_anchors"] = anchors_for_frame(frame.image, rows)
+
+    async def audit_candidate(self, frame, base, op):
+        checked = await super().audit_candidate(frame, base, op)
+        if (
+            checked is not None
+            and getattr(self, "share_ocr", False)
+            and os.getenv("PHONEDIVE_LABEL_ANCHORS") == "1"
+            and not self.scroll_only
+        ):
+            self.annotate(checked, await self.inspect_frame(checked))
+        return checked
+
     async def observe(self, base):
         frame = await super().observe(base)
         rows = await self.audit
         self.public_rows(rows)
+        self.annotate(frame, rows)
         self.event("observation", seq=frame.seq, app=0)
         return frame
 
