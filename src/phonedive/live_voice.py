@@ -84,8 +84,9 @@ class Segmenter:
         self.length += len(chunk)
         self.quiet = 0 if voiced else self.quiet + len(chunk)
         self.tail.append(db)
-        steady = (
-            len(self.tail) == self.tail.maxlen and max(self.tail) - min(self.tail) < 5
+        steady = len(self.tail) == self.tail.maxlen and (
+            max(self.tail) - min(self.tail) < 0.6
+            or (max(self.tail) < -32 and max(self.tail) - min(self.tail) < 5)
         )
         # Do not let a steady fan keep opening empty turns.
         if steady:

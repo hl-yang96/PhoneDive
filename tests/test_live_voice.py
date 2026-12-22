@@ -50,6 +50,12 @@ class SpeechTests(unittest.TestCase):
         vad = Segmenter()
         self.assertEqual([vad.push(loud)[0] for _ in range(150)].count("start"), 1)
 
+    def test_sustained_voiced_syllables_do_not_trigger_fan_gate(self):
+        vad = Segmenter()
+        states = [vad.push(loud * (1 if i % 2 else 0.75))[0] for i in range(32)]
+        self.assertNotIn("end", states)
+        self.assertEqual([vad.push(zero)[0] for _ in range(16)][-1], "end")
+
     def test_no_commit_on_missing_audio(self):
         engine = Mock()
         engine.is_ready.return_value = False
