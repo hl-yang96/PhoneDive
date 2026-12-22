@@ -19,7 +19,10 @@ def placeholders(image):
         & (np.ptp(pixels, axis=1) > 70)
         & ((pixels < 170).sum(axis=1) < 90)
     )
-    if ink.reshape(6, 40).sum(axis=1).min() >= 3:
+    # A highlighted chip can lose a single dark scanline on video.
+    # Keep waiting if any section is blank or the rest is also sparse.
+    bands = ink.reshape(6, 40).sum(axis=1)
+    if bands.min() >= 3 or (bands.min() == 2 and (bands >= 5).sum() == 5):
         return False
     gray = (pixels > 220) & (pixels < 251)
     continuous = gray & (np.abs(np.diff(pixels, prepend=0, axis=1)) < 4)

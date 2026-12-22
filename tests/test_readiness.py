@@ -134,6 +134,18 @@ class ReadinessTest(unittest.IsolatedAsyncioTestCase):
         draw.rectangle((94, 180, 110, 187), fill="black")
         self.assertFalse(placeholders(cards))
 
+    def test_one_faint_selected_filter_row_still_has_content(self):
+        im = Image.new("L", (144, 288), 255)
+        draw = ImageDraw.Draw(im)
+        for y in range(32, 256, 16):
+            draw.rectangle((12, y, 110, y + 4), fill=235)
+        for i in range(6):
+            y = 24 + i * 40
+            draw.rectangle((5, y, 22, y + (1 if i == 3 else 5)), fill=30)
+        self.assertFalse(placeholders(im))
+        draw.rectangle((5, 144, 22, 145), fill=255)
+        self.assertTrue(placeholders(im))
+
     def test_loaded_filter_gutters_and_partial_sheet(self):
         im = Image.new("L", (144, 288), 255)
         draw = ImageDraw.Draw(im)
