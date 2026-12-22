@@ -101,6 +101,14 @@ class NoFocus(RuntimeError):
     """No foreground app yet. Only observe, never inject in this state."""
 
 
+class PermissionOverlay(RuntimeError):
+    """Android is asking the operator for permission. Never interact with it."""
+
+    def __init__(self):
+        # Preserve the generic overlay handling used by existing callers.
+        super().__init__("unexpected app or overlay")
+
+
 class Phone:
     def __init__(self, serial, package):
         self.serial = serial
@@ -146,6 +154,8 @@ class Phone:
         if len(hits) != 1:
             raise RuntimeError("ambiguous window, locked or overlay")
         component = hits[0].split()[-1]
+        if component.endswith(".GrantPermissionsActivity") and "/" in component:
+            raise PermissionOverlay()
         if component.split("/")[0] != self.package or "/" not in component:
             raise RuntimeError("unexpected app or overlay")
         if self.package == "com.android.htmlviewer" and component != LICENSE_VIEW:

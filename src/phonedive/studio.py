@@ -23,7 +23,7 @@ from .agent import (
     shield_suggestions,
 )
 from .continuation import Continuation, PlannerContinuation, api_key
-from .device import CACHE, NoFocus, Phone, select, server
+from .device import CACHE, NoFocus, PermissionOverlay, Phone, select, server
 from .duplex import RULE, Frame, run, stable_page_body, stream
 from .motion_guard import same_skip, skip_control
 from .readiness import placeholders
@@ -326,6 +326,8 @@ class StudioDriver(Android):
             try:
                 window = super().focus()
                 break
+            except PermissionOverlay:
+                raise
             except RuntimeError as err:
                 # Wait out transient popups. Never act on the overlay itself.
                 if str(err) != "unexpected app or overlay" or attempt == 3:
@@ -1477,7 +1479,7 @@ class Console:
                 check = Phone(self.p.serial, primary)
                 try:
                     check.check()
-                except NoFocus:
+                except (NoFocus, PermissionOverlay):
                     raise
                 except RuntimeError:
                     if len(self.apps) < 2:
@@ -1489,7 +1491,7 @@ class Console:
                         try:
                             check.check()
                             break
-                        except NoFocus:
+                        except (NoFocus, PermissionOverlay):
                             raise
                         except RuntimeError:
                             continue
@@ -1526,6 +1528,10 @@ class Console:
                     self.inhibit()
                     self.task.cancel()
             except (RuntimeError, subprocess.SubprocessError) as exc:
+                if isinstance(exc, PermissionOverlay) and previous is not False:
+                    self.messages.put_nowait(
+                        {"log": "系统权限弹窗挡住了应用，请在手机上处理后重试。"}
+                    )
                 self.event("foreground_pause", reason=type(exc).__name__)
                 self.ready = False
                 if self.task and not self.task.done():

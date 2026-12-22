@@ -10,6 +10,23 @@ class StudioTest(unittest.IsolatedAsyncioTestCase):
     def setUp(self):
         self.c = studio.Console(Mock(), Mock(), Mock(), "unused")
 
+    def test_permission_sheet_stops_first_check_without_retrying_or_granting(self):
+        from unittest.mock import patch
+
+        phone = studio.Phone("test", "org.example.app")
+        phone.adb = Mock(
+            return_value=b"mCurrentFocus=Window{aa u0 com.lbe.security.miui/com.android.packageinstaller.permission.ui.GrantPermissionsActivity}"
+        )
+        video = Mock()
+        video.latest.return_value = (1, 0, Mock(size=(576, 1280)))
+        driver = studio.StudioDriver(phone, video, None, Mock())
+        with patch("phonedive.studio.time.sleep") as delay:
+            with self.assertRaises(studio.PermissionOverlay):
+                driver.focus()
+            delay.assert_not_called()
+        phone.adb.assert_called_once_with("shell", "dumpsys", "window", "displays")
+        self.assertIsNone(phone.window)
+
     async def test_early_switch_requires_matching_model_output(self):
         from unittest.mock import patch
 

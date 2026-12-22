@@ -9,6 +9,18 @@ profile = runpy.run_path(
 
 
 class VoiceMetrics(unittest.TestCase):
+    def test_permission_handoff_does_not_count_as_foreground_confirmation(self):
+        rows = [
+            {"t": 0, "event": "launch_catalog", "candidates": 2},
+            {"t": 0.5, "event": "dispatch", "op": "A"},
+            {"t": 1.5, "event": "launch_blocked", "reason": "system_permission"},
+            {"t": 1.6, "event": "end"},
+        ]
+        result = profile(rows)
+        self.assertEqual(result["launch"]["blocked"], "system_permission")
+        self.assertNotIn("opened_ms", result["launch"])
+        self.assertIsNone(result["speech_to_result_ms"])
+
     def test_all_dispatches_count_even_with_speech_rejections_and_waits(self):
         rows = [
             {"t": 0, "event": "speech"},

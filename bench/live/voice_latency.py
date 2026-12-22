@@ -81,6 +81,10 @@ def launch_profile(rows, zero):
             if choice is not None:
                 stats["decision_ms"] = round(1000 * (choice - send))
                 stats["pre_dispatch_ms"] = round(1000 * (t - choice))
+        elif kind == "launch_blocked" and row.get("reason") == "system_permission":
+            stats["blocked"] = "system_permission"
+            stats["blocked_ms"] = round(1000 * (t - zero))
+            break
         elif kind == "opened" and dispatch is not None:
             stats["opened_ms"] = round(1000 * (t - zero))
             stats["switch_ms"] = round(1000 * (t - dispatch))

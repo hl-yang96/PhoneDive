@@ -16,6 +16,7 @@ from .agent import protect, reject_private_form
 from .bailian import DEEPSEEK, Flash, anchors_for_frame
 from .cloud_voice import BailianVoice
 from .continuation import api_key
+from .device import PermissionOverlay
 from .guard import ProtectedTarget
 from .motion_guard import skip_control
 from .readiness import centered_progress
@@ -946,6 +947,9 @@ class Request:
                 dev.voice_launcher = True
                 try:
                     ok = await dev.act(frame, "A 1")
+                except PermissionOverlay:
+                    self.emit("launch_blocked", reason="system_permission")
+                    raise
                 finally:
                     dev.voice_launcher = False
                     self.launching = None
