@@ -62,3 +62,5 @@ The separate prerecorded speech test fed the local recognizer silently during ac
 [Separate cache and model-silence probes](CACHE.md)
 
 [Voice interruption and provider comparisons](PROVIDERS.md)
+
+[Shorter drags, list extraction and independent review on a real phone](LIST.md)
