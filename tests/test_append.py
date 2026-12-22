@@ -38,6 +38,19 @@ class AppendTests(unittest.IsolatedAsyncioTestCase):
         self.r = Request(SimpleNamespace(cart=None, terra=False), Mock())
         self.r.fast, self.r.slow = chat(), chat()
 
+    async def test_catalog_stage_has_no_domain_prompt_and_first_app_turn_appends_it(
+        self,
+    ):
+        r = self.r
+        await r.propose(-1, "已安装且允许启动", image_block(frame(0), []))
+        before = json.dumps(r.actor_history, ensure_ascii=False)
+        self.assertNotIn("影院", before)
+        for i in range(10):
+            await r.propose(i, "浏览", image_block(frame(i + 1), []))
+        self.assertEqual(json.dumps(r.actor_history[:3], ensure_ascii=False), before)
+        for view in [r.actor_history, r.fast.complete_messages.await_args.args[0]]:
+            self.assertEqual(str(view).count("应用内操作规则："), 1)
+
     async def test_home_wait_finish_revision_and_more_than_15_frames(self):
         r = self.r
         r.text = "帮我打开应用"

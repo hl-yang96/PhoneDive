@@ -79,6 +79,7 @@ class VisualMemory:
             # coordinates, screen anchors and repeated partial transcripts.
             count = 0
             receipts = []
+            rules = []
             last = ""
             for index, msg in enumerate(messages):
                 if msg["role"] != "user":
@@ -91,6 +92,8 @@ class VisualMemory:
                 if texts:
                     last = texts[0].split("\n", 1)[0]
                 for text in texts:
+                    if text.startswith("应用内操作规则：") and not rules:
+                        rules.append({"type": "text", "text": text})
                     if text.startswith("新增执行回执：") and not text.startswith(
                         "新增执行回执：[]"
                     ):
@@ -107,7 +110,7 @@ class VisualMemory:
             note = {"type": "text", "text": memo}
             return [
                 messages[0],
-                {**first, "content": [note, *first["content"]]},
+                {**first, "content": [*rules, note, *first["content"]]},
                 *messages[index + 1 :],
             ]
 

@@ -47,6 +47,15 @@ class Windows(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(next_view[-1], extra)
         self.assertIs(VisualMemory(False).view(h, "actor"), h)
 
+    async def test_first_in_app_instructions_survive_multiple_cuts(self):
+        h = turns(17)
+        h[3]["content"].insert(1, text_block("应用内操作规则：只读"))
+        mem = VisualMemory()
+        for n in (16, 22, 34):
+            view = mem.view(h[:n], "actor")
+            self.assertEqual(str(view).count("应用内操作规则：只读"), 1)
+            self.assertNotIn("anchors0", str(view))
+
     async def test_do_not_truncate_receipts_containing_punctuation(self):
         h = turns(9)
         h[1]["content"][1] = text_block("新增执行回执：['操作完成。结果待核对。']")
