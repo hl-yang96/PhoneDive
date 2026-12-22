@@ -202,7 +202,7 @@ class LiveSession:
 
     async def job(self, text, launch, candidate, delta=None):
         try:
-            launched = await launch if launch else False
+            launched = await self.c.finish_launch(launch)
             if not self.c.ready or self.c.stop.is_set():
                 raise RuntimeError("not ready")
             if (

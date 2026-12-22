@@ -167,6 +167,24 @@ class TurnTests(unittest.IsolatedAsyncioTestCase):
         self.c.open_app.assert_not_awaited()
         self.c.execute.assert_awaited_once()
 
+    async def test_final_speech_does_not_wait_for_a_speculative_model(self):
+        pending = asyncio.Event()
+
+        async def delayed(*args):
+            await pending.wait()
+
+        self.c.propose_launch.side_effect = delayed
+        await self.h("start", "")
+        await self.h("partial", "帮我查一下今天附近")
+        await self.h("partial", "帮我查一下今天附近影院")
+        await asyncio.sleep(0)
+        launch = self.c.task
+        await self.h("final", "帮我查一下今天附近影院排片")
+        await asyncio.wait_for(self.c.task, 1)
+        self.assertTrue(launch.cancelled())
+        self.c.execute.assert_awaited_once()
+        self.c.open_app.assert_not_called()
+
     async def test_new_app_constraint_cancels_inflight_description_not_the_turn(self):
         pending = asyncio.Event()
 

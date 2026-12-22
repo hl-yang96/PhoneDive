@@ -27,6 +27,45 @@ class StudioTest(unittest.IsolatedAsyncioTestCase):
         phone.adb.assert_called_once_with("shell", "dumpsys", "window", "displays")
         self.assertIsNone(phone.window)
 
+    async def test_final_speech_waits_for_the_actual_device_switch(self):
+        from unittest.mock import patch
+
+        c = self.c
+        c.apps = ("com.douban.frodo", "com.sankuai.movie")
+        c.p.package = c.apps[0]
+        c.p.adb.return_value = b"com.douban.frodo/.Home\ncom.sankuai.movie/.Home"
+        c.ready = True
+        switching, done = asyncio.Event(), asyncio.Event()
+
+        async def open_app(package):
+            switching.set()
+            await done.wait()
+
+        c.open_app = open_app
+        with (
+            patch("phonedive.studio.api_key", return_value="test"),
+            patch("phonedive.studio.httpx.AsyncClient") as cls,
+        ):
+            response = Mock()
+            post = cls.return_value.__aenter__.return_value.post
+            post.return_value = response
+            response.json.return_value = {
+                "status": "completed",
+                "output": [{"content": [{"type": "output_text", "text": "A 1"}]}],
+            }
+            job = asyncio.create_task(
+                c.propose_launch("查一下明天附近有哪些影院", "api")
+            )
+            await asyncio.wait_for(switching.wait(), 1)
+            finishing = asyncio.create_task(c.finish_launch(job))
+            await asyncio.sleep(0)
+            self.assertFalse(finishing.done())
+            done.set()
+            self.assertTrue(await finishing)
+            self.assertIsNone(c.switching)
+            post.side_effect = studio.httpx.ReadTimeout("test")
+            self.assertFalse(await c.propose_launch("打开猫眼", "api"))
+
     async def test_early_switch_requires_matching_model_output(self):
         from unittest.mock import patch
 

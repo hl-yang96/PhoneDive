@@ -643,6 +643,7 @@ class Console:
         self.driver_class = StudioDriver
         self.p, self.v, self.page, self.tool = p, v, page, tool
         self.task = None
+        self.switching = None
         self.focus_pending = False
         self.voice_hold = asyncio.Event()
         self.live = self.session = self.voice = self.finish_voice = None
@@ -829,12 +830,16 @@ class Console:
             + "。明确指定应用时必须尊重指定。也可只说查询目标，无需说打开。仅当查询对象明确、当前应用不能满足且另有唯一明确适合的候选时，才按用途切换。缺少查询对象、指代当前画面、名称不完整、指定应用不可用、多个适合、有歧义、条件未定、改口或非只读任务，只返回W。只返回W或A 空格 序号，例如A 0。",
             "input": text,
         }
-        async with httpx.AsyncClient(
-            timeout=5, headers={"Authorization": "Bearer " + key}
-        ) as client:
-            r = await client.post("https://api.openai.com/v1/responses", json=body)
-            r.raise_for_status()
-            data = r.json()
+        try:
+            async with httpx.AsyncClient(
+                timeout=5, headers={"Authorization": "Bearer " + key}
+            ) as client:
+                r = await client.post("https://api.openai.com/v1/responses", json=body)
+                r.raise_for_status()
+                data = r.json()
+        except (httpx.HTTPError, ValueError):
+            # An optional model call has not touched the device.
+            return False
         if data.get("status") != "completed":
             return False
         reply = "".join(
@@ -853,8 +858,23 @@ class Console:
             or not self.ready
         ):
             return False
-        await self.open_app(chosen)
-        return True
+        # No await between committing to a switch and marking the writer.
+        self.switching = asyncio.current_task()
+        try:
+            await self.open_app(chosen)
+            return True
+        finally:
+            self.switching = None
+
+    async def finish_launch(self, launch):
+        """A complete request supersedes speculation, never a committed switch."""
+        if not launch:
+            return False
+        if not launch.done() and launch is not self.switching:
+            launch.cancel()
+            await asyncio.gather(launch, return_exceptions=True)
+            return False
+        return await launch
 
     async def open_app(self, package):
         if package not in self.apps or not self.ready or self.stop.is_set():
@@ -953,7 +973,7 @@ class Console:
             ):
                 result = "没有收到有效的完整指令，未提交任务。"
                 return
-            launched = await launch if launch else False
+            launched = await self.finish_launch(launch)
             if unsupported_open(text, self.apps):
                 result = "请指定已授权的应用或说明要做什么。"
                 return
