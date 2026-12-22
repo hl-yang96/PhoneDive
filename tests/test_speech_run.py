@@ -685,6 +685,30 @@ class ContinuousBrowseTests(unittest.TestCase):
 
 
 class ReviewProtocolTests(unittest.IsolatedAsyncioTestCase):
+    async def test_read_instruction_in_a_draft_is_returned_to_actor(self):
+        for marker in ("+", "＋"):
+            r = Request(SimpleNamespace(cart=0), Mock())
+            r.plan = AsyncMock(
+                return_value="信息不全，需展开核实。"
+                + marker
+                + "下滑点“演职员”看导演全名。"
+            )
+            self.assertFalse(await r.answer())
+            self.assertEqual(r.handoff, "+下滑点“演职员”看导演全名。")
+            self.assertNotIn("result", [c.args[0] for c in r.emit.call_args_list])
+
+    async def test_formats_and_exhausted_review_do_not_reopen_the_phone(self):
+        with TemporaryDirectory() as folder:
+            r = Request(SimpleNamespace(cart=0, out=Path(folder)), Mock())
+            text = "IMAX+杜比影厅。+20元升级。"
+            r.plan = AsyncMock(return_value=text)
+            self.assertTrue(await r.answer())
+            self.assertEqual((Path(folder) / "answer.txt").read_text(), text)
+            r.plan = AsyncMock(return_value="待查。+点击详情。")
+            self.assertTrue(await r.answer(force=True))
+            self.assertIn("未完成", (Path(folder) / "answer.txt").read_text())
+            self.assertEqual(r.handoff, "")
+
     async def test_gap_and_unmarked_followup(self):
         r = Request(SimpleNamespace(cart=None), Mock())
         r.plan = AsyncMock(return_value="导演栏被截断，未核实。下一步：点全部确认。")

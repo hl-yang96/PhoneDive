@@ -1355,6 +1355,15 @@ class Request:
             r"[ \t]*[+＋][ \t]*(\S[^\n]*)",
             answer,
         )
+        if not followup and not self.cart:
+            # Flash sometimes appends a concrete reading gesture to a draft.
+            # Keep the explicit marker and sentence boundary: inline prices,
+            # formats and title punctuation are not continuation requests.
+            followup = re.search(
+                r"[。！？；!?;][ \t]*[+＋][ \t]*"
+                r"((?:下滑|上滑|翻页|点击|点开|展开|进入|返回|查看|核对|核实|查证)[^\n]*)",
+                answer,
+            )
         if followup:
             answer = "+" + followup.group(1).strip()
         elif not self.cart and self.audit_count < 3:
