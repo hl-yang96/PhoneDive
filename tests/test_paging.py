@@ -54,6 +54,29 @@ class Paging(unittest.TestCase):
                 ),
             )
 
+    @patch("phonedive.paging.time.sleep")
+    def test_slow_finish_advances_by_single_pixels_without_moving_the_endpoint(
+        self, sleep
+    ):
+        for op, direction in (("N", -1), ("P", 1)):
+            sock = Mock()
+            drag(sock, (576, 1280), op, fraction=0.68, brisk=True, slow_finish=True)
+            packets = [
+                struct.unpack(">BBqiiHHHii", c.args[0])
+                for c in sock.sendall.call_args_list
+            ]
+            self.assertEqual([row[1] for row in packets], [0] + [2] * 17 + [1])
+            ys = [packet[4] for packet in packets]
+            self.assertEqual(
+                [b - a for a, b in zip(ys[-9:], ys[-8:])], [direction] * 5 + [0] * 3
+            )
+            end = (0.745 if op == "N" else 0.24) + direction * 0.505 * 0.68
+            self.assertEqual(ys[-1], round(end * 1280))
+            self.assertEqual(
+                [c.args[0] for c in sleep.call_args_list[-7:]],
+                [0.019] * 5 + [0.024] * 2,
+            )
+
     def test_bad_direction(self):
         with self.assertRaises(ValueError):
             drag(Mock(), (576, 1280), "L")

@@ -1081,6 +1081,7 @@ class Android:
                     brisk=self.low_latency,
                     paced=paced,
                     brake=brake if paced else None,
+                    slow_finish=self.voice_browse and self.low_latency and not paced,
                 )
                 self.event(
                     "page",

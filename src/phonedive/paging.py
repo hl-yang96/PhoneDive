@@ -18,6 +18,7 @@ def drag(
     brisk=False,
     paced=False,
     brake=None,
+    slow_finish=False,
 ):
     if (
         direction not in ("N", "P")
@@ -52,14 +53,27 @@ def drag(
         count, interval = (
             (9, 0.009) if brisk and paced else ((12, 0.011) if brisk else (20, 0.013))
         )
+        if slow_finish:
+            count, interval = 10, 0.009
+        # Some lists still fling after identical stationary MOVE packets.
+        # Reserve five actual pixels for low-velocity samples before UP.
+        tail = 0
+        if slow_finish:
+            pixels = min(5, int(abs(distance) * h / 2))
+            tail = (pixels if distance > 0 else -pixels) / h
         for i in range(1, count + 1):
             time.sleep(interval)
-            y = start + distance * (1 - (1 - i / count) ** 2)
+            y = start + (distance - tail) * (1 - (1 - i / count) ** 2)
             touch(2, y)
+        if slow_finish:
+            for i in range(1, 6):
+                time.sleep(0.019)
+                y = start + distance - tail * (5 - i) / 5
+                touch(2, y)
         if brake is not None:
             brake()
         # Hold still before UP to let Android's velocity tracker decay.
-        for _ in range(4):
+        for _ in range(2 if slow_finish else 4):
             time.sleep(0.024)
             touch(2, y)
     finally:
