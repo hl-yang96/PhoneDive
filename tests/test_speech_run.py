@@ -11,6 +11,7 @@ from phonedive.speech_run import (
     labeled_target,
     meaningful_update,
     public_notice,
+    stale_action,
     touch,
 )
 
@@ -22,6 +23,58 @@ class ReplayTests(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(meaningful_update("我想看", "我想看一个IMAX"))
         self.assertFalse(meaningful_update("几点看完", "几点看完？"))
         self.assertFalse(meaningful_update("几点看完", "几点看完？哦，那个"))
+
+    def test_live_navigation_under_refinement(self):
+        for op, old, extra in [
+            ("B", "想看IMAX", "版本的，帮我选一家"),
+            ("B", "尽量离我家", "近一点，价格还可以"),
+            ("T", "我能在", "2个小时以内去看"),
+            ("T", "看看", "12小时内的票价"),
+            ("T", "看看", "价格和距离"),
+        ]:
+            self.assertFalse(stale_action(old, old + extra, op), extra)
+        for op in ("N", "P", "G", "I"):
+            self.assertTrue(stale_action("查一下", "查一下附近商店", op))
+
+    def test_conflicts_revoke_pending_navigation(self):
+        for old, new in [
+            ("影片武士", "影片5"),
+            ("看看", "看看，改成另一家"),
+            ("帮我先", "帮我先别点"),
+            ("详情", "详情，等一下"),
+            ("这个", "这个，不对"),
+            ("看看", "看看，别返回"),
+            ("哦，对", "哦，对了，我想看一"),
+        ]:
+            for op in ("B", "T"):
+                self.assertTrue(stale_action(old, new, op), new)
+        for tail in ("5", "IMAX", "《另一部》", "限定版本"):
+            self.assertTrue(stale_action("打开影片", "打开影片" + tail, "T"))
+
+    def test_check_again_at_dispatch(self):
+        r = Request(SimpleNamespace(cart=None), Mock())
+        r.inflight = ("选一家", "B")
+        r.text = "选一家近一点的"
+        self.assertFalse(r.dispatch_veto())
+        r.text += "，别返回"
+        self.assertTrue(r.dispatch_veto())
+        r.revoked = True
+        r.text = "选一家"
+        self.assertTrue(r.dispatch_veto())
+
+    async def test_deadline_in_review_only(self):
+        import time
+
+        r = Request(SimpleNamespace(cart=None, terra=False), Mock())
+        r.start_time = time.mktime((2026, 12, 31, 23, 15, 0, 0, 0, -1))
+        r.text = "两个小时以内"
+        r.slow = SimpleNamespace(complete_messages=AsyncMock(return_value="已查"))
+        await r.plan()
+        prefix = str(r.planner_history)
+        self.assertNotIn("截止到", prefix)
+        await r.plan(True)
+        self.assertEqual(str(r.planner_history[:-2]), prefix)
+        self.assertIn("截止到01月01日01:15", str(r.planner_history[-2]))
 
     def test_anchor(self):
         rows = [{"text": "近场", "bounds": [90, 200, 110, 220]}]
