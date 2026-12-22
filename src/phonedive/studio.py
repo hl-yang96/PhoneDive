@@ -719,6 +719,7 @@ class Console:
         self.handback = False
         self.flash_launch = os.getenv("PHONEDIVE_LAUNCH_MODEL") == DEEPSEEK
         self.router = None
+        self.route_http = None
         self.api = bool(api_key())
         self.cli = bool(shutil.which("codex"))
 
@@ -869,8 +870,7 @@ class Console:
             if job.cancelled():
                 self.messages.put_nowait({"liveEnd": True, "status": "连续对话已关闭"})
 
-    @staticmethod
-    async def terra_route(key, instructions, text):
+    async def terra_route(self, key, instructions, text):
         body = {
             "model": MODEL,
             "store": False,
@@ -879,12 +879,18 @@ class Console:
             "instructions": instructions,
             "input": text,
         }
-        async with httpx.AsyncClient(
-            timeout=5, headers={"Authorization": "Bearer " + key}
-        ) as client:
-            r = await client.post("https://api.openai.com/v1/responses", json=body)
-            r.raise_for_status()
-            data = r.json()
+        if self.route_http is None:
+            self.route_http = httpx.AsyncClient(
+                timeout=5,
+                limits=httpx.Limits(max_keepalive_connections=1, keepalive_expiry=30),
+            )
+        r = await self.route_http.post(
+            "https://api.openai.com/v1/responses",
+            headers={"Authorization": "Bearer " + key},
+            json=body,
+        )
+        r.raise_for_status()
+        data = r.json()
         if data.get("status") != "completed":
             return ""
         return "".join(
@@ -1880,6 +1886,8 @@ class Console:
                 if not job.done():
                     job.cancel()
             await asyncio.gather(*tasks, return_exceptions=True)
+            if self.route_http is not None:
+                await self.route_http.aclose()
             if self.router is not None:
                 await self.router.close()
 

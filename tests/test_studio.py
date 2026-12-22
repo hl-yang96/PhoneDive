@@ -47,7 +47,7 @@ class StudioTest(unittest.IsolatedAsyncioTestCase):
             patch("phonedive.studio.httpx.AsyncClient") as cls,
         ):
             response = Mock()
-            post = cls.return_value.__aenter__.return_value.post
+            post = cls.return_value.post = AsyncMock()
             post.return_value = response
             response.json.return_value = {
                 "status": "completed",
@@ -184,7 +184,7 @@ class StudioTest(unittest.IsolatedAsyncioTestCase):
             patch("phonedive.studio.httpx.AsyncClient") as cls,
         ):
             response = Mock()
-            post = cls.return_value.__aenter__.return_value.post
+            post = cls.return_value.post = AsyncMock()
             post.return_value = response
             for raw in ("W", "A 2", "A 0", "A 1; T 100 120", "A 1"):
                 response.json.return_value = {
@@ -198,6 +198,11 @@ class StudioTest(unittest.IsolatedAsyncioTestCase):
             c.open_app.assert_awaited_once_with(c.apps[1])
             self.assertFalse(await c.propose_launch("打开猫眼", "cli"))
             self.assertEqual(post.await_count, 5)
+            cls.assert_called_once()
+            self.assertNotIn("headers", cls.call_args.kwargs)
+            self.assertEqual(
+                post.await_args.kwargs["headers"]["Authorization"], "Bearer test"
+            )
 
     async def test_flash_router_requires_opt_in_and_checks_the_model_choice(self):
         from unittest.mock import patch
@@ -278,7 +283,7 @@ class StudioTest(unittest.IsolatedAsyncioTestCase):
             patch("phonedive.studio.api_key", return_value="test"),
             patch("phonedive.studio.httpx.AsyncClient") as cls,
         ):
-            post = cls.return_value.__aenter__.return_value.post
+            post = cls.return_value.post = AsyncMock()
             response = Mock()
             post.return_value = response
             for raw in ("W", "A 2", "A 0", "A 1"):
