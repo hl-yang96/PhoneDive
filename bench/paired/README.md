@@ -57,6 +57,8 @@ These are engineering attempts across adapter changes. A retry here means a fres
 | fr2 | Two insurance estimates and one list price. Mixed delivery terms across vendors. |
 | lr1 | Three models and two breakdowns. A fee screen seen earlier was absent from the answer. |
 
+[Why the Freefall port recorded zero cached reads](freefall-cache.md) · Source audit and isolated replay. The desktop prompt can hit the cache.
+
 ## Reading the data
 
 - **One observation per cell.** PhoneDive and an isolated single Codex CLI session are same-day retained runs. Each port uses its last run after integration work. We reused those baselines. The short hashes identify the user brief, not the system prompt. Model recorded as `gpt-6.1-terra` through the OpenAI API. Sessions were sequential. No independent blind grading. Inventory, route estimates, ordering, history and network conditions could vary.

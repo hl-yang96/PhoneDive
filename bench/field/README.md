@@ -7,7 +7,7 @@ We asked an agent to find two screenings, choose one for two commuters leaving a
 | Cinema trial | Points | Elapsed | Actions | Median gap | Input + output | Cached input | Est. USD |
 |---|---:|---:|---:|---:|---:|---:|---:|
 | Codex CLI · cd | 80 | 242.6 s | 28 | 6.540 s | 1,965,415 | 97.79% | 0.1692 |
-| Freefall port · fd5 | 75 | 216.1 s | 36 | 5.014 s | ≥236,058 | 0% observed | ≥0.3116 |
+| Freefall port · fd5 | 75 | 216.1 s | 36 | 5.014 s | ≥236,058 | [0% observed](../paired/freefall-cache.md) | ≥0.3116 |
 | Linger port · ld1 | 80 | 201.5 s | 53 | 3.248 s | 301,824 | 26.34% | 0.2888 |
 | PhoneDive · pd2 | 95 | 205.9 s | 47 | 3.224 s | 753,579 | 77.12% | 0.2672 |
 | PhoneDive · date_control | 95 | 171.4 s | 46 | 3.056 s | 677,320 | 75.79% | 0.2604 |
