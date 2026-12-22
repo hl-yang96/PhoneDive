@@ -20,6 +20,9 @@ def main():
     sub = p.add_subparsers(dest="command", required=True)
     sub.add_parser("setup", help="download and verify pinned scrcpy server")
     sub.add_parser(
+        "apps", help="list launchable application names and packages locally"
+    ).add_argument("--serial")
+    sub.add_parser(
         "replay", help="summarize timings without device access"
     ).add_argument("path")
     d = sub.add_parser("demo", help="synthetic offline smoke test")

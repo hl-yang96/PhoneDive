@@ -12,6 +12,25 @@ from phonedive.studio import navigation
 
 
 class InventoryTests(unittest.TestCase):
+    def test_apps_command_reads_inside_lease_and_only_prints_local_inventory(self):
+        from phonedive.cli import main
+
+        with (
+            patch("sys.argv", ["phonedive", "apps", "--serial", "android"]),
+            patch("os.umask"),
+            patch("phonedive.cli.select", return_value="android") as select,
+            patch("phonedive.cli.Phone") as phone,
+            patch(
+                "phonedive.app_inventory.inventory", return_value={"org.clock": "时钟"}
+            ) as query,
+            patch("builtins.print") as output,
+        ):
+            main()
+        select.assert_called_once_with("android")
+        phone.return_value.lease.return_value.__enter__.assert_called_once()
+        query.assert_called_once_with(phone.return_value)
+        output.assert_called_once_with("时钟\torg.clock")
+
     def test_scrcpy_rows_are_data_not_commands(self):
         raw = """[server] INFO: List of apps:
  * 日历            org.test.calendar
