@@ -9,6 +9,8 @@ from phonedive.basket import Basket, allowed, matches, plus
 from phonedive.speech_run import (
     Request,
     ScreenReference,
+    clock_rows,
+    compare_times,
     exit_notice,
     image_block,
     labeled_target,
@@ -17,6 +19,7 @@ from phonedive.speech_run import (
     numeric_evidence,
     public_notice,
     questions,
+    spoken_boundary,
     stale_action,
     timeline_extent,
     touch,
@@ -68,6 +71,52 @@ class ReplayTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(len(r.evidence), 2)
         dev.act.assert_not_called()
         await r.memory.close()
+
+    def test_only_aligned_and_requested_rows_support_a_time_hint(self):
+        im = Image.new("RGB", (1000, 1000))
+        rows = [
+            {"text": "英语ABC2D", "bounds": (250, y - 10, 350, y + 10)}
+            for y in (210, 310, 410, 510)
+        ]
+        col = [
+            (210, 90, "16:00"),
+            (310, 90, "17:00"),
+            (410, 90, "19:30"),
+            (510, 90, "21:15"),
+        ]
+        fields = col + [
+            (310, 700, "127元起"),
+            (410, 700, "120元起"),
+            (510, 700, "110元起"),
+        ]
+        index = clock_rows(im, rows, fields)
+        self.assertEqual(len(index), 3)
+        result = compare_times("想看abc，晚上6点之后", index)
+        self.assertIn("19:30 ABC 120元起", result)
+        self.assertIn("21:15 ABC 110元起", result)
+        self.assertNotIn("17:00", result)
+        self.assertFalse(compare_times("看XYZ晚上六点之后", index))
+        self.assertFalse(compare_times("看ABC晚上六点之后或次日", index))
+        self.assertFalse(compare_times("看ABC晚上六点之后，改到上午八点前", index))
+        self.assertFalse(compare_times("看ABC下午五点之后", index))
+        self.assertEqual(len(clock_rows(im, rows, fields + [(408, 700, "130元")])), 2)
+        im.info["phonedive_hidden"] = True
+        self.assertFalse(clock_rows(im, rows, fields))
+
+    def test_time_boundary_is_shared_and_does_not_guess_ambiguous_hours(self):
+        for phrase, expected in [
+            ("晚上6点之后", "18:00之后"),
+            ("早上七点半以前", "07:30以前"),
+            ("下午两点15分后", "14:15后"),
+            ("今晚9:20前", "21:20前"),
+            ("上午十一点后", "11:00后"),
+        ]:
+            r = Request(SimpleNamespace(cart=None), Mock())
+            r.text = phrase
+            self.assertIn(expected, r.prompt("操作"))
+            self.assertIn(expected, r.prompt("终审"))
+        for phrase in ["两小时后", "晚上12点后", "6点之前", "下午18点", "下午3点起飞"]:
+            self.assertFalse(spoken_boundary(phrase))
 
     def test_late_speech(self):
         self.assertTrue(meaningful_update("哦，对", "哦，对了，我想看一"))

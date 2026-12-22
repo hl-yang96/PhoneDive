@@ -408,13 +408,17 @@ def titles(rows, size):
     ][:42]
 
 
+def private_label(text):
+    return bool(re.search(r"家园|小区|号楼|单元|栋|街道|收货|\d{7}", text))
+
+
 def image_block(frame, rows):
     from PIL import ImageDraw
 
     im = frame.image.copy()
     pen = ImageDraw.Draw(im)
     for row in rows:
-        if re.search(r"家园|小区|号楼|单元|栋|街道|收货|\d{7}", row["text"]):
+        if private_label(row["text"]):
             pen.rectangle(tuple(row["bounds"]), fill="white")
     return {"type": "image_url", "image_url": {"url": _image(im)["image_url"]}}
 
@@ -443,7 +447,18 @@ class ScreenReference:
             epoch,
             im.size,
             im.mode,
-            tuple((r["text"], tuple(r["bounds"])) for r in rows),
+            tuple(
+                (r["text"], tuple(r["bounds"]))
+                for r in rows
+                if private_label(r["text"])
+            ),
+            tuple(
+                sorted(
+                    r["text"]
+                    for r in rows
+                    if re.search(r"\d|[¥￥]|选中|已选|取消|确认", r["text"])
+                )
+            ),
         )
         if self.reference and key == self.reference[0]:
             _, previous, block = self.reference
@@ -463,6 +478,117 @@ class ScreenReference:
         block = image_block(frame, rows)
         self.reference = (key, im.copy(), block)
         return block
+
+
+def time_bounds(text):
+    """Normalize unambiguous, explicit Mandarin time bounds, never choose an item."""
+    matches = list(
+        re.finditer(
+            r"(凌晨|早上|上午|下午|傍晚|晚上|今晚)\s*"
+            r"(1[0-2]|0?[1-9]|十一|十二|[一二两三四五六七八九十])"
+            r"(?:[点时](半|[0-5]?\d分)?|[:：]([0-5]\d))"
+            r"(之前|之后|以前|以后|前|后)",
+            text,
+        )
+    )
+    for m in matches[-3:]:
+        part, hour, chinese, minute, direction = m.groups()
+        value = (
+            int(hour)
+            if hour.isascii()
+            else (
+                12
+                if hour == "十二"
+                else 11
+                if hour == "十一"
+                else "零一二三四五六七八九十".index(hour.replace("两", "二"))
+            )
+        )
+        if value == 12:
+            continue
+        if part in ("下午", "傍晚", "晚上", "今晚"):
+            value += 12
+        mm = 30 if chinese == "半" else int(chinese[:-1] if chinese else minute or 0)
+        yield m[0], f"{value:02}:{mm:02}", direction
+
+
+def spoken_boundary(text):
+    notes = [
+        f"{phrase}指{clock}{direction}"
+        for phrase, clock, direction in time_bounds(text)
+    ]
+    if not notes:
+        return ""
+    return (
+        "时间边界换算（以原话最新有效条件为准）："
+        + "，".join(notes)
+        + "。逐项比较对应时间，排除区间外条目。"
+    )
+
+
+def clock_rows(image, rows, fields):
+    """Local index of aligned table rows. Send only requested tags and public figures."""
+    if (
+        not timeline_extent(fields)
+        or "phonedive_hidden" in image.info
+        or "phonedive_extract" in image.info
+    ):
+        return set()
+    entries = set()
+    for y, x, value in fields:
+        if x >= 300 or not re.fullmatch(r"\d{1,2}[:：]\d{2}", value):
+            continue
+        prices = [
+            t
+            for u, v, t in fields
+            if v > 500
+            and abs(u - y) <= 15
+            and re.fullmatch(r"[¥￥]?\d{1,4}(?:\.\d{1,2})?元起?", t)
+        ]
+        if len(prices) != 1:
+            continue
+        for row in rows:
+            left, top, right, bottom = row["bounds"]
+            if not (
+                x + 45 < 1000 * left / image.width < 550
+                and 0 <= top < bottom <= image.height
+                and 0 <= left < right <= image.width
+                and abs(500 * (top + bottom) / image.height - y) <= 15
+            ):
+                continue
+            for token in re.findall(r"[A-Za-z]{2,12}", row["text"]):
+                entries.add(
+                    (value.replace("：", ":").zfill(5), token.upper(), prices[0])
+                )
+    return entries
+
+
+def compare_times(text, observations):
+    """Select evidence, never plan actions. Avoid mixing different objects or dates."""
+    tags = {t.upper() for t in re.findall(r"[A-Za-z]{2,12}", text)}
+    if not tags or not observations:
+        return ""
+    bounds = list(time_bounds(text))
+    if len(bounds) != 1 or re.search("跨[日天]|次日|凌晨|第二天|通宵", text):
+        return ""
+    phrase, clock, direction = bounds[0]
+    inside = []
+    for start, tag, price in sorted(observations):
+        if tag not in tags:
+            continue
+        if start == clock:
+            return ""
+        if (start > clock) == direction.endswith("后"):
+            inside.append(f"{start} {tag} {price}")
+    if not inside or len(inside) > 16:
+        return ""
+    note = f"已见时间表按{phrase}过滤的OCR索引，仅作核对，同一时刻不同来源须看图确认。"
+    note += (
+        f"符合时间的同行候选共{len(inside)}条，分别核对每条价格，勿沿用历史建议中的数量或价格："
+        + "；".join(inside[-16:])
+        + "。"
+    )
+    return note
 
 
 def questions(text):
@@ -563,6 +689,7 @@ class Request:
         self.launch_labels = ()
         self.revision = 0
         self.extent = ""
+        self.observed_times = set()
 
         self.actor_history = [
             {
@@ -833,6 +960,7 @@ class Request:
             + "："
             + self.text
             + "\n"
+            + spoken_boundary(self.text)
             + info
         )
 
@@ -868,6 +996,13 @@ class Request:
             checklist = questions(self.text)
             if checklist:
                 content.append(text_block(checklist))
+            if boundary := spoken_boundary(self.text):
+                content.append(
+                    text_block(
+                        boundary
+                        + "旧建议可能比较错误。按实机图核对开始和结束，不要把结束时间当开始时间。"
+                    )
+                )
             if self.extent and self.audit_count < 3:
                 content.append(
                     text_block(
@@ -892,6 +1027,8 @@ class Request:
                         f"相对时间换算：从任务开始算，{limit[0]}截止到{deadline}。按用户要求比较对应时间，区分开始、结束和时长。"
                     )
                 )
+        if comparison := compare_times(self.text, self.observed_times):
+            content.append(text_block(comparison))
         user = {"role": "user", "content": content}
         # A cancelled request has no assistant turn. Its user evidence
         # remains in the prefix so the terminal check can resume from it.
@@ -970,6 +1107,7 @@ class Request:
                 ):
                     image = image_block(current, rows)
                     fields = numeric_evidence(current.image, rows)
+                    self.observed_times.update(clock_rows(current.image, rows, fields))
                     self.extent = timeline_extent(fields) if not dev.stuck_pages else ""
                     self.evidence.extend(
                         [
@@ -1152,6 +1290,7 @@ class Request:
                 info += "当前开屏广告，若确认跳过广告，只输出单个字母K，否则W等待。"
             info += "当前可见标签与中心：" + str(navigation_anchors(f.image, rows))
             fields = numeric_evidence(f.image, rows) if not self.cart else []
+            self.observed_times.update(clock_rows(f.image, rows, fields))
             self.extent = timeline_extent(fields) if not dev.stuck_pages else ""
             info += self.extent
             if self.last_image != img and fields:
@@ -1233,8 +1372,15 @@ class Request:
                     self.last = op
                     if (
                         self.done
-                        and not meaningful_update(version, self.text)
                         and not self.cart
+                        and (
+                            not meaningful_update(version, self.text)
+                            or (
+                                compact(self.text).startswith(compact(version))
+                                and compact(self.text)[len(compact(version)) :]
+                                in ("吧", "呢", "啊", "吗", "呀", "哦")
+                            )
+                        )
                     ):
                         self.emit("review_on_final", step=i)
                         if await self.review_observation(dev, f):
