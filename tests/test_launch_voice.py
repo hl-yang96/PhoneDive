@@ -24,9 +24,45 @@ class VoiceLaunchTests(unittest.IsolatedAsyncioTestCase):
         self.dev = Mock(size=(100, 200))
         self.dev.p.adb.return_value = f"3 activities found:\n    {MOVIE}/.Movie\n    {TRIP}/.Trip\n    com.secret/.Private".encode()
         self.dev.observe = AsyncMock(return_value=self.frame)
+        self.dev.latest.return_value = self.frame
         self.dev.act = AsyncMock(return_value=True)
         self.dev.audit = asyncio.Future()
         self.dev.audit.set_result([{"text": "猫眼", "bounds": (5, 60, 15, 70)}])
+
+    async def test_local_preparation_does_not_infer_before_speech(self):
+        self.req.text = ""
+        ready = asyncio.Event()
+        self.req.emit = lambda event, **kw: (
+            ready.set() if event == "home_prepared" else None
+        )
+        job = asyncio.create_task(self.req.launch(self.dev))
+        await asyncio.wait_for(ready.wait(), 1)
+        self.req.propose.assert_not_called()
+        self.dev.act.assert_not_called()
+        self.req.text = "找附近的电影院"
+        self.req.changed.set()
+        await asyncio.wait_for(job, 1)
+        self.dev.observe.assert_awaited_once()
+        self.req.propose.assert_awaited_once()
+        self.dev.act.assert_awaited_once_with(self.frame, "A 1")
+
+    async def test_prepared_desktop_replaced_after_page_change(self):
+        self.req.text = ""
+        updated = Frame(
+            2, time.monotonic(), Image.new("RGB", (100, 200), "white"), "home"
+        )
+        self.dev.latest.return_value = updated
+        self.dev.observe.side_effect = [self.frame, updated]
+
+        def speak(event, **kw):
+            if event == "home_prepared":
+                self.req.text = "找附近的电影院"
+                self.req.changed.set()
+
+        self.req.emit = speak
+        await asyncio.wait_for(self.req.launch(self.dev), 1)
+        self.assertEqual(self.dev.observe.await_count, 2)
+        self.dev.act.assert_awaited_once_with(updated, "A 1")
 
     def test_catalog_rejects_overrides_collisions_and_commands(self):
         for grants in (

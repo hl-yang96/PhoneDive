@@ -1175,7 +1175,18 @@ class Request:
             "只输出 A 应用名（列表原名，无坐标）或W。已安装且允许启动："
             + "、".join(names)
         )
+
+        async def read_home():
+            frame = await dev.observe(False)
+            rows = await dev.audit
+            return frame, await asyncio.to_thread(image_block, frame, rows)
+
         frame = None
+        # ASR is already running. Prepare one local observation during silence,
+        # without sending it or choosing an app before speech arrives.
+        if not self.done and len(compact(self.text)) < 2:
+            frame, desktop = await read_home()
+            self.emit("home_prepared", seq=frame.seq)
         refreshed = False
         while True:
             while not self.done and len(compact(self.text)) < 2:
@@ -1183,16 +1194,18 @@ class Request:
                 await self.changed.wait()
             if not compact(self.text):
                 raise RuntimeError("no request")
-            if frame is None or time.monotonic() - frame.stamp >= 15:
-                frame = await dev.observe(False)
-                rows = await dev.audit
+            if frame is not None:
+                latest = dev.latest()
+                if time.monotonic() - frame.stamp >= 15 or (
+                    latest.seq != frame.seq
+                    and delta(grid(frame.image), grid(latest.image)) > 0.015
+                ):
+                    frame = None
+            if frame is None:
+                frame, desktop = await read_home()
             self.changed.clear()
             heard, final = self.text, self.done
-            raw = (
-                (await self.propose(-1, prompt, image_block(frame, rows)))
-                .strip()
-                .rstrip(";；")
-            )
+            raw = (await self.propose(-1, prompt, desktop)).strip().rstrip(";；")
             match = re.fullmatch(r"A\s+([^\s]+)", raw)
             package = names.get(match[1]) if match else None
             self.emit("propose", step=-1, line=raw[:80])
