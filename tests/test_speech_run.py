@@ -255,3 +255,21 @@ class ContinuousBrowseTests(unittest.TestCase):
             self.assertFalse(refine_label("T 826 397 筛选", f, rows, None))
             read.return_value = [{"text": "选", "bounds": (420, 132, 540, 192)}]
             self.assertFalse(refine_label("T 826 397 筛选", f, rows, None))
+
+    def test_rank_prefix_does_not_invalidate_a_title(self):
+        from phonedive.speech_run import refine_label
+
+        f = SimpleNamespace(image=Image.new("RGB", (576, 1280)))
+        rows = [{"text": "2一切如你所见", "bounds": [30, 414, 142, 432]}]
+        cmd = "T 125 343 一切如你所见"
+        self.assertEqual(refine_label(cmd, f, rows, None), cmd)
+        more = [{"text": "全部41＞", "bounds": [482, 933, 554, 953]}]
+        self.assertIn(("全部41", 899, 737), navigation_anchors(f.image, more))
+
+
+class ReviewProtocolTests(unittest.IsolatedAsyncioTestCase):
+    async def test_gap_and_unmarked_followup(self):
+        r = Request(SimpleNamespace(cart=None), Mock())
+        r.plan = AsyncMock(return_value="导演栏被截断，未核实。下一步：点全部确认。")
+        self.assertFalse(await r.answer())
+        self.assertEqual(r.handoff, "+点全部确认。")

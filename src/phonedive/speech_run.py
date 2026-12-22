@@ -156,7 +156,11 @@ async def exit_notice(dev):
 def label_hits(rows, word, size):
     w, h = size
     for row in rows:
-        if word != "".join(row["text"].split()):
+        candidate = "".join(row["text"].split())
+        if word != candidate and not (
+            re.fullmatch(r"(?:全部|更多)\d{1,4}", word)
+            and word == candidate.rstrip("＞>〉›")
+        ):
             continue
         l, t, r, b = row["bounds"]
         yield round(500 * (l + r) / w), round(500 * (t + b) / h)
@@ -219,7 +223,7 @@ def refine_label(line, frame, rows, tool):
     if (
         len(parts) != 4
         or not all(s.isdigit() and len(s) <= 4 for s in parts[1:3])
-        or not re.fullmatch(r"[一-龥A-Za-z]{2,6}", parts[3])
+        or not re.fullmatch(r"[一-龥A-Za-z]{2,4}", parts[3])
         or RISK.search(parts[3])
         or any(label_hits(rows, parts[3], frame.image.size))
     ):
@@ -284,9 +288,10 @@ def navigation_anchors(image, rows):
         return ()
     extra = []
     for row in rows:
-        word = row["text"].strip()
+        word = row["text"].strip().rstrip("＞>〉›")
         if not re.fullmatch(
-            r"(?:[01]?\d|2[0-3])[:：][0-5]\d|[a-zA-Z]{2,8}[一-龥]{0,4}", word
+            r"(?:全部|更多)\d{1,4}|(?:[01]?\d|2[0-3])[:：][0-5]\d|[a-zA-Z]{2,8}[一-龥]{0,4}",
+            word,
         ):
             continue
         x1, y1, x2, y2 = row["bounds"]
@@ -733,6 +738,17 @@ class Request:
             ),
         ]
         if final and not self.cart:
+            content.append(
+                text_block(
+                    "交付前逐项核对最新语音。只列符合时段和条件的项，每项的时间和价格要逐行配对，勿把白天算作今晚。"
+                    "若尚缺用户所问的字段，且能从展开、更多、全部、筛选或下一页等入口核查，"
+                    + (
+                        "只答已核实内容，注明缺项。"
+                        if self.audit_count >= 3
+                        else "只输出 + 和应查的下一步，不给用户半成品。"
+                    )
+                )
+            )
             # Derive a rolling deadline solely from the spoken time limit,
             # anchored to task start, never from an app or specific show.
             limit = re.search(
@@ -820,6 +836,13 @@ class Request:
         )
         if followup:
             answer = "+" + followup.group(1).strip()
+        elif not self.cart and self.audit_count < 3:
+            # Some reviewers omit the protocol marker after admitting a gap.
+            unfinished = re.search(r"(?:^|[。！？\n])\s*下一步[：:]([^\n]+)", answer)
+            if unfinished and re.search(
+                r"未核实|截断|未确认|未查|无法确认|缺少", answer
+            ):
+                answer = "+" + unfinished.group(1).strip()
         if answer.startswith("+") and self.audit_count < 3:
             self.handoff = answer
             self.retry_handoff = True
@@ -930,6 +953,10 @@ class Request:
                     for k, (j, y) in self.index.items()
                     if len(k) >= 3 and k in self.text
                 ][:8]
+                if self.last not in ("N", "P") and any(
+                    re.search("全部|更多|展开", t) for t, _ in screen
+                ):
+                    info += "需要核实名单、人名等完整信息时，注意更多、全部、展开入口。只有截断的姓名不可视作已查到。"
                 info += f"第{i}页。语音点名的历史标题及首次所在页{matches}。本页文本与纵坐标{screen}。"
                 if self.done and self.last in ("W", "F"):
                     info += "指令已经完整，重新按最后的限定条件判断是否有证据，缺项请立刻继续。"
