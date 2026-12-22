@@ -116,16 +116,25 @@ atexit.register(_worker.close)
 def inspect_screen(im, tool):
     with tempfile.TemporaryDirectory() as tmp:
         path = Path(tmp) / "screen.png"
-        im.save(path, compress_level=1)
         if (
             Path(tool).name == "vision-v2"
             and os.getenv("PHONEDIVE_VISION_PIPE", "1") == "1"
         ):
             try:
+                # For local RGB video only. Avoid PNG encoding and inflate on
+                # every observation. Keep alpha and embedded profiles intact.
+                if im.mode == "RGB" and not any(
+                    key in im.info for key in ("icc_profile", "transparency", "exif")
+                ):
+                    bitmap = path.with_suffix(".bmp")
+                    im.save(bitmap)
+                    return _worker.audit(str(tool), bitmap, im.size)
+                im.save(path, compress_level=1)
                 return _worker.audit(str(tool), path, im.size)
             except (KeyError, TypeError, ValueError, OSError):
-                # Re-audit the exact same file with a fresh process.
+                # Retry the same captured pixels with the original PNG path.
                 pass
+        im.save(path, compress_level=1)
         return json.loads(subprocess.check_output([tool, str(path)], timeout=5))[
             "items"
         ]

@@ -3,8 +3,11 @@ import tempfile
 import unittest
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from unittest.mock import patch
 
-from phonedive.vision import Worker
+from PIL import Image
+
+from phonedive.vision import Worker, inspect_screen
 
 
 @unittest.skipUnless(os.name == "posix", "Vision worker uses Unix pipes")
@@ -52,3 +55,47 @@ for path in sys.stdin:
         with self.assertRaises(ValueError):
             self.worker.audit(str(self.tool), "wrong", (1, 4))
         self.assertIsNone(self.worker.proc)
+
+
+class LocalBitmapTest(unittest.TestCase):
+    def test_worker_transport_preserves_pixels_and_private_files_are_removed(self):
+        for mode, metadata, fmt in (
+            ("RGB", {}, "BMP"),
+            ("RGBA", {}, "PNG"),
+            ("RGB", {"icc_profile": b"profile"}, "PNG"),
+        ):
+            im = Image.effect_noise((77, 93), 80).convert(mode)
+            im.info.update(metadata)
+            im.putpixel((0, 0), (12, 34, 56))
+            paths = []
+
+            def audit(tool, path, size, paths=paths, fmt=fmt, im=im):
+                paths.append(path)
+                with Image.open(path) as saved:
+                    self.assertEqual(saved.format, fmt)
+                    self.assertEqual(saved.size, size)
+                    self.assertEqual(saved.tobytes(), im.tobytes())
+                return ["ok"]
+
+            with (
+                patch.dict(os.environ, PHONEDIVE_VISION_PIPE="1"),
+                patch("phonedive.vision._worker.audit", side_effect=audit),
+            ):
+                self.assertEqual(inspect_screen(im, "vision-v2"), ["ok"])
+            self.assertFalse(paths[0].exists())
+
+    def test_failed_bitmap_uses_png_for_same_image(self):
+        im = Image.new("RGB", (9, 11), "blue")
+
+        def fallback(args, timeout):
+            with Image.open(args[1]) as saved:
+                self.assertEqual(saved.format, "PNG")
+                self.assertEqual(saved.tobytes(), im.tobytes())
+            return b'{"items":["recovered"]}'
+
+        with (
+            patch.dict(os.environ, PHONEDIVE_VISION_PIPE="1"),
+            patch("phonedive.vision._worker.audit", side_effect=OSError),
+            patch("phonedive.vision.subprocess.check_output", side_effect=fallback),
+        ):
+            self.assertEqual(inspect_screen(im, "vision-v2"), ["recovered"])
