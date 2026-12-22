@@ -57,6 +57,37 @@ def dispatch_timeline(rows):
     return result
 
 
+def launch_profile(rows, zero):
+    """Report one launch, without retaining any transcript, app label or pixels."""
+    stats = {"requests": 0, "waits": 0}
+    choice = send = dispatch = None
+    for row in rows:
+        kind, t = row["event"], row["t"]
+        if kind == "launch_catalog":
+            stats["candidates"] = row["candidates"]
+        elif kind == "home_send" and dispatch is None:
+            send = t
+            choice = None
+            stats["requests"] += 1
+        elif kind == "propose" and row.get("step") == -1 and send is not None:
+            line = row.get("line", "").strip(" ;；")
+            if line == "W":
+                stats["waits"] += 1
+            elif line.startswith("A "):
+                choice = t
+        elif kind == "dispatch" and row.get("op") == "A" and dispatch is None:
+            dispatch = t
+            stats["dispatch_ms"] = round(1000 * (t - zero))
+            if choice is not None:
+                stats["decision_ms"] = round(1000 * (choice - send))
+                stats["pre_dispatch_ms"] = round(1000 * (t - choice))
+        elif kind == "opened" and dispatch is not None:
+            stats["opened_ms"] = round(1000 * (t - zero))
+            stats["switch_ms"] = round(1000 * (t - dispatch))
+            break
+    return stats
+
+
 def profile(rows, *, timeline=False):
     def times(event):
         return [e["t"] for e in rows if e["event"] == event]
@@ -88,6 +119,8 @@ def profile(rows, *, timeline=False):
             e["cost_ms"] for e in rows if e["event"] == "loading_wait"
         ),
     }
+    if times("launch_catalog"):
+        summary["launch"] = launch_profile(rows, zero)
     summary["idle_image_reuses"] = len(times("idle_image_reuse"))
     summary["review_refreshes"] = len(times("review_refresh"))
     if timeline:

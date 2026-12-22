@@ -48,3 +48,32 @@ class VoiceMetrics(unittest.TestCase):
         self.assertEqual(summary["actor"]["image_url_bytes"], 100)
         self.assertEqual(summary["under_2s"], 1)
         self.assertNotIn("dispatch_timeline", profile(rows))
+
+    def test_launch_timing_counts_wait_but_does_not_credit_rejected_choice(self):
+        rows = [
+            {"t": 0, "event": "launch_catalog", "candidates": 9},
+            {"t": 0.1, "event": "speech"},
+            {"t": 0.2, "event": "home_send"},
+            {"t": 0.4, "event": "propose", "step": -1, "line": "W"},
+            {"t": 0.5, "event": "home_send"},
+            {"t": 0.6, "event": "propose", "step": -1, "line": "A private"},
+            {"t": 0.7, "event": "launch_deferred"},
+            {"t": 1, "event": "home_send"},
+            {"t": 1.3, "event": "propose", "step": -1, "line": "A approved"},
+            {"t": 1.7, "event": "dispatch", "op": "A"},
+            {"t": 1.9, "event": "opened"},
+        ]
+        self.assertEqual(
+            profile(rows)["launch"],
+            {
+                "requests": 3,
+                "waits": 1,
+                "candidates": 9,
+                "dispatch_ms": 1600,
+                "decision_ms": 300,
+                "pre_dispatch_ms": 400,
+                "opened_ms": 1800,
+                "switch_ms": 200,
+            },
+        )
+        self.assertNotIn("decision_ms", profile(rows[:7])["launch"])
