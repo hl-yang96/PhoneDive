@@ -20,6 +20,40 @@ class Paging(unittest.TestCase):
             self.assertTrue(0 < sign * (ys[-1] - ys[0]) < 1280 * 0.5)
             self.assertEqual(len(set(ys[-5:])), 1)
 
+    @patch("phonedive.paging.time.sleep")
+    def test_paced_mode_marks_endpoint_before_full_brake(self, sleep):
+        for op in ("N", "P"):
+            sock = Mock()
+            marks = []
+            drag(
+                sock,
+                (576, 1280),
+                op,
+                fraction=0.68,
+                brisk=True,
+                paced=True,
+                brake=lambda marks=marks, sock=sock: marks.append(
+                    sock.sendall.call_count
+                ),
+            )
+            self.assertEqual(marks, [sock.sendall.call_count - 5])
+            self.assertEqual(
+                [call.args[0] for call in sleep.call_args_list[-4:]], [0.024] * 4
+            )
+            end = [
+                struct.unpack(">BBqiiHHHii", c.args[0])
+                for c in sock.sendall.call_args_list[-6:]
+            ]
+            self.assertEqual([packet[1] for packet in end], [2] * 5 + [1])
+            self.assertEqual(len({packet[4] for packet in end}), 1)
+            self.assertEqual(
+                end[0][4],
+                round(
+                    1280
+                    * ((0.745 - 0.505 * 0.68) if op == "N" else (0.24 + 0.505 * 0.68))
+                ),
+            )
+
     def test_bad_direction(self):
         with self.assertRaises(ValueError):
             drag(Mock(), (576, 1280), "L")

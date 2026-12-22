@@ -7,7 +7,18 @@ import numpy as np
 from PIL import Image
 
 
-def drag(sock, size, direction, top=0.24, bottom=0.745, fraction=0.77, *, brisk=False):
+def drag(
+    sock,
+    size,
+    direction,
+    top=0.24,
+    bottom=0.745,
+    fraction=0.77,
+    *,
+    brisk=False,
+    paced=False,
+    brake=None,
+):
     if (
         direction not in ("N", "P")
         or not 0.08 <= top < bottom <= 0.92
@@ -38,11 +49,15 @@ def drag(sock, size, direction, top=0.24, bottom=0.745, fraction=0.77, *, brisk=
     y = start
     touch(0, y)
     try:
-        count = 12 if brisk else 20
+        count, interval = (
+            (9, 0.009) if brisk and paced else ((12, 0.011) if brisk else (20, 0.013))
+        )
         for i in range(1, count + 1):
-            time.sleep(0.011 if brisk else 0.013)
+            time.sleep(interval)
             y = start + distance * (1 - (1 - i / count) ** 2)
             touch(2, y)
+        if brake is not None:
+            brake()
         # Hold still before UP to let Android's velocity tracker decay.
         for _ in range(4):
             time.sleep(0.024)

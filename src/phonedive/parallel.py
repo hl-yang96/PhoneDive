@@ -244,6 +244,7 @@ class Pipeline:
         started = time.monotonic()
         ticket = self.ticket(base)
         reported = False
+        last_seen = -1
         last_seq = -1
         while self.valid(ticket) and time.monotonic() - started < 1.8:
             if self.reader.done():
@@ -272,9 +273,31 @@ class Pipeline:
                         and speed < 0.16
                         and before.seq > base.seq
                     )
+                    brake = getattr(self.driver, "page_brake", None)
+                    if brake is not None and op in ("N", "P") and f.seq != last_seen:
+                        last_seen = f.seq
+                        self.event(
+                            "page_sample",
+                            seq=f.seq,
+                            brake_ms=None
+                            if brake == float("inf")
+                            else round((f.stamp - brake) * 1000),
+                            change=round(float(speed), 4),
+                        )
+                    # During a short, braked drag a quiet decoder can masquerade
+                    # as a stable screen. Wait for a post-motion sample or a
+                    # sustained quiet tail. Final adoption still checks the frame.
+                    eligible = (
+                        op not in ("N", "P")
+                        or brake is None
+                        or f.stamp >= brake + 0.080
+                        or (f.stamp >= brake and quiet >= 0.16)
+                    )
                     if (
-                        speed < 0.003 or quiet >= 0.065 or braking
-                    ) and f.seq != last_seq:
+                        eligible
+                        and (speed < 0.003 or quiet >= 0.065 or braking)
+                        and f.seq != last_seq
+                    ):
                         last_seq = f.seq
                         if readable(f.image) and not dim_overlay(base.image, f.image):
                             self.event(

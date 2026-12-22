@@ -406,6 +406,7 @@ class Android:
         self.page_backend = "scrcpy"
         self.on_motion = None
         self.motion_start = None
+        self.page_brake = None
         self.slow_readbacks = {}
         self.stuck_pages = 0
         self.size = v.latest()[2].size
@@ -1014,6 +1015,17 @@ class Android:
                 raise RuntimeError("two pages without progress")
             if self.page_backend == "bounded":
                 t = time.monotonic()
+                paced = (
+                    self.low_latency
+                    and self.scroll_only
+                    and os.getenv("PHONEDIVE_PACED_DRAG") == "1"
+                )
+                # Frames decoded before deceleration can still contain the old page.
+                self.page_brake = float("inf") if paced else None
+
+                def brake():
+                    self.page_brake = time.monotonic()
+
                 if self.motion_start:
                     self.motion_start()
                 await asyncio.to_thread(
@@ -1025,10 +1037,14 @@ class Android:
                     0.745,
                     0.68,
                     brisk=self.low_latency,
+                    paced=paced,
+                    brake=brake if paced else None,
                 )
                 self.event(
                     "page",
                     backend="bounded",
+                    paced=paced,
+                    moving_ms=round(1000 * (self.page_brake - t)) if paced else None,
                     drag_ms=round(1000 * (time.monotonic() - t)),
                 )
                 if self.on_motion:

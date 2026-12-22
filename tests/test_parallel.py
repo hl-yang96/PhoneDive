@@ -91,6 +91,19 @@ class PipelineTests(unittest.IsolatedAsyncioTestCase):
     def log(self, k, **kw):
         self.events.append(k)
 
+    async def test_decoder_pause_does_not_select_mid_drag(self):
+        self.driver.page_brake = float("inf")
+        sample = asyncio.create_task(self.tr.pipeline.sample(self.f, "N"))
+        self.current = replace(self.g, stamp=time.monotonic())
+        await asyncio.sleep(0.115)
+        self.assertIn("motion_seen", self.events)
+        self.assertNotIn("frame_selected", self.events)
+        self.driver.page_brake = time.monotonic()
+        await asyncio.sleep(0.09)
+        self.current = replace(self.g, seq=3, stamp=time.monotonic())
+        result = await asyncio.wait_for(sample, 0.5)
+        self.assertEqual(result.seq, 3)
+
     async def test_before_release_and_after_feedback(self):
         started = asyncio.Event()
         sequence = []
