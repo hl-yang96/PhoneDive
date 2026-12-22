@@ -717,6 +717,7 @@ class Console:
         dev = StudioDriver(self.p, self.v, self.tool, self.event)
         dev.apps = self.apps
         dev.refresh_idle = True
+        dev.coalesce_fades = True
         try:
             self.p.window = None
             await asyncio.to_thread(self.p.check)
@@ -1090,7 +1091,15 @@ class Console:
                         and not self.live.done()
                         and mode == "api"
                         and bool(slow)
-                        and speech_actor is not None
+                        and (
+                            speech_actor is not None
+                            or (
+                                len(self.apps) == 1
+                                and OPEN.match(query)
+                                and target(query.split("\n", 1)[0], self.apps)
+                                == self.p.package
+                            )
+                        )
                         and len(query.split("\n", 1)[0]) <= 100
                         and not re.search(
                             "比较|对比|规划|预算|计算|分析|推荐|最优|性价比|安排|路线|条件",
@@ -1114,6 +1123,8 @@ class Console:
                         and 1 <= len(images) <= 16
                         and os.getenv("PHONEDIVE_LIST_WRITER") == "1"
                     )
+                    if readout:
+                        self.event("live_readout", images=len(images))
                     if list_writer:
                         self.event("list_writer", images=len(images))
                     return await checked_synthesis(
