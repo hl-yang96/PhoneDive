@@ -83,6 +83,39 @@ class Windows(unittest.IsolatedAsyncioTestCase):
         self.assertIn("结果待核对。", str(projected))
         self.assertNotIn("anchors1", str(projected))
 
+    async def test_planner_prefix_is_frozen_on_first_send_and_review(self):
+        from unittest.mock import Mock, patch
+
+        from phonedive.speech_run import Request
+
+        with patch.dict("os.environ", PHONEDIVE_VOICE_HISTORY="prefix"):
+            req = Request(SimpleNamespace(cart=None), Mock())
+            basket = Request(SimpleNamespace(cart=3), Mock())
+        self.assertFalse(basket.freeze_planner)
+        h = turns(4)
+        raw = copy.deepcopy(h)
+        imgs = [m["content"][-1] for m in h[1::2]]
+        pending = [asyncio.Future() for _ in imgs]
+        for block, job in zip(imgs, pending):
+            req.memory.jobs[id(block)] = job
+        small = {"type": "image_url", "image_url": {"url": "archived"}}
+        pending[0].set_result(small)
+        pending[2].set_result(small)
+        first = req.wire(h[:6], "planner", planning=True)
+        self.assertIs(first[1]["content"][-1], small)
+        self.assertIs(first[3]["content"][-1], imgs[1])
+        self.assertIs(first[5]["content"][-1], imgs[2])
+        pending[1].set_result(small)
+        pending[3].set_result(small)
+        final = req.wire(
+            h + [{"role": "user", "content": [text_block("终审")]}], "planner"
+        )
+        self.assertEqual(first, final[: len(first)])
+        self.assertIs(final[7]["content"][-1], imgs[3])
+        self.assertEqual(h, raw)
+        self.assertEqual(req.wire(h[:6], "actor"), h[:6])
+        await req.memory.close()
+
     async def test_failure_or_late_compression_keeps_original(self):
         mem = VisualMemory()
         h = turns(12)

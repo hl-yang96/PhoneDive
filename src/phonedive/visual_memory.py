@@ -97,6 +97,44 @@ class VisualMemory:
         self.jobs.clear()
         self.archived.clear()
 
+    def _ready(self, block):
+        job = self.jobs.get(id(block))
+        ok = job and job.done() and not job.cancelled() and not job.exception()
+        return job.result() if ok else block
+
+    def planner_prefix(self, messages):
+        """Freeze the representation on first use, not at a moving boundary.
+
+        Only earlier observations with a completed background encoding qualify.
+        The most recent frame always enters at original quality, including a
+        text-only follow-up. A cancelled request keeps the same prefix.
+        """
+        if not self.enabled:
+            return messages
+        images = [
+            b
+            for msg in messages
+            if msg["role"] == "user"
+            for b in msg["content"]
+            if _image(b)
+        ]
+        if not images:
+            return messages
+        newest = images[-1]
+        for block in images:
+            key = id(block)
+            if key not in self.archived:
+                self.archived[key] = block if block is newest else self._ready(block)
+        return self._project(messages)
+
+    def _project(self, messages):
+        return [
+            {**m, "content": [self.archived.get(id(b), b) for b in m["content"]]}
+            if m["role"] == "user"
+            else m
+            for m in messages
+        ]
+
     def view(self, messages, lane):
         if not self.enabled:
             return messages
@@ -166,12 +204,5 @@ class VisualMemory:
         for block in images[:old]:
             key = id(block)
             if key not in self.archived:
-                job = self.jobs.get(key)
-                ok = job and job.done() and not job.cancelled() and not job.exception()
-                self.archived[key] = job.result() if ok else block
-        return [
-            {**m, "content": [self.archived.get(id(b), b) for b in m["content"]]}
-            if m["role"] == "user"
-            else m
-            for m in messages
-        ]
+                self.archived[key] = self._ready(block)
+        return self._project(messages)

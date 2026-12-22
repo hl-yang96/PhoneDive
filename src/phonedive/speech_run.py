@@ -778,9 +778,13 @@ class Request:
         history = os.environ.get("PHONEDIVE_VOICE_HISTORY", "archive")
         self.memory = VisualMemory(history != "append")
         self.working_set = history == "anchors"
+        self.freeze_planner = history == "prefix" and not self.args.cart
 
     def wire(self, messages, lane, *, planning=False):
-        projected = self.memory.view(messages, lane)
+        if lane == "planner" and self.freeze_planner:
+            projected = self.memory.planner_prefix(messages)
+        else:
+            projected = self.memory.view(messages, lane)
         if planning and self.working_set and self.memory.enabled and not self.args.cart:
             projected = planning_view(projected)
         images = [
