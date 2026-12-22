@@ -192,13 +192,15 @@ class LiveSession:
 
     async def job(self, text, launch, candidate, delta=None):
         try:
-            if launch:
-                await launch
-            elif candidate:
-                await self.c.open_app(candidate)
+            launched = await launch if launch else False
             if not self.c.ready or self.c.stop.is_set():
                 raise RuntimeError("not ready")
-            if candidate and OPEN.fullmatch(text) and self.c.p.package == candidate:
+            if (
+                launched
+                and candidate
+                and OPEN.fullmatch(text)
+                and self.c.p.package == candidate
+            ):
                 result, status = "已确认目标应用在前台。", "已完成"
             else:
                 pages = (
@@ -312,6 +314,7 @@ class LiveSession:
         if kind == "partial":
             if (
                 self.early
+                and self.mode == "api"
                 and candidate
                 and candidate == self.previous
                 and not self.opened
@@ -322,10 +325,10 @@ class LiveSession:
             ):
                 self.opened = candidate
                 self.early_job = self.c.task = asyncio.create_task(
-                    self.c.open_app(candidate)
+                    self.c.propose_launch(text, candidate, self.mode)
                 )
                 self.interrupted = True
-                self.emit(log="提前打开已授权应用，等待完整指令")
+                self.emit(log="模型正在确认是否提前切换应用")
             if (
                 self.early
                 and self.mode == "api"

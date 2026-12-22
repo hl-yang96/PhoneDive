@@ -33,6 +33,7 @@ from .scan import delta
 from .tracks import Tracks, compatible
 from .video import Video
 from .vision import vision_tool
+from .voice import LABELS as APP_NAMES
 from .voice import OPEN, STOP, cloud_enabled, configured_voice, target
 
 MODEL = "gpt-6.1-terra"
@@ -187,7 +188,10 @@ def navigation(apps, current):
         "\nOnly the listed apps are allowed. Current app: "
         + current
         + ". Switch with "
-        + " or ".join(f"A {i}; for {pkg}" for i, pkg in enumerate(apps))
+        + " or ".join(
+            f"A {i}; for {pkg} ({APP_NAMES.get(pkg, pkg)})"
+            for i, pkg in enumerate(apps)
+        )
         + ". Save observed facts with A 1|facts; before switching. "
         "Do not use the launcher. Recheck the new screen. Prefer direct availability/list entries over promotional details. Do not select seats or enter checkout. For routes, use the directions form, verify both endpoints and the requested mode. When the user allows current estimates, skip future time pickers and record the actual time basis. Otherwise prefer a relevant forecast if available. Record the verified route distance, time and endpoints before opening a forecast. Never start navigation or set reminders. For place search, use short distinctive words without punctuation. Use reversible filters before scrolling. Never try to control dual-ended sliders with taps. If a filter uses drag handles, close it and open the first relevant detail to inspect times by paging instead. Record all requested facts before switching. Never transact or grant permissions."
     )
@@ -768,6 +772,61 @@ class Console:
             if job.cancelled():
                 self.messages.put_nowait({"liveEnd": True, "status": "连续对话已关闭"})
 
+    async def propose_launch(self, text, expected, mode):
+        """An explicit early switch is a model decision, before the full task.
+
+        No second provider or credentials are used. Other modes route through
+        the ordinary visual action loop once the utterance is complete.
+        """
+        if (
+            mode != "api"
+            or expected not in self.apps
+            or not self.ready
+            or self.stop.is_set()
+        ):
+            return False
+        key = api_key()
+        if not key:
+            return False
+        from .speech_run import launcher_apps
+
+        available = await asyncio.to_thread(launcher_apps, self.p, self.apps)
+        if expected not in available:
+            return False
+        options = "、".join(f"A {i} {APP_NAMES[p]}" for i, p in enumerate(available))
+        body = {
+            "model": MODEL,
+            "store": False,
+            "max_output_tokens": 32,
+            "reasoning": {"effort": "none"},
+            "instructions": "你判断未说完的语音是否已明确要求打开应用。允许的候选为"
+            + options
+            + "。仅返回A 空格 序号，例如A 0。存在歧义、条件、未明确要求或改口则只返回W。",
+            "input": text,
+        }
+        async with httpx.AsyncClient(
+            timeout=5, headers={"Authorization": "Bearer " + key}
+        ) as client:
+            r = await client.post("https://api.openai.com/v1/responses", json=body)
+            r.raise_for_status()
+            data = r.json()
+        if data.get("status") != "completed":
+            return False
+        reply = "".join(
+            b.get("text", "")
+            for a in data.get("output", [])
+            for b in a.get("content", [])
+            if b.get("type") == "output_text"
+        ).strip()
+        if (
+            reply != f"A {available.index(expected)}"
+            or self.stop.is_set()
+            or not self.ready
+        ):
+            return False
+        await self.open_app(expected)
+        return True
+
     async def open_app(self, package):
         if package not in self.apps or not self.ready or self.stop.is_set():
             raise RuntimeError("unexpected foreground")
@@ -833,6 +892,7 @@ class Console:
                         break
                     if (
                         early
+                        and mode == "api"
                         and not held
                         and candidate
                         and previous == candidate
@@ -840,9 +900,11 @@ class Console:
                         and candidate != self.p.package
                     ):
                         opened = candidate
-                        launch = asyncio.create_task(self.open_app(opened))
+                        launch = asyncio.create_task(
+                            self.propose_launch(text, opened, mode)
+                        )
                         self.messages.put_nowait(
-                            {"log": "已识别打开指令，提前切换应用"}
+                            {"log": "模型正在确认是否提前切换应用"}
                         )
                     previous = candidate
                 else:
@@ -855,19 +917,16 @@ class Console:
             ):
                 result = "没有收到有效的完整指令，未提交任务。"
                 return
-            if launch:
-                await launch
+            launched = await launch if launch else False
             if candidate or text.startswith(
                 ("帮我打开", "打开", "请打开", "请帮我打开")
             ):
                 if not candidate:
                     result = "没有识别到允许打开的应用，请核对文字后再试。"
                     return
-                if not launch:
-                    await self.open_app(candidate)
-                if self.p.package != candidate or not self.ready:
+                if launched and (self.p.package != candidate or not self.ready):
                     return
-                if OPEN.fullmatch(text):
+                if launched and OPEN.fullmatch(text):
                     result = "已确认目标应用在前台。"
                     return
             self.messages.put_nowait({"listening": False})
@@ -881,6 +940,7 @@ class Console:
             ImportError,
             OSError,
             ValueError,
+            httpx.HTTPError,
             subprocess.SubprocessError,
         ):
             pass

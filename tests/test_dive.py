@@ -99,6 +99,12 @@ class VoiceTest(unittest.IsolatedAsyncioTestCase):
 
         self.c.open_app = AsyncMock(side_effect=switch)
 
+        async def choose(text, pkg, mode):
+            await self.c.open_app(pkg)
+            return True
+
+        self.c.propose_launch = AsyncMock(side_effect=choose)
+
     def test_scope(self):
         for s in (
             "不要打开猫眼",
@@ -130,12 +136,13 @@ class VoiceTest(unittest.IsolatedAsyncioTestCase):
 
     async def test_release_and_no_early(self):
         await self.play(["打开猫眼", "打开猫眼", "打开猫眼"], held=True)
-        self.assertEqual(self.record[-1], "open")
-        self.c.execute.assert_not_called()
+        self.c.open_app.assert_not_called()
+        self.c.execute.assert_awaited_once_with("打开猫眼", "api", True)
 
     async def test_opt_out(self):
         await self.play(["打开猫眼", "打开猫眼查", "打开猫眼查电影"], early=False)
-        self.assertEqual(self.record[-1], "open")
+        self.c.open_app.assert_not_called()
+        self.c.execute.assert_awaited_once_with("打开猫眼查电影", "api", True)
 
     async def test_correction(self):
         await self.play(["打开猫眼", "打开猫眼查", "打开豆瓣查电影"])

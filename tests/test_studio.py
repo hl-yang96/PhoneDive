@@ -10,6 +10,34 @@ class StudioTest(unittest.IsolatedAsyncioTestCase):
     def setUp(self):
         self.c = studio.Console(Mock(), Mock(), Mock(), "unused")
 
+    async def test_early_switch_requires_matching_model_output(self):
+        from unittest.mock import patch
+
+        c = self.c
+        c.apps = ("com.douban.frodo", "com.sankuai.movie")
+        c.p.adb.return_value = b"com.douban.frodo/.Home\ncom.sankuai.movie/.Home"
+        c.ready = True
+        c.open_app = AsyncMock()
+        with (
+            patch("phonedive.studio.api_key", return_value="test"),
+            patch("phonedive.studio.httpx.AsyncClient") as cls,
+        ):
+            response = Mock()
+            post = cls.return_value.__aenter__.return_value.post
+            post.return_value = response
+            for raw in ("W", "A 2", "A 0", "A 1; T 100 120", "A 1"):
+                response.json.return_value = {
+                    "status": "completed",
+                    "output": [{"content": [{"type": "output_text", "text": raw}]}],
+                }
+                self.assertEqual(
+                    await c.propose_launch("帮我打开猫眼", c.apps[1], "api"),
+                    raw == "A 1",
+                )
+            c.open_app.assert_awaited_once_with(c.apps[1])
+            self.assertFalse(await c.propose_launch("打开猫眼", c.apps[1], "cli"))
+            self.assertEqual(post.await_count, 5)
+
     async def test_spinner_reaudits_once_loaded_but_never_forwards_a_blank(self):
         from unittest.mock import patch
 

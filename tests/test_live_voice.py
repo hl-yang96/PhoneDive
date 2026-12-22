@@ -91,6 +91,7 @@ class TurnTests(unittest.IsolatedAsyncioTestCase):
         self.c.ready = True
         self.c.execute = AsyncMock(return_value=("电影甲", "已完成"))
         self.c.open_app = AsyncMock()
+        self.c.propose_launch = AsyncMock(return_value=False)
         self.s = LiveSession(self.c, "api", True, True)
         self.h = self.s.handle
 
@@ -121,15 +122,17 @@ class TurnTests(unittest.IsolatedAsyncioTestCase):
         self.c.open_app.assert_not_called()
         await self.h("partial", "帮我打开猫眼告")
         await asyncio.sleep(0)
-        self.c.open_app.assert_awaited_once_with("com.sankuai.movie")
+        self.c.propose_launch.assert_awaited_once_with(
+            "帮我打开猫眼告", "com.sankuai.movie", "api"
+        )
         self.c.execute.assert_not_called()
         await self.h("final", "帮我打开猫眼告诉我第一部电影")
         await self.c.task
-        self.c.open_app.assert_awaited_once()
+        self.c.open_app.assert_not_awaited()
         self.c.execute.assert_awaited_once()
         await self.say("打开淘宝")
         self.c.execute.assert_awaited_once()
-        self.c.open_app.assert_awaited_once()
+        self.c.open_app.assert_not_awaited()
 
     async def test_revised_open_does_not_continue(self):
         await self.h("start", "")
