@@ -1,6 +1,7 @@
+import asyncio
 import time
 import unittest
-from unittest.mock import AsyncMock, Mock
+from unittest.mock import AsyncMock, Mock, patch
 
 from PIL import Image
 
@@ -9,6 +10,51 @@ from phonedive.review import check_answer
 
 
 class ReviewTest(unittest.IsolatedAsyncioTestCase):
+    async def test_extraction_keeps_evidence_and_requires_independent_approval(self):
+        from phonedive.review import InvalidFormat, checked_synthesis
+
+        calls = []
+
+        async def request(client, data, synthesize, event, **kw):
+            calls.append((synthesize, data.copy()))
+            if synthesize:
+                return "FINAL withheld"
+            if len([r for r, _ in calls if not r]) == 1:
+                await asyncio.sleep(0)
+                raise InvalidFormat()
+            return "STOP"
+
+        events = []
+        with patch("phonedive.review._request", request):
+            verdict = await checked_synthesis(
+                None,
+                "model",
+                "list",
+                [],
+                "ready",
+                [Image.new("RGB", (100, 200))] * 2,
+                deliberate=True,
+                controller=True,
+                stream_final=True,
+                overlap_long=True,
+                parallel_audit=True,
+                extraction=True,
+                event=lambda k, **kw: events.append(k),
+            )
+        self.assertEqual(verdict, "STOP")
+        self.assertEqual(events.count("audit_format_retry"), 1)
+        self.assertEqual(len(calls), 3)
+        self.assertEqual(sum(w for w, _ in calls), 1)
+        for _, data in calls:
+            self.assertEqual(data["reasoning"]["effort"], "none")
+            self.assertEqual(len(data["input"][0]["content"]), 3)
+
+    async def test_extraction_cannot_bypass_controller(self):
+        with self.assertRaises(ValueError):
+            await check_answer(
+                None, "m", "goal", [], "", synthesize=True, extraction=True
+            )
+
     async def test_streamed_synthesis_never_delivers_a_partial_verdict(self):
         import json
 

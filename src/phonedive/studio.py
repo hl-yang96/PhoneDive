@@ -1102,6 +1102,20 @@ class Console:
                         and len(h) <= 8
                         and os.getenv("PHONEDIVE_LIVE_READOUT") == "1"
                     )
+                    # Explicit extraction-only trial. Keep the general prompt,
+                    # full evidence and independent audit, change writer effort only.
+                    list_writer = (
+                        dev.scroll_only is True
+                        and not dev.supervised_cart
+                        and mode == "api"
+                        and bool(slow)
+                        and len(self.apps) == 1
+                        and not previous_pages
+                        and 1 <= len(images) <= 16
+                        and os.getenv("PHONEDIVE_LIST_WRITER") == "1"
+                    )
+                    if list_writer:
+                        self.event("list_writer", images=len(images))
                     return await checked_synthesis(
                         slow_client,
                         final_model,
@@ -1119,6 +1133,7 @@ class Console:
                         and not dev.supervised_cart
                         and os.getenv("PHONEDIVE_PARALLEL_REVIEW", "0") == "1",
                         deliberate=deep,
+                        extraction=list_writer,
                         controller=bool(slow),
                         checklist=slow.review_checklist(self.p.package) if slow else "",
                         stream_final=mode == "api",
