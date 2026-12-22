@@ -638,6 +638,41 @@ class ContinuousBrowseTests(unittest.TestCase):
             read.return_value = [{"text": "选", "bounds": (420, 132, 540, 192)}]
             self.assertFalse(refine_label("T 826 397 筛选", f, rows, None))
 
+    def test_closed_sort_selector_does_not_expose_a_hidden_option(self):
+        size = (576, 1280)
+        rows = [
+            {"text": "推荐排序、", "bounds": (178, 454, 268, 474)},
+            {"text": "选、Q", "bounds": (463, 454, 548, 474)},
+        ]
+        self.assertFalse(labeled_target("T 868 384 距离排序", rows, size))
+        self.assertFalse(labeled_target("T 868 384 推荐排序", rows, size))
+        self.assertEqual(
+            labeled_target("T 387 362 推荐排序", rows, size), "T 387 362 推荐排序"
+        )
+        self.assertIn(
+            ("推荐排序", 387, 362), navigation_anchors(Image.new("RGB", size), rows)
+        )
+        rows.append({"text": "距离排序", "bounds": (114, 584, 222, 615)})
+        self.assertTrue(labeled_target("T 292 469 距离排序", rows, size))
+
+    def test_ranked_title_in_other_cards_cannot_validate_a_remote_tap(self):
+        size = (576, 1280)
+        rows = [
+            {"text": "1 以他人之名", "bounds": (28, 370, 126, 390)},
+            {"text": "3 以他人之名", "bounds": (310, 455, 408, 477)},
+        ]
+        self.assertFalse(labeled_target("T 777 929 以他人之名", rows, size))
+        self.assertEqual(
+            labeled_target("T 134 297 以他人之名", rows, size), "T 134 297 以他人之名"
+        )
+        anchors = navigation_anchors(Image.new("RGB", size), rows)
+        self.assertIn(("以他人之名", 134, 297), anchors)
+        self.assertIn(("以他人之名", 623, 364), anchors)
+        for label in ("3小时之后", "3D打印", "21世纪", "3.5公里"):
+            from phonedive.speech_run import visible_caption
+
+            self.assertEqual(visible_caption(label), label)
+
     def test_rank_prefix_does_not_invalidate_a_title(self):
         from phonedive.speech_run import refine_label
 

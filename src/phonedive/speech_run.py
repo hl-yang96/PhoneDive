@@ -140,11 +140,25 @@ async def exit_notice(dev):
     return True
 
 
+_SORT = re.compile(r"[一-龥]{1,6}排序")
+_RANKED = re.compile(r"[1-9]\d?(?:[、.．]\s*|\s+)([一-龥A-Za-z][一-龥A-Za-z·]{2,15})")
+
+
+def visible_caption(text):
+    """Normalize only unambiguous decoration on sorted or ranked controls."""
+    compacted = "".join(text.split())
+    menu = compacted.rstrip("、，,·・﹀∨▼▽⌄")
+    if _SORT.fullmatch(menu):
+        return menu
+    ranked = _RANKED.fullmatch(text.strip())
+    return ranked[1] if ranked else compacted
+
+
 def label_hits(rows, word, size):
     w, h = size
     for row in rows:
         candidate = "".join(row["text"].split())
-        if word != candidate and not (
+        if word not in (candidate, visible_caption(row["text"])) and not (
             re.fullmatch(r"(?:全部|更多)\d{1,4}", word)
             and word == candidate.rstrip("＞>〉›")
         ):
@@ -212,6 +226,10 @@ def labeled_target(line, rows, size):
         return line
     hits = list(label_hits(rows, parts[3], size))
     if not hits:
+        # A requested sort order may only exist inside a closed menu.
+        # Do not hit an unrelated filter at an ungrounded coordinate.
+        if _SORT.fullmatch(parts[3]):
+            return ""
         return line
     # Identical labels can appear in a tab and a bottom bar. A grounding
     # correction is safe only if the intended row and target are unambiguous.
@@ -221,7 +239,7 @@ def labeled_target(line, rows, size):
     inside = [
         row
         for row in rows
-        if "".join(row["text"].split()) == parts[3]
+        if parts[3] in ("".join(row["text"].split()), visible_caption(row["text"]))
         and row["bounds"][0] <= x * w / 1000 <= row["bounds"][2]
         and row["bounds"][1] <= y * h / 1000 <= row["bounds"][3]
     ]
@@ -360,7 +378,10 @@ def navigation_anchors(image, rows):
     extra = []
     for row in rows:
         word = row["text"].strip().rstrip("＞>〉›")
-        if not re.fullmatch(
+        normalized = visible_caption(word)
+        if normalized != "".join(word.split()) and not private_label(word):
+            word = normalized
+        elif not re.fullmatch(
             r"(?:全部|更多)\d{1,4}|(?:[01]?\d|2[0-3])[:：][0-5]\d|[a-zA-Z]{2,8}[一-龥]{0,4}",
             word,
         ):
@@ -1152,6 +1173,7 @@ class Request:
         if final and not self.cart:
             content.append(
                 text_block(
+                    "推荐排序的列表前几项不能证明最近或最低。缺少相应排序或完整比较时，仅报已核实候选，说明范围。"
                     "交付前逐项核对最新语音。如果用户问有哪些，列表没有查到底时不可断言仅此一项，必须继续查。只列符合时段和条件的项，每项的时间和价格要逐行配对，勿把白天算作今晚。"
                     "若尚缺用户所问的字段，且能从展开、更多、全部、筛选或下一页等入口核查，"
                     + (
@@ -1684,6 +1706,21 @@ class Request:
             self.observed_times.update(clock_rows(f.image, rows, fields))
             self.extent = timeline_extent(fields) if not dev.stuck_pages else ""
             info += self.extent
+            if (
+                not self.cart
+                and not proposal
+                and not any(
+                    key in f.image.info
+                    for key in ("phonedive_hidden", "phonedive_extract")
+                )
+            ):
+                if any(_SORT.fullmatch(visible_caption(row["text"])) for row in rows):
+                    info += "排序栏显示当前顺序。要换顺序先点当前排序控件，再看展开的选项，不得猜选项位置。"
+                if (
+                    sum(bool(_RANKED.fullmatch(row["text"].strip())) for row in rows)
+                    >= 3
+                ):
+                    info += "多榜并列时先点用户要求的榜单标题进入完整榜单，再按名次操作，勿跨榜点同名条目。"
             if self.last_image != img and fields:
                 self.evidence.append(
                     text_block(
