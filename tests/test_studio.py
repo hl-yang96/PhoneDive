@@ -66,6 +66,24 @@ class StudioTest(unittest.IsolatedAsyncioTestCase):
             post.side_effect = studio.httpx.ReadTimeout("test")
             self.assertFalse(await c.propose_launch("打开猫眼", "api"))
 
+    async def test_studio_voice_switch_requests_fresh_video_before_launch(self):
+        from unittest.mock import patch
+
+        c = self.c
+        c.p.package = "com.miui.home"
+        c.apps = (c.p.package, "org.example")
+        c.ready = True
+        with patch.object(studio, "StudioDriver") as cls:
+            d = cls.return_value
+            d.observe = AsyncMock(return_value=Mock())
+            d.act = AsyncMock(return_value=False)
+            d.stop_precheck = AsyncMock()
+            d.audit = None
+            with self.assertRaisesRegex(RuntimeError, "switch refused"):
+                await c.open_app("org.example")
+            self.assertIs(d.voice_launcher, True)
+            d.act.assert_awaited_once_with(d.observe.return_value, "A 1")
+
     async def test_early_switch_requires_matching_model_output(self):
         from unittest.mock import patch
 

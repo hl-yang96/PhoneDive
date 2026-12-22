@@ -916,6 +916,9 @@ class Console:
             raise RuntimeError("unexpected foreground")
         dev = StudioDriver(self.p, self.v, self.tool, self.event)
         dev.apps = self.apps
+        # Use the same acknowledged video refresh as a spoken replay.
+        # This driver only dispatches A and falls back to PNG on timeout.
+        dev.voice_launcher = True
         dev.refresh_idle = True
         dev.coalesce_fades = True
         try:
