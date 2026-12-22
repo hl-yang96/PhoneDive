@@ -720,7 +720,7 @@ class Console:
         try:
             self.p.window = None
             await asyncio.to_thread(self.p.check)
-            self.p.display = (await asyncio.to_thread(self.p.png)).size
+            self.p.display = await asyncio.to_thread(self.p.screen_size, dev.size)
             if self.p.package != package:
                 f = await dev.observe(False)
                 if not await dev.act(f, "A " + str(self.apps.index(package))):
@@ -941,8 +941,8 @@ class Console:
                     lane.preconnect()
             await asyncio.to_thread(dev.focus)
             if isinstance(self.p, Phone) and mode == "api":
-                initial, calendar = await asyncio.gather(
-                    asyncio.to_thread(self.p.png),
+                size, calendar = await asyncio.gather(
+                    asyncio.to_thread(self.p.screen_size, dev.size),
                     asyncio.to_thread(device_calendar, self.p),
                 )
                 if self.intent and calendar:
@@ -953,7 +953,7 @@ class Console:
                         "do not revisit unchanged settings to explain a discrepancy. Report it as unresolved."
                     )
                 query += calendar
-                self.p.display = initial.size
+                self.p.display = size
             else:
                 self.p.display = (await asyncio.to_thread(self.p.png)).size
             await asyncio.to_thread(dev.focus)

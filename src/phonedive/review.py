@@ -290,7 +290,9 @@ async def checked_synthesis(
         (
             (overlap and 1 < len(images) <= 6)
             or (
-                overlap_long and 6 < len(images) <= 16 and (checklist or parallel_audit)
+                overlap_long
+                and 1 < len(images) <= 16
+                and (parallel_audit or (len(images) > 6 and checklist))
             )
         )
         and controller

@@ -135,6 +135,27 @@ class Phone:
             raise RuntimeError("window replaced")
         self.window = hits[0]
 
+    def screen_size(self, video_size):
+        """Read logical geometry only. Require a match with the live video aspect."""
+        try:
+            data = self.adb("shell", "wm", "size").strip()
+        except (OSError, subprocess.SubprocessError):
+            data = b""
+        match = re.fullmatch(
+            rb"Physical size: (\d+)x(\d+)(?:\s+Override size: (\d+)x(\d+))?", data
+        )
+        if match:
+            w, h = map(int, match.groups()[2:] if match[3] else match.groups()[:2])
+            vw, vh = video_size
+            if (
+                0 < vw <= w <= 32768
+                and 0 < vh <= h <= 32768
+                and abs(w * vh - h * vw) <= 8 * max(w, h)
+            ):
+                return w, h
+        # Rotated, custom ROM, ambiguous geometry or failed query.
+        return self.png().size
+
     def png(self):
         return Image.open(io.BytesIO(self.adb("exec-out", "screencap", "-p"))).convert(
             "RGB"

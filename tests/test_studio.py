@@ -60,6 +60,19 @@ class StudioTest(unittest.IsolatedAsyncioTestCase):
         await d._wait_blank_change(f, 1.25)
         self.assertEqual(d.latest.call_count, 2)
 
+    def test_display_size_checks_logical_override_and_rotation(self):
+        phone = studio.Phone("device", "example.app")
+        phone.png = Mock(return_value=Mock(size=(2400, 1080)))
+        phone.adb = Mock(
+            return_value=b"Physical size: 1440x3200\r\nOverride size: 1080x2400\r\n"
+        )
+        self.assertEqual(phone.screen_size((576, 1280)), (1080, 2400))
+        phone.png.assert_not_called()
+        for bad in [b"Physical size: 1440x3200", b"ambiguous", b"Physical size: 0x0"]:
+            phone.adb.return_value = bad
+            self.assertEqual(phone.screen_size((1280, 576)), (2400, 1080))
+        self.assertEqual(phone.png.call_count, 3)
+
     async def test_no_mouse_path(self):
         for op in ("down", "move", "up", "wheel", "tap", "back"):
             await self.c.bridge(op, 0.5, 0.5, 99)

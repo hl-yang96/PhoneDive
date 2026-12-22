@@ -72,7 +72,9 @@ class _Socket:
             additional_headers={"Authorization": "Bearer " + self.key},
             compression=None,
             open_timeout=8,
-            close_timeout=1,
+            # Bound only the close handshake. An incomplete model response
+            # still cannot commit, and the transport aborts on close timeout.
+            close_timeout=0.15,
             max_size=8 << 20,
         )
 
