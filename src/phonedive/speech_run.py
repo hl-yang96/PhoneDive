@@ -175,7 +175,7 @@ def launcher_apps(phone, allowed):
     return tuple(pkg for pkg in dict.fromkeys(allowed) if pkg in packages)
 
 
-def launch_conflict(before, now, labels=()):
+def launch_conflict(before, now, labels=(), chosen=None):
     if not meaningful_update(before, now):
         return False
     left, right = compact(before), compact(now)
@@ -189,7 +189,7 @@ def launch_conflict(before, now, labels=()):
             )
         )
         or any(
-            name in right and name not in left
+            name in right and name not in left and name != chosen
             for name in map(compact, (*LABELS.values(), *labels))
         )
     )
@@ -687,6 +687,7 @@ class Request:
         self.inflight = None
         self.launching = None
         self.launch_labels = ()
+        self.chosen_label = None
         self.revision = 0
         self.extent = ""
         self.observed_times = set()
@@ -839,7 +840,9 @@ class Request:
         if self.revoked:
             return True
         if self.launching is not None:
-            return launch_conflict(self.launching, self.text, self.launch_labels)
+            return launch_conflict(
+                self.launching, self.text, self.launch_labels, self.chosen_label
+            )
         if self.inflight is None:
             return False
         source, op = self.inflight
@@ -882,15 +885,19 @@ class Request:
             package = names.get(match[1]) if match else None
             self.emit("propose", step=-1, line=raw[:80])
             reason = "await_target"
-            if package and not launch_conflict(heard, self.text, self.launch_labels):
+            if package and not launch_conflict(
+                heard, self.text, self.launch_labels, compact(catalog[package])
+            ):
                 dev.apps = (dev.p.package, package)
                 self.launching = heard
+                self.chosen_label = compact(catalog[package])
                 dev.voice_launcher = True
                 try:
                     ok = await dev.act(frame, "A 1")
                 finally:
                     dev.voice_launcher = False
                     self.launching = None
+                    self.chosen_label = None
                 if ok:
                     self.pkg = package
                     self.record("已派发打开应用：" + catalog[package])

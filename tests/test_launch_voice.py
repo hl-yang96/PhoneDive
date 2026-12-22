@@ -98,6 +98,27 @@ class VoiceLaunchTests(unittest.IsolatedAsyncioTestCase):
                 await self.req.launch(self.dev)
         self.dev.act.assert_not_called()
 
+    async def test_asr_correcting_a_homophone_to_the_chosen_label_does_not_repeat(self):
+        self.req.text = "打开猫易，帮我看看"
+
+        async def choose(*args):
+            self.req.text = "打开猫眼，帮我看看"
+            return "A 猫眼"
+
+        async def act(*args):
+            self.assertFalse(self.req.dispatch_veto())
+            self.req.text = "打开猫眼，不要打开了"
+            self.assertTrue(self.req.dispatch_veto())
+            self.req.text = "打开猫眼，携程"
+            self.assertTrue(self.req.dispatch_veto())
+            return True
+
+        self.req.propose.side_effect = choose
+        self.dev.act.side_effect = act
+        await self.req.launch(self.dev)
+        self.req.propose.assert_awaited_once()
+        self.assertIsNone(self.req.chosen_label)
+
     async def test_dispatch_rechecks_latest_asr(self):
         async def change(frame, cmd):
             if self.dev.apps[1] == TRIP:
