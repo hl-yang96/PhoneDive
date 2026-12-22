@@ -1155,6 +1155,8 @@ class Tracks:
             job.cancel()
             return
         self.retired.add(job)
+        if self.continuation is not None:
+            self.continuation.retire(job)
         self.event("meter_retired", pending=len(self.retired))
         timer = asyncio.get_running_loop().call_later(8, job.cancel)
 

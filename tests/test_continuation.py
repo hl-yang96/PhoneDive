@@ -1,3 +1,4 @@
+import asyncio
 import json
 import unittest
 from types import SimpleNamespace
@@ -178,8 +179,6 @@ class TestContinuation(unittest.IsolatedAsyncioTestCase):
         self.assertNotIn("previous_response_id", self.packet())
 
     async def test_handshake_only_and_cleanup(self):
-        import asyncio
-
         actor = Continuation("test", self.log)
         actor.preconnect()
         actor.preconnect()
@@ -199,3 +198,39 @@ class TestContinuation(unittest.IsolatedAsyncioTestCase):
         await actor.close()
         self.socket.send.assert_not_called()
         self.assertIsNone(actor.opening)
+
+    async def test_retired_owner_bypasses_tail_but_keeps_usage(self):
+        waiting, release = asyncio.Event(), asyncio.Event()
+        responses = iter((DELTA, completed("discarded"), DELTA, completed("fresh")))
+
+        async def receive():
+            waiting.set()
+            await release.wait()
+            return next(responses)
+
+        self.socket.recv.side_effect = receive
+        self.tr.meter_retired = True
+        old = self.tr.launch(self.turn(1, commit=False))
+        await waiting.wait()
+        self.session.retire(asyncio.current_task())
+        self.assertFalse(self.session._usage_only)
+        self.tr.revoke(old)
+        with patch("phonedive.continuation.asyncio.sleep", side_effect=AssertionError):
+            await self.turn(2)
+        self.assertIn(
+            ("api_retired_bypass", {"lane": "actor", "request": 2}), self.events
+        )
+        self.assertEqual(len(self.http), 1)
+        self.assertNotIn("previous_response_id", self.http[0])
+        self.assertFalse(old.done())
+        release.set()
+        await old
+        self.assertTrue(
+            any(k == "usage" and v.get("request") == 1 for k, v in self.events)
+        )
+        await self.turn(3)
+        self.assertNotIn("previous_response_id", self.packet())
+        self.assertIn("evidence-2", str(self.packet()["input"]))
+        self.assertNotIn("evidence-1", str(self.packet()["input"]))
+        self.assertEqual(self.socket.send.await_count, 2)
+        self.assertFalse(self.session._usage_only)

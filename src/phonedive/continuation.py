@@ -147,6 +147,13 @@ class Continuation(_Socket):
     """Only committed decisions may be parents. Never retry after a delta."""
 
     last_completed_id = None
+    _owner = None
+    _usage_only = False
+
+    def retire(self, job):
+        """A discarded stream can finish metering, but cannot become a parent."""
+        if job is self._owner and job is not None:
+            self._usage_only = True
 
     async def tokens(self, body, request, history):
         # The ordinary body is always a complete standalone HTTP recovery point.
@@ -155,11 +162,17 @@ class Continuation(_Socket):
         # A committed gesture can beat response.completed by a few ms.
         # Wait only for the transport tail, without serializing device work.
         if self.busy:
+            if self._usage_only:
+                # The discarded branch won't be reusable when its receipt
+                # arrives. Use the independent, confirmed-history HTTP body.
+                self.log("api_retired_bypass", lane="actor", request=request.serial)
+                return
             until = asyncio.get_running_loop().time() + 0.12
             while self.busy and asyncio.get_running_loop().time() < until:
                 await asyncio.sleep(0.008)
             if self.busy or self.disabled:
                 return
+        self._owner = asyncio.current_task()
         self.busy = True
         emitted = completed = False
         try:
@@ -231,6 +244,8 @@ class Continuation(_Socket):
             # Retry once via the independent HTTPS path, never via Codex.
             self.disabled = not isinstance(exc, RuntimeError)
         finally:
+            self._owner = None
+            self._usage_only = False
             self.busy = False
             if not completed:
                 await self.reset()
