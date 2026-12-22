@@ -11,6 +11,7 @@ from phonedive.speech_run import (
     labeled_target,
     meaningful_update,
     navigation_anchors,
+    numeric_evidence,
     public_notice,
     stale_action,
     touch,
@@ -93,6 +94,57 @@ class ReplayTests(unittest.IsolatedAsyncioTestCase):
         )
         im.info["phonedive_hidden"] = True
         self.assertFalse(navigation_anchors(im, rows))
+
+    def test_correction_after_confirmed_filter(self):
+        prefix = "想看IMAX厅"
+        before = prefix + "你和最近的那家"
+        after = prefix + "离我最近的那家，今晚"
+        self.assertTrue(stale_action(before, after, "T"))
+        self.assertFalse(stale_action(before, after, "T", prefix))
+        self.assertFalse(
+            stale_action(after + "几点开车", after + "几点开场多少钱", "T", prefix)
+        )
+        for replacement in (
+            "改成另一家",
+            "不看了",
+            "只看两点",
+            "别点",
+            "换一家",
+            "最近的第3家",
+        ):
+            self.assertTrue(stale_action(before, after + replacement, "T", prefix))
+        self.assertTrue(stale_action(before, "想看其他厅最近的", "T", prefix))
+        self.assertTrue(stale_action(before, after, "G", prefix))
+
+    def test_numbers_in_reading_order(self):
+        im = Image.new("RGB", (500, 1000))
+        rows = [
+            {"text": v, "bounds": (10, y, 110, y + 20)}
+            for v, y in [
+                ("01:11散场", 720),
+                ("22:40", 680),
+                ("117.9元起", 700),
+                ("00000000000", 615),
+                ("25:81", 630),
+            ]
+        ]
+        self.assertEqual(
+            [v[-1] for v in numeric_evidence(im, rows)],
+            ["22:40", "117.9元起", "01:11散场"],
+        )
+        im.info["phonedive_hidden"] = True
+        self.assertEqual(numeric_evidence(im, rows), [])
+
+    async def test_wake_on_frame_change(self):
+        r = Request(SimpleNamespace(cart=None), Mock())
+        old = SimpleNamespace(seq=1, image=Image.new("RGB", (100, 100)))
+        dev = Mock()
+        dev.latest.return_value = SimpleNamespace(
+            seq=2, image=Image.new("RGB", (100, 100), "white")
+        )
+        await r.wait_update(dev, old)
+        r.emit.assert_called_once_with("wait_frame_changed")
+        dev.act.assert_not_called()
 
     def test_anchor(self):
         rows = [{"text": "近场", "bounds": [90, 200, 110, 220]}]
