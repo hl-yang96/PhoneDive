@@ -111,7 +111,9 @@ class VisualMemory:
         # Keep the entire latest incoming batch intact.
         current = max(1, sum(map(_image, messages[-1]["content"])))
         old = self.cut.get(lane, 0)
-        limit = 1_200_000 if lane == "actor" else 1_600_000
+        # Entropy-optimized JPEGs are ~5% smaller on the voice traces.
+        # Spend the savings on transport, not longer visual histories.
+        limit = 1_140_000 if lane == "actor" else 1_520_000
         if sum(len(b["image_url"]["url"]) for b in images[old:]) > limit:
             keep = max(current, 3 if lane == "actor" else 5)
             old = max(old, len(images) - keep)

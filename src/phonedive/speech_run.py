@@ -430,7 +430,10 @@ def image_block(frame, rows):
     for row in rows:
         if private_label(row["text"]):
             pen.rectangle(tuple(row["bounds"]), fill="white")
-    return {"type": "image_url", "image_url": {"url": _image(im)["image_url"]}}
+    return {
+        "type": "image_url",
+        "image_url": {"url": _image(im, optimize=True)["image_url"]},
+    }
 
 
 class ScreenReference:

@@ -30,6 +30,26 @@ def turns(n):
 
 
 class Windows(unittest.IsolatedAsyncioTestCase):
+    def test_wire_optimization_preserves_decoded_pixels_and_mask(self):
+        import base64
+        import io
+
+        from phonedive.review import _image
+
+        def decode(url):
+            with Image.open(io.BytesIO(base64.b64decode(url.split(",")[1]))) as im:
+                return im.convert("RGB")
+
+        im = Image.new("RGB", (576, 1280), "black")
+        im.paste(Image.effect_noise((200, 200), 42).convert("RGB"), (90, 310))
+        rows = [{"text": "某小区", "bounds": (16, 32, 175, 96)}]
+        block = image_block(SimpleNamespace(image=im), rows)
+        im.paste("white", (16, 32, 176, 97))
+        expected = _image(im)["image_url"]
+        actual = block["image_url"]["url"]
+        self.assertLess(len(actual), len(expected))
+        self.assertEqual(decode(actual).tobytes(), decode(expected).tobytes())
+
     async def test_stable_prefix_and_repeat_after_cut(self):
         h = turns(9)
         raw = copy.deepcopy(h)
