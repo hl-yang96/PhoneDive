@@ -20,6 +20,7 @@ class ReviewOverlapTests(unittest.IsolatedAsyncioTestCase):
             stream_final=True,
             overlap=True,
             overlap_long=kw.get("long", False),
+            parallel_audit=kw.get("parallel", False),
             checklist=kw.get("checklist", ""),
         )
 
@@ -97,10 +98,12 @@ class ReviewOverlapTests(unittest.IsolatedAsyncioTestCase):
                 self.assertTrue(check.await_args.kwargs["audit"])
 
     async def test_long_review_requires_checklist_and_audit(self):
-        for size, coverage, expect in [
-            (16, "options 2/2", True),
-            (16, "", False),
-            (17, "options 2/2", False),
+        for size, coverage, parallel, expect in [
+            (16, "options 2/2", False, True),
+            (8, "", True, True),
+            (17, "", True, False),
+            (16, "", False, False),
+            (17, "options 2/2", False, False),
         ]:
             started = asyncio.Event()
 
@@ -112,6 +115,8 @@ class ReviewOverlapTests(unittest.IsolatedAsyncioTestCase):
                 return "FINAL draft"
 
             with patch("phonedive.review.check_answer", new=check):
-                answer = await self.review(size=size, long=True, checklist=coverage)
+                answer = await self.review(
+                    size=size, long=True, checklist=coverage, parallel=parallel
+                )
             self.assertEqual(answer, "MORE verify")
             self.assertEqual(started.is_set(), expect)

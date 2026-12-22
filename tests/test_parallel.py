@@ -235,3 +235,15 @@ class PipelineTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(self.tr.reconcile(dest, "N", "note"), "N")
         noisy.paste("black", (51, 90, 54, 93))
         self.assertFalse(minor_chroma(source, dest))
+
+    async def test_raster_jitter_rejects_transitions(self):
+        from phonedive.parallel import raster_jitter
+
+        f = texture()
+        im = f.image.copy()
+        im.paste(f.image.crop((0, 240, 300, 241)), (0, 241))
+        g = Frame(5, time.monotonic(), im, f.window)
+        self.assertTrue(raster_jitter(f, g))
+        self.assertFalse(raster_jitter(f, move(f, -12)))
+        im.paste("black", (100, 110, 230, 180))
+        self.assertFalse(raster_jitter(f, g))

@@ -582,6 +582,7 @@ async def stream(
             if sent:
                 return
     completed = local
+    received_text = False
     async with client.stream("POST", endpoint, json=body) as r:
         r.raise_for_status()
         async for line in r.aiter_lines():
@@ -604,7 +605,15 @@ async def stream(
 
                     usage(meter, "actor", e.get("response", {}))
                 if request:
+                    from .continuation import model_silence
                     from .tracks import usage
+
+                    if (
+                        not received_text
+                        and getattr(request, "allow_silence", False) is True
+                        and model_silence(e.get("response", {}))
+                    ):
+                        request.silent = True
 
                     usage(
                         request.event,
@@ -612,12 +621,15 @@ async def stream(
                         e.get("response", {}),
                         request=request.serial,
                     )
+                    if request.silent:
+                        yield "W;"
                 break
             elif e.get("type") in ("error", "response.failed", "response.incomplete"):
                 raise RuntimeError("provider error")
             else:
                 continue
             if token:
+                received_text = True
                 yield token
     if not completed:
         raise ConnectionError("stream lost without completion")

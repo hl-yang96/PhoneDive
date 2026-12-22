@@ -1358,12 +1358,23 @@ class Tracks:
                     and self.pipeline.level >= 2
                     and req.preview_op in ("N", "P")
                 ):
-                    from .parallel import displacement, minor_chroma
+                    from .parallel import displacement, minor_chroma, raster_jitter
 
-                    if minor_chroma(req.frame, frame):
+                    jitter = (
+                        self.pipeline.level >= 3
+                        and getattr(self.driver, "same_page_text", lambda _: False)(
+                            req.frame
+                        )
+                        is True
+                        and raster_jitter(req.frame, frame)
+                    )
+                    if jitter or minor_chroma(req.frame, frame):
                         req.color_only = True
                         reason = ""
-                        self.event("preview_chroma", request=req.serial)
+                        self.event(
+                            "preview_jitter" if jitter else "preview_chroma",
+                            request=req.serial,
+                        )
                     dy = (
                         None
                         if req.color_only

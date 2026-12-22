@@ -256,6 +256,7 @@ async def checked_synthesis(
     stream_final=False,
     overlap=False,
     overlap_long=False,
+    parallel_audit=False,
     checklist="",
 ):
     """Only a completed, independently approved synthesis can reach the caller."""
@@ -288,7 +289,9 @@ async def checked_synthesis(
     if (
         (
             (overlap and 1 < len(images) <= 6)
-            or (overlap_long and 6 < len(images) <= 16 and checklist)
+            or (
+                overlap_long and 6 < len(images) <= 16 and (checklist or parallel_audit)
+            )
         )
         and controller
         and stream_final

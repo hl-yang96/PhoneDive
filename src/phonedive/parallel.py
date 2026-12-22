@@ -59,6 +59,40 @@ def minor_chroma(source, final):
     )
 
 
+def raster_jitter(source, final):
+    """At most one pixel of vertical movement after braking; pair with exact OCR."""
+    if (
+        not source.window
+        or source.window != final.window
+        or source.image.size != final.image.size
+        or source.seq >= final.seq
+        or source.stamp >= final.stamp
+        or any(
+            im.info.get(k)
+            for im in (source.image, final.image)
+            for k in ("phonedive_hidden", "phonedive_extract")
+        )
+    ):
+        return False
+    a, b = (
+        np.asarray(im.convert("L"), dtype=np.int16)
+        for im in (source.image, final.image)
+    )
+    if np.abs(a - b).mean() > 4 or np.mean(np.abs(a - b) > 42) > 0.019:
+        return False
+    for x, y in ((a, b), (b, a)):
+        lo = np.minimum(np.minimum(y[:-2], y[2:]), y[1:-1])
+        hi = np.maximum(np.maximum(y[:-2], y[2:]), y[1:-1])
+        residual = np.maximum(lo - x[1:-1], x[1:-1] - hi)
+        if (
+            residual.max() > 110
+            or np.mean(residual > 40) > 0.0008
+            or np.abs(x[[0, -1]] - y[[0, -1]]).max() > 25
+        ):
+            return False
+    return True
+
+
 def displacement(source, final, direction):
     """Estimate a small vertical scroll from three separate textured bands.
 

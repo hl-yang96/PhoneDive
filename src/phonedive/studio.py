@@ -348,7 +348,27 @@ class StudioDriver(Android):
             and delta(grid(frame.image), grid(latest.image)) > 0.003
         ):
             return None
+        if op in ("N", "P"):
+            self.page_text = (
+                frame.seq,
+                tuple("".join(row["text"].split()) for row in rows),
+            )
         return Frame(frame.seq, frame.stamp, frame.image, check.window)
+
+    def same_page_text(self, earlier):
+        previous = getattr(self, "page_text", None)
+        if (
+            not previous
+            or previous[0] != earlier.seq
+            or not self.audit
+            or not self.audit.done()
+            or self.audit.cancelled()
+        ):
+            return False
+        rows = self.audit.result()
+        return bool(rows) and previous[1] == tuple(
+            "".join(row["text"].split()) for row in rows
+        )
 
     async def preview(self, old):
         until = time.monotonic() + 1.65
@@ -1012,6 +1032,9 @@ class Console:
                         answer,
                         images,
                         overlap=overlap,
+                        parallel_audit=bool(
+                            tracks and tracks.pipeline and tracks.pipeline.level >= 3
+                        ),
                         overlap_long=mode == "api"
                         and bool(slow)
                         and not dev.supervised_cart
