@@ -23,6 +23,7 @@ from .agent import (
     shield_suggestions,
 )
 from .app_inventory import inventory, session_labels
+from .bailian import DEEPSEEK, Flash
 from .continuation import Continuation, PlannerContinuation, api_key
 from .device import (
     CACHE,
@@ -689,6 +690,8 @@ class Console:
         self.active_tracks = None
         self.intent = self.paused = None
         self.handback = False
+        self.flash_launch = os.getenv("PHONEDIVE_LAUNCH_MODEL") == DEEPSEEK
+        self.router = None
         self.api = bool(api_key())
         self.cli = bool(shutil.which("codex"))
 
@@ -826,12 +829,37 @@ class Console:
             if job.cancelled():
                 self.messages.put_nowait({"liveEnd": True, "status": "连续对话已关闭"})
 
+    @staticmethod
+    async def terra_route(key, instructions, text):
+        body = {
+            "model": MODEL,
+            "store": False,
+            "max_output_tokens": 32,
+            "reasoning": {"effort": "none"},
+            "instructions": instructions,
+            "input": text,
+        }
+        async with httpx.AsyncClient(
+            timeout=5, headers={"Authorization": "Bearer " + key}
+        ) as client:
+            r = await client.post("https://api.openai.com/v1/responses", json=body)
+            r.raise_for_status()
+            data = r.json()
+        if data.get("status") != "completed":
+            return ""
+        return "".join(
+            b.get("text", "")
+            for a in data.get("output", [])
+            for b in a.get("content", [])
+            if b.get("type") == "output_text"
+        ).strip()
+
     async def propose_launch(self, text, mode) -> bool | None:
         """An optional early switch is a model decision, before the full task.
 
         True confirms a switch, None means an explicit W, False declines.
-        No second provider or credentials are used. Other modes route through
-        the ordinary visual action loop once the utterance is complete.
+        By default use the visual provider. An explicit Flash opt-in sends
+        only the routing instructions, app choices and transcript to DeepSeek.
         """
         if (
             mode != "api"
@@ -842,7 +870,7 @@ class Console:
             or self.stop.is_set()
         ):
             return False
-        key = api_key()
+        key = os.getenv("DEEPSEEK_API_KEY") if self.flash_launch else api_key()
         if not key:
             return False
         available = await asyncio.to_thread(launcher_apps, self.p, self.apps)
@@ -851,42 +879,52 @@ class Console:
         expected = target(text, self.apps, self.app_names)
         if not available or (expected and expected not in available):
             return False
+        choices = {f"A {i}": pkg for i, pkg in enumerate(available)}
         options = "、".join(
             f"A {i} {self.app_names.get(p, p)}" for i, p in enumerate(available)
         )
-        body = {
-            "model": MODEL,
-            "store": False,
-            "max_output_tokens": 32,
-            "reasoning": {"effort": "none"},
-            "instructions": "根据正在补充的语音判断是否现在需要切换应用。允许的候选为"
-            + options
-            + "。当前应用为"
+        instructions = (
+            "你是手机的应用选择器。当前应用为"
             + self.app_names.get(self.p.package, self.p.package)
-            + "。仅处理用户对助手的明确请求。闲聊、陈述、背景对话或内容不完整时返回W。明确指定应用时必须尊重指定。也可只说查询目标，无需说打开。仅当查询对象明确、当前应用不能满足且另有唯一明确适合的候选时，才按用途切换。缺少查询对象、指代当前画面、名称不完整、指定应用不可用、多个适合、有歧义、条件未定、改口或非只读任务，只返回W。只返回W或A 空格 序号，例如A 0。",
-            "input": text,
-        }
+            + "。已安装且允许启动的候选为"
+            + options
+            + "。用户说话过程中你可以提前打开一款应用。要根据用户目的推断候选能提供的功能。例如想查汇率时可选有外汇查询功能的银行应用，即使用户没有提银行。"
+            "只要查询对象已明确，日常常识能判断一个候选适合，就立即选它。不必等整句或所有参数。用户点名时必须尊重指定。"
+            "仅限只读请求。如果没有合适候选、当前应用可以完成、多个同样合适、明确指定的应用不可用、只有地点或时间、指代当前页面、闲聊、交易、写操作或改口，返回W。"
+            "只能输出W或候选前面的 A 空格 序号，不要解释。"
+        )
         try:
-            async with httpx.AsyncClient(
-                timeout=5, headers={"Authorization": "Bearer " + key}
-            ) as client:
-                r = await client.post("https://api.openai.com/v1/responses", json=body)
-                r.raise_for_status()
-                data = r.json()
-        except (httpx.HTTPError, ValueError):
-            # An optional model call has not touched the device.
+            if self.flash_launch:
+                if self.router is None:
+                    self.router = Flash(
+                        "https://api.deepseek.com", key, DEEPSEEK, self.event
+                    )
+                reply = await asyncio.wait_for(
+                    self.router.complete_messages(
+                        [
+                            {"role": "system", "content": instructions},
+                            {"role": "user", "content": text},
+                        ],
+                        0,
+                    ),
+                    5,
+                )
+            else:
+                reply = await self.terra_route(key, instructions, text)
+        except (
+            httpx.HTTPError,
+            ValueError,
+            RuntimeError,
+            OSError,
+            asyncio.TimeoutError,
+            KeyError,
+            TypeError,
+        ):
+            # A failed prediction hasn't touched the phone. Do not retry
+            # it on another provider or block the full visual turn.
             return False
-        if data.get("status") != "completed":
-            return False
-        reply = "".join(
-            b.get("text", "")
-            for a in data.get("output", [])
-            for b in a.get("content", [])
-            if b.get("type") == "output_text"
-        ).strip()
         if reply == "W":
             return None  # May reconsider once as the current utterance grows.
-        choices = {f"A {i}": pkg for i, pkg in enumerate(available)}
         chosen = choices.get(reply)
         if (
             not chosen
@@ -1682,6 +1720,21 @@ class Console:
                 "([n,d,b])=>enableVoice(n,true,d,b)",
                 [len(self.apps), self.api and delta_enabled(), cloud_enabled()],
             )
+            if self.flash_launch and len(self.apps) > 1 and self.api:
+                notice = (
+                    "提前选应用时向 DeepSeek Flash 发送语音转写与候选名，完整任务仍用 OpenAI。"
+                    if os.getenv("DEEPSEEK_API_KEY")
+                    else "未配置 DeepSeek 密钥，提前选应用已停用。"
+                )
+                await page.evaluate(
+                    """text=>{
+                        document.getElementById('asrHelp').append(' '+text)
+                        const label=document.getElementById('earlyBox')
+                        label.append(' · DeepSeek')
+                        label.title+=' '+text
+                    }""",
+                    notice,
+                )
         await page.bring_to_front()
         tasks = [
             asyncio.create_task(coro())
@@ -1700,6 +1753,8 @@ class Console:
                 if not job.done():
                     job.cancel()
             await asyncio.gather(*tasks, return_exceptions=True)
+            if self.router is not None:
+                await self.router.close()
 
 
 async def pick_apps(page, phone):

@@ -113,6 +113,42 @@ class StudioTest(unittest.IsolatedAsyncioTestCase):
             self.assertFalse(await c.propose_launch("打开猫眼", "cli"))
             self.assertEqual(post.await_count, 5)
 
+    async def test_flash_router_requires_opt_in_and_checks_the_model_choice(self):
+        from unittest.mock import patch
+
+        c = self.c
+        c.apps = ("com.miui.home", "a.clock", "b.calendar", "c.uninstalled")
+        c.p.package = c.apps[0]
+        c.app_names = dict(zip(c.apps, ("桌面", "时钟", "日历", "私有应用")))
+        c.p.adb.return_value = b"com.miui.home/.Home\na.clock/.Home\nb.calendar/.Main"
+        c.ready = c.flash_launch = True
+        c.open_app = AsyncMock()
+        with (
+            patch.dict("os.environ", DEEPSEEK_API_KEY=""),
+            patch("phonedive.studio.Flash") as flash,
+            patch.object(c, "terra_route", new_callable=AsyncMock) as terra,
+        ):
+            self.assertFalse(await c.propose_launch("打开日历", "api"))
+            flash.assert_not_called()
+            stub = flash.return_value.complete_messages = AsyncMock(
+                side_effect=["W", "A 0", "A 1; T 30 40", TimeoutError(), "A 1"]
+            )
+            with patch.dict("os.environ", DEEPSEEK_API_KEY="test"):
+                self.assertIsNone(await c.propose_launch("帮我查一下明早", "api"))
+                for _ in range(3):
+                    self.assertFalse(await c.propose_launch("打开日历", "api"))
+                c.open_app.assert_not_called()
+                self.assertTrue(await c.propose_launch("帮我看看国庆是星期几", "api"))
+            c.open_app.assert_awaited_once_with("b.calendar")
+            terra.assert_not_awaited()
+            flash.assert_called_once()
+            messages = stub.await_args.args[0]
+            self.assertEqual(
+                messages[-1], {"role": "user", "content": "帮我看看国庆是星期几"}
+            )
+            self.assertIn("A 0 时钟、A 1 日历", messages[0]["content"])
+            self.assertNotIn("私有应用", str(messages))
+
     async def test_early_model_chooses_by_capability_among_installed_grants(self):
         from unittest.mock import patch
 
