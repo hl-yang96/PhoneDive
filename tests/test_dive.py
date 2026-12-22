@@ -147,6 +147,13 @@ class VoiceTest(unittest.IsolatedAsyncioTestCase):
             "打开能查附近影讯的软件，查一下排片", "api", True
         )
 
+    async def test_purpose_only_query_routes_through_model_on_stable_prefix(self):
+        await self.play(
+            ["查一下明天下午", "查一下明天下午的电影", "查一下明天下午的电影票价"]
+        )
+        self.c.propose_launch.assert_awaited_once_with("查一下明天下午的电影", "api")
+        self.c.execute.assert_awaited_once_with("查一下明天下午的电影票价", "api", True)
+
     async def test_release_and_no_early(self):
         await self.play(["打开猫眼", "打开猫眼", "打开猫眼"], held=True)
         self.c.open_app.assert_not_called()

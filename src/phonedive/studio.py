@@ -793,7 +793,7 @@ class Console:
                 self.messages.put_nowait({"liveEnd": True, "status": "连续对话已关闭"})
 
     async def propose_launch(self, text, mode):
-        """An explicit early switch is a model decision, before the full task.
+        """An optional early switch is a model decision, before the full task.
 
         No second provider or credentials are used. Other modes route through
         the ordinary visual action loop once the utterance is complete.
@@ -822,11 +822,11 @@ class Console:
             "store": False,
             "max_output_tokens": 32,
             "reasoning": {"effort": "none"},
-            "instructions": "你判断未说完的语音是否已明确要求打开应用。允许的候选为"
+            "instructions": "根据正在补充的语音判断是否现在需要切换应用。允许的候选为"
             + options
             + "。当前应用为"
             + APP_NAMES.get(self.p.package, self.p.package)
-            + "。用户只描述用途时，根据用途选择唯一明确适合的应用。已点名时必须尊重指定。名称不完整、指定应用不在列表、多个适合、存在条件、未明确要求打开或改口，只返回W。否则只返回A 空格 序号，例如A 0。",
+            + "。明确指定应用时必须尊重指定。也可只说查询目标，无需说打开。仅当查询对象明确、当前应用不能满足且另有唯一明确适合的候选时，才按用途切换。缺少查询对象、指代当前画面、名称不完整、指定应用不可用、多个适合、有歧义、条件未定、改口或非只读任务，只返回W。只返回W或A 空格 序号，例如A 0。",
             "input": text,
         }
         async with httpx.AsyncClient(

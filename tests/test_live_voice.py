@@ -152,6 +152,21 @@ class TurnTests(unittest.IsolatedAsyncioTestCase):
         await self.c.task
         self.c.execute.assert_awaited_once()
 
+    async def test_query_without_open_can_ask_model_but_wait_is_not_a_launch(self):
+        await self.h("start", "")
+        for part in ("帮我", "帮我查一", "帮我查一下今天附近"):
+            await self.h("partial", part)
+        self.c.propose_launch.assert_not_awaited()
+        await self.h("partial", "帮我查一下今天附近影院都在")
+        await asyncio.sleep(0)
+        self.c.propose_launch.assert_awaited_once_with(
+            "帮我查一下今天附近影院都在", "api"
+        )
+        await self.h("final", "帮我查一下今天附近影院都在热映什么电影")
+        await self.c.task
+        self.c.open_app.assert_not_awaited()
+        self.c.execute.assert_awaited_once()
+
     async def test_new_app_constraint_cancels_inflight_description_not_the_turn(self):
         pending = asyncio.Event()
 

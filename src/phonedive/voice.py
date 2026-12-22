@@ -75,8 +75,18 @@ def early_request(previous, text, apps):
     before, now = (addressed(t).strip(" ，。！？,.!?") for t in (previous, text))
     if not now.startswith(before) or now == before or "�" in now:
         return False
+    if STOP.search(now):
+        return False
     match = re.match(r"^(?:请)?(?:帮我)?打开(.+)", before)
-    return bool(match and len(match[1]) >= 2 and not STOP.search(before))
+    if match:
+        return len(match[1]) >= 2
+    # Only decide *when* to ask. The model must decide whether the current
+    # app suffices, whether the goal is clear, and which grant to use.
+    return (
+        len(before) >= 6
+        and len(now) >= 9
+        and bool(re.match(r"^(?:请)?(?:帮我|给我|帮忙)?(?:查|搜|找|看)", before))
+    )
 
 
 def route_changed(start, text, apps):
