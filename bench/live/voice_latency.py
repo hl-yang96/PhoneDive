@@ -11,7 +11,53 @@ def median_ms(samples):
     return round(statistics.median(samples) * 1000) if samples else None
 
 
-def profile(rows):
+def dispatch_timeline(rows):
+    """Trace all gaps, including stalled model calls, speech and review.
+
+    Bucket by timing only. An ASR revision in the gap does not establish
+    that speech was the cause. Never write transcripts or action labels.
+    """
+    result = []
+    gap = None
+    start = 0.0
+    for row in rows:
+        kind = row["event"]
+        if kind == "dispatch":
+            if gap is not None:
+                gap["gap_ms"] = round(1000 * (row["t"] - start))
+                result.append(gap)
+            start = row["t"]
+            gap = {
+                "at_ms": round(1000 * start),
+                "asr": 0,
+                "sends": 0,
+                "waits": 0,
+                "rejected": 0,
+                "reviews": 0,
+                "next_send_ms": None,
+            }
+        elif gap is not None:
+            if kind in ("send", "home_send"):
+                gap["sends"] += 1
+                if gap["next_send_ms"] is None:
+                    gap["next_send_ms"] = round((row["t"] - start) * 1000)
+            elif kind == "propose" and row.get("line", "").strip(" ;；") in ("W", "F"):
+                gap["waits"] += 1
+            elif kind in (
+                "invalid_target",
+                "not_dispatched",
+                "target_refused",
+                "speech_stale",
+            ):
+                gap["rejected"] += 1
+            elif kind == "review_start":
+                gap["reviews"] += 1
+            elif kind == "asr":
+                gap["asr"] += 1
+    return result
+
+
+def profile(rows, *, timeline=False):
     def times(event):
         return [e["t"] for e in rows if e["event"] == event]
 
@@ -42,7 +88,12 @@ def profile(rows):
             e["cost_ms"] for e in rows if e["event"] == "loading_wait"
         ),
     }
+    summary["idle_image_reuses"] = len(times("idle_image_reuse"))
+    summary["review_refreshes"] = len(times("review_refresh"))
+    if timeline:
+        summary["dispatch_timeline"] = dispatch_timeline(rows)
     for lane in ("actor", "planner"):
+        uploaded = 0
         sent = {}
         first = {}
         costs = []
@@ -52,6 +103,7 @@ def profile(rows):
             t = e["t"]
             if e["event"] == "voice_context" and e["lane"] == lane:
                 stamps.append(t)
+                uploaded += e.get("image_bytes", 0)
                 rev = e.get("revision")
                 if rev and rev <= len(asr):
                     revision_age.append(t - asr[rev - 1])
@@ -87,6 +139,7 @@ def profile(rows):
             }
 
         summary[lane] = dict(
+            image_url_bytes=uploaded,
             send_gap_ms=median_ms(gaps(stamps)),
             last_revision_age_ms=median_ms(revision_age),
             **summarize(costs),
@@ -99,6 +152,19 @@ def profile(rows):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("traces", type=Path, nargs="+")
-    for path in parser.parse_args().traces:
+    parser.add_argument(
+        "--timeline",
+        action="store_true",
+        help="Include each dispatch gap with observation and model counts",
+    )
+    args = parser.parse_args()
+    for path in args.traces:
         with path.open() as f:
-            print(json.dumps(profile([json.loads(line) for line in f if line.strip()])))
+            print(
+                json.dumps(
+                    profile(
+                        [json.loads(line) for line in f if line.strip()],
+                        timeline=args.timeline,
+                    )
+                )
+            )
