@@ -194,3 +194,44 @@ class PipelineTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(await driver.inspect_frame(self.f), [1])
             await driver.inspect_frame(replace(self.f, image=self.g.image))
             self.assertEqual(inspect.call_count, 2)
+
+    async def test_silence_does_not_dispatch_or_count_as_action(self):
+        self.tr.model_wait = True
+        self.driver.act = AsyncMock()
+        calls = []
+
+        async def predict(im, h, live, req):
+            calls.append(req)
+            if len(calls) == 1:
+                req.silent = True
+                self.current = self.g
+                yield "W;"
+            else:
+                yield "X stop;"
+
+        result = await run(
+            self.driver, predict, "duplex", 1, self.log, tracks=self.tr, reviewer=True
+        )
+        self.assertEqual(result, "X stop")
+        self.assertIn("model_wait", self.events)
+        self.assertNotIn("executor_start", self.events)
+        self.assertNotIn("applied", self.events)
+        self.driver.act.assert_not_called()
+
+    async def test_chroma_does_not_authorize_a_tap(self):
+        from phonedive.parallel import minor_chroma
+
+        f = texture()
+        im = f.image.copy()
+        im.paste((120, 120, 120), (51, 90, 54, 93))
+        source = replace(f, image=im)
+        noisy = im.copy()
+        noisy.paste((120, 120, 145), (51, 90, 54, 93))
+        dest = Frame(4, time.monotonic(), noisy, f.window)
+        self.assertTrue(minor_chroma(source, dest))
+        self.tr.turn = self.tr.request(source, [])
+        self.tr.turn.color_only = True
+        self.assertIsNone(self.tr.reconcile(dest, "T 110 250", ""))
+        self.assertEqual(self.tr.reconcile(dest, "N", "note"), "N")
+        noisy.paste("black", (51, 90, 54, 93))
+        self.assertFalse(minor_chroma(source, dest))

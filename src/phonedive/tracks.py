@@ -83,6 +83,9 @@ class Request:
     dy: int = 0
     preview_op: str = ""
     short_notes: bool = False
+    allow_silence: bool = False
+    silent: bool = False
+    color_only: bool = False
     base_response: object = None
 
     def increment(self, history, parent):
@@ -738,8 +741,10 @@ class Tracks:
         planner_continuation=None,
         parallel=0,
         task_version=1,
+        model_wait=False,
     ):
         self.driver, self.event = driver, event
+        self.model_wait = bool(model_wait and parallel)
         self.scout = None
         self.checkpoint = 0
         if not 1 <= limit <= 6:
@@ -796,6 +801,8 @@ class Tracks:
         if not self.pipeline or not req or not req.ticket or cmd.startswith("X "):
             return cmd
         if not self.pipeline.valid(req.ticket):
+            return None
+        if req.color_only and cmd not in ("N", "P", "W", "!"):
             return None
         if not req.dy:
             return cmd
@@ -889,6 +896,7 @@ class Tracks:
             progress=self.strategy.progress if self.strategy else "",
             ticket=self.pipeline.ticket(frame) if self.pipeline else None,
             short_notes=bool(self.pipeline and self.pipeline.level >= 3),
+            allow_silence=self.model_wait,
         )
 
     def commit(self, frame, history):
@@ -1090,7 +1098,10 @@ class Tracks:
                         continue
                     if first_at is None:
                         first_at = now()
-                        self.event("actor_delta", request=req.serial)
+                        self.event(
+                            "silence_ack" if req.silent else "actor_delta",
+                            request=req.serial,
+                        )
                     q.put_nowait(tok)
             except Exception as e:  # noqa: BLE001 - forward errors to the sole consumer
                 q.put_nowait(e)
@@ -1347,9 +1358,17 @@ class Tracks:
                     and self.pipeline.level >= 2
                     and req.preview_op in ("N", "P")
                 ):
-                    from .parallel import displacement
+                    from .parallel import displacement, minor_chroma
 
-                    dy = displacement(req.frame, frame, req.preview_op)
+                    if minor_chroma(req.frame, frame):
+                        req.color_only = True
+                        reason = ""
+                        self.event("preview_chroma", request=req.serial)
+                    dy = (
+                        None
+                        if req.color_only
+                        else displacement(req.frame, frame, req.preview_op)
+                    )
                     if dy:
                         req.dy = dy
                         reason = ""

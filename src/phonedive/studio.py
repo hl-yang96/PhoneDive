@@ -937,6 +937,10 @@ class Console:
                         if engine == "parallel"
                         else 0,
                         task_version=self.version,
+                        model_wait=(
+                            engine == "parallel"
+                            and os.getenv("PHONEDIVE_MODEL_WAIT") == "1"
+                        ),
                         meter_retired=self.meter_retired,
                         first_delta_timeout=7.0
                         if persistent

@@ -234,3 +234,32 @@ class TestContinuation(unittest.IsolatedAsyncioTestCase):
         self.assertNotIn("evidence-1", str(self.packet()["input"]))
         self.assertEqual(self.socket.send.await_count, 2)
         self.assertFalse(self.session._usage_only)
+
+    async def test_model_chosen_silence_needs_explicit_empty_message(self):
+        from phonedive.continuation import model_silence
+
+        record = json.loads(completed("quiet"))
+        r = record["response"]
+        self.assertFalse(model_silence(r))
+        msg = {
+            "type": "message",
+            "role": "assistant",
+            "content": [{"type": "output_text", "text": ""}],
+        }
+        r["output"] = [msg]
+        self.assertTrue(model_silence(r))
+        self.assertFalse(model_silence({**r, "status": "failed"}))
+        self.assertFalse(
+            model_silence(
+                {**r, "output": [{**msg, "content": [{"type": "refusal", "text": ""}]}]}
+            )
+        )
+        self.tr.model_wait = True
+        self.socket.recv.side_effect = [json.dumps(record), DELTA, completed("next")]
+        req = await self.turn(1)
+        self.assertTrue(req.silent)
+        self.assertEqual(req.response_id, "quiet")
+        self.assertFalse(self.http)
+        self.assertNotIn("generate", self.packet())
+        await self.turn(2)
+        self.assertEqual(self.packet()["previous_response_id"], "quiet")

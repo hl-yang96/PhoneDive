@@ -559,6 +559,15 @@ async def stream(
                 "If list and panel disagree, preserve both readings with source labels. "
                 "Never repeat an already verified setting to resolve a price discrepancy."
             )
+        if getattr(request, "allow_silence", False) is True:
+            body["instructions"] += (
+                "\nOne exception to the one-command format: decide from the latest frame "
+                "whether to act now or stay silent. For a pending transition with the "
+                "needed information still missing or moving, end the turn with empty text "
+                "(zero characters) instead of W;. Ignore unrelated loading areas if the "
+                "needed evidence is readable. A stable page needs an action or review. "
+                "Never stay silent at a risk or verification screen: emit X blocked;."
+            )
         request.prepare(body, task, history)
         if request.continuation:
             import contextlib
@@ -1181,6 +1190,16 @@ async def run(
                     raise item
                 cmd, note = item
                 if pipeline:
+                    if tracks.turn and tracks.turn.silent and cmd == "W":
+                        req = tracks.turn
+                        if pipeline.valid(req.ticket) and req.dy == 0:
+                            if req.continuation and req.response_id:
+                                req.cursor = len(history)
+                                req.continuation.parent = req
+                            tracks.wait = origin
+                            tracks.last_prediction = None
+                            log("model_wait", request=req.serial, seq=origin.seq)
+                        break
                     cmd = tracks.reconcile(origin, cmd, note)
                     if cmd is None:
                         log("discard", reason="unconfirmed_target")

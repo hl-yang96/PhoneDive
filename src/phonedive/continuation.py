@@ -32,6 +32,25 @@ def api_key():
         return ""
 
 
+def model_silence(response):
+    """An explicit empty assistant text, never an absent, failed or refused stream."""
+    if response.get("status") != "completed" or not response.get("id"):
+        return False
+    output = response.get("output") or []
+    if len(output) != 1:
+        return False
+    msg = output[0]
+    content = msg.get("content") or []
+    return (
+        msg.get("role") == "assistant"
+        and msg.get("type") == "message"
+        and msg.get("status", "completed") == "completed"
+        and len(content) == 1
+        and content[0].get("type") == "output_text"
+        and content[0].get("text") == ""
+    )
+
+
 class _Socket:
     def __init__(self, key, log):
         self.key = key
@@ -202,7 +221,12 @@ class Continuation(_Socket):
                     yield event["delta"]
                 elif kind == "response.completed":
                     response = event["response"]
-                    if response.get("status") != "completed" or not emitted:
+                    quiet = (
+                        not emitted
+                        and getattr(request, "allow_silence", False) is True
+                        and model_silence(response)
+                    )
+                    if response.get("status") != "completed" or not (emitted or quiet):
                         raise RuntimeError("Incomplete API turn")
                     self.last_completed_id = response.get("id")
                     usage(self.log, "actor", response, request=request.serial)
@@ -216,6 +240,11 @@ class Continuation(_Socket):
                     else:
                         self.log("api_context_reset", tokens=size)
                     completed = True
+                    if quiet:
+                        request.silent = True
+                        # Local transport marker only. The action loop consumes it
+                        # before the writer or its counter can see an operation.
+                        yield "W;"
                     return
                 elif kind in ("error", "response.failed", "response.incomplete"):
                     code = (event.get("error") or {}).get("code")

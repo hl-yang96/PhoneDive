@@ -27,6 +27,38 @@ def readable(image):
     return np.mean(np.abs(np.diff(a, axis=1)) > 24) >= 0.007
 
 
+def minor_chroma(source, final):
+    """Allow only read-only paging or review on sparse H.264 chroma noise."""
+    from PIL import ImageChops
+
+    if (
+        not source.window
+        or source.window != final.window
+        or source.seq >= final.seq
+        or source.stamp >= final.stamp
+        or source.image.size != final.image.size
+        or source.image.mode != final.image.mode
+        or any(
+            im.info.get(k)
+            for im in (source.image, final.image)
+            for k in ("phonedive_hidden", "phonedive_extract")
+        )
+    ):
+        return False
+    diff = ImageChops.difference(
+        source.image.convert("RGB"), final.image.convert("RGB")
+    )
+    if any(hi >= 72 for _, hi in diff.getextrema()) or any(
+        hi >= 32 for _, hi in diff.reduce(3).getextrema()
+    ):
+        return False
+    luma = ImageChops.difference(source.image.convert("L"), final.image.convert("L"))
+    return (
+        luma.reduce(3).getextrema()[1] < 18
+        and sum(luma.histogram()[32:]) <= luma.width * luma.height * 0.0001
+    )
+
+
 def displacement(source, final, direction):
     """Estimate a small vertical scroll from three separate textured bands.
 
