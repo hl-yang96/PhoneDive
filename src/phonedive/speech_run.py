@@ -453,6 +453,20 @@ def image_block(frame, rows):
     }
 
 
+_AUDIT_VALUES = re.compile(
+    r"[¥￥]?\d+(?:[.:：]\d+)*(?:元起?|小时|公里|分钟|千米|km|起|折|%|克|kg|分)?"
+    r"|[¥￥]|选中|已选|取消|确认"
+)
+
+
+def _same_audit_values(before, now):
+    """Allow OCR text jitter around a number, never a changed or moved value."""
+    return len(before) == len(now) and all(
+        a == b and abs(x - u) <= 4 and abs(y - v) <= 4
+        for (a, x, y), (b, u, v) in zip(before, now)
+    )
+
+
 class ScreenReference:
     """Reuse the last transmitted pixels only for idle, audited read-only turns."""
 
@@ -482,16 +496,19 @@ class ScreenReference:
                 for r in rows
                 if private_label(r["text"])
             ),
-            tuple(
-                sorted(
-                    r["text"]
-                    for r in rows
-                    if re.search(r"\d|[¥￥]|选中|已选|取消|确认", r["text"])
-                )
-            ),
         )
-        if self.reference and key == self.reference[0]:
-            _, previous, block = self.reference
+        values = sorted(
+            (match[0], (left + right) // 2, (top + bottom) // 2)
+            for row in rows
+            for match in _AUDIT_VALUES.finditer(row["text"])
+            for left, top, right, bottom in (row["bounds"],)
+        )
+        if (
+            self.reference
+            and key == self.reference[0]
+            and _same_audit_values(self.reference[3], values)
+        ):
+            _, previous, block, _ = self.reference
             diff = ImageChops.difference(previous, im)
             # Compare against the last sent image, not a rolling previous
             # frame, so a sequence of tiny changes cannot hide a transition.
@@ -506,7 +523,7 @@ class ScreenReference:
                 emit("idle_image_reuse")
                 return block
         block = image_block(frame, rows)
-        self.reference = (key, im.copy(), block)
+        self.reference = (key, im.copy(), block, values)
         return block
 
 

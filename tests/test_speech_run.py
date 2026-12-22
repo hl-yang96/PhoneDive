@@ -48,6 +48,28 @@ class ReplayTests(unittest.IsolatedAsyncioTestCase):
         ref.block(f, rows, 1, event)
         event.assert_called_once_with("idle_image_reuse")
 
+    def test_idle_reuse_requires_the_same_numbers_in_the_same_places(self):
+        f = SimpleNamespace(window="A", image=Image.new("RGB", (200, 200), "white"))
+
+        def render(lines, ref):
+            rows = [{"text": text, "bounds": (4, y, 160, y + 10)} for y, text in lines]
+            return ref.block(f, rows, 0, Mock())
+
+        for changed in (
+            "约29.9元起",
+            "约39元起",
+            "约399元起",
+            "约39.9元",
+            "已选39.9元起",
+        ):
+            ref = ScreenReference()
+            old = render([(10, "售价39.9元起")], ref)
+            self.assertIs(render([(12, "售 价39.9元起")], ref), old)
+            self.assertIsNot(render([(10, changed)], ref), old)
+        ref = ScreenReference()
+        old = render([(10, "10:25"), (40, "11:30")], ref)
+        self.assertIsNot(render([(40, "10:25"), (10, "11:30")], ref), old)
+
     def test_review_only_shortcuts_cosmetic_asr_tails(self):
         for a, b in [
             ("名字和距离也", "名字和距离也告诉我。"),
