@@ -6,7 +6,7 @@ from types import SimpleNamespace
 from PIL import Image
 
 from phonedive.speech_run import image_block, text_block
-from phonedive.visual_memory import VisualMemory
+from phonedive.visual_memory import VisualMemory, planning_view
 
 
 def turns(n):
@@ -91,3 +91,59 @@ class Windows(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(view[-1], incoming)
         self.assertIs(h[1]["content"][-1], unique)
         await mem.close()
+
+    async def test_background_keeps_dispatched_navigation_and_every_incoming_frame(
+        self,
+    ):
+        hist = turns(26)
+        for n in [4, 6, 9, 12, 14, 15, 16, 17]:
+            hist[2 * n + 1]["content"].append(
+                text_block("执行回执：已派发：T 20 50 标题")
+            )
+        hist[17]["content"].append(text_block("快轨提议：T 20 50 标题"))
+        latest = {"role": "user", "content": [m["content"][2] for m in hist[37::2]]}
+        messages = hist[:37] + [latest]
+        original = copy.deepcopy(messages)
+        view = planning_view(messages)
+        self.assertEqual(view[-1], latest)
+        for n in [1, 2, 4, 6, 12, 14, 15, 16, 17]:
+            self.assertEqual(view[2 * n + 1], messages[2 * n + 1])
+        for n in [0, 3, 8, 9, 11]:
+            self.assertEqual(view[2 * n + 1]["content"][2]["type"], "text")
+        self.assertEqual(messages, original)
+        short = hist[:18]
+        self.assertIs(planning_view(short), short)
+
+    async def test_review_restores_archived_images_even_on_text_only_followup(self):
+        from unittest.mock import AsyncMock, Mock, patch
+
+        from phonedive.speech_run import Request
+
+        with patch.dict("os.environ", PHONEDIVE_VOICE_HISTORY="anchors"):
+            r = Request(SimpleNamespace(cart=None, terra=False), Mock())
+        r.slow = SimpleNamespace(complete_messages=AsyncMock(return_value="已查"))
+        r.planner_history = turns(24)
+        await r.plan()
+        preview = r.slow.complete_messages.await_args.args[0]
+        await r.plan(True)
+        final = r.slow.complete_messages.await_args.args[0]
+
+        def pictures(msgs):
+            return [
+                b
+                for m in msgs
+                if m["role"] == "user"
+                for b in m["content"]
+                if b["type"] == "image_url"
+            ]
+
+        self.assertEqual(len(pictures(preview)), 7)
+        self.assertEqual(pictures(preview)[-5:], pictures(final)[-5:])
+        self.assertEqual(len(pictures(final)), 24)
+        self.assertEqual(pictures(final), pictures(r.planner_history))
+        with patch.dict("os.environ", PHONEDIVE_VOICE_HISTORY="append"):
+            exact = Request(SimpleNamespace(cart=None), Mock())
+            self.assertIs(exact.wire(final, "planner", planning=True), final)
+        with patch.dict("os.environ", PHONEDIVE_VOICE_HISTORY="archive"):
+            old = Request(SimpleNamespace(cart=None), Mock())
+            self.assertEqual(old.wire(final, "planner", planning=True), final)

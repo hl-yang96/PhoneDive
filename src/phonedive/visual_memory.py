@@ -24,6 +24,51 @@ def _image(block):
     return block.get("type") == "image_url"
 
 
+def planning_view(messages):
+    """Reduce only background requests. Leave the complete review path intact.
+
+    Keep the first in-app screens, screens preceding early and recent
+    navigation, every incoming image and a rolling tail. A receipt, unlike
+    a model proposal, indicates that a navigation was actually dispatched.
+    """
+    count = 0
+    pins = []
+    latest = 0
+    for msg in messages:
+        if msg["role"] != "user":
+            continue
+        latest = count
+        for block in msg["content"]:
+            if _image(block):
+                count += 1
+            elif count > 1 and block.get("text", "").startswith(
+                ("执行回执：已派发：T", "执行回执：已派发：B")
+            ):
+                pins.append(count - 1)
+    if count < 14:
+        return messages
+    keep = {1, 2, *pins[:2], *pins[-5:]}
+    cutoff = min(latest, count - 5)
+    projected = []
+    index = 0
+    for msg in messages:
+        if msg["role"] != "user":
+            projected.append(msg)
+            continue
+        content = []
+        for block in msg["content"]:
+            if _image(block):
+                if index < cutoff and index not in keep:
+                    block = {
+                        "type": "text",
+                        "text": "〔旧图归档，勿推断缺图中没有结果〕",
+                    }
+                index += 1
+            content.append(block)
+        projected.append({**msg, "content": content})
+    return projected
+
+
 class VisualMemory:
     """Project the canonical chat without mutating messages or awaiting a model.
 
