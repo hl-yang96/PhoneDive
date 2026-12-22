@@ -392,6 +392,8 @@ class Android:
         self.window = None
         self.audit = None
         self.paged = False
+        self.observe_after_page = False
+        self.expected_page_window = None
         self.scroll_only = False
         self.pending_resume = None
         self.dispatch_frame = None
@@ -435,6 +437,10 @@ class Android:
 
     def fresh(self, base=False):
         self.window = self.focus()
+        if self.expected_page_window is not None:
+            if self.window != self.expected_page_window:
+                raise RuntimeError("unexpected navigation during scroll")
+            self.expected_page_window = None
         f = self.latest()
         if not base and self.refresh_idle and time.monotonic() - f.stamp > 0.85:
             started = time.monotonic()
@@ -1125,8 +1131,15 @@ class Android:
                     backend="scrcpy",
                     **await asyncio.to_thread(page, self.v, cmd),
                 )
-            self.paged = True
-            self.window = await asyncio.to_thread(self.focus)
+            # For callers that immediately observe again, settle() has
+            # already read focus. Check the next real sample against the
+            # original window too, instead of issuing two more probes here.
+            direct = self.observe_after_page and self.page_backend in ("bounded", "adb")
+            self.paged = not direct
+            if direct:
+                self.expected_page_window = f.window
+            else:
+                self.window = await asyncio.to_thread(self.focus)
             if f.window != self.window:
                 raise RuntimeError("unexpected navigation during scroll")
             current = self.latest()

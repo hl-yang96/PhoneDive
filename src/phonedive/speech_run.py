@@ -981,6 +981,7 @@ class Request:
         self.initial_actions = len(self.actions)
         dev.skip_sent, dev.skip_source = False, None
         dev.voice_browse = not self.args.cart
+        dev.observe_after_page = dev.voice_browse
         dev.launch_until = time.monotonic() + 9
         self.emit("opened")
         dev.apps = (self.pkg,)
@@ -1600,6 +1601,8 @@ class Request:
                             "触摸后暂未观察到变化。若页面确实未变且不是加载中，请核对按钮中心或改用其他入口，不要一直等待。"
                         )
             elif ok and op not in ("G", "I"):
+                if op in ("N", "P") and dev.expected_page_window is not None:
+                    continue
                 await dev.settle(after=f.seq)
 
     async def run(self, dev):
