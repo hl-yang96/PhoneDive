@@ -78,3 +78,31 @@ def paired_placeholders(pixels):
         4 <= len(r) <= 16 and r[0] >= 6 and pixels[r[0] - 6 : r[0] - 3].min() >= 235
         for r in runs
     )
+
+
+def centered_progress(image):
+    """Detect a small dark status panel over a lighter page, only to defer a read."""
+    w, h = image.size
+    if w < 100 or h < 200:
+        return False
+
+    # Check local contrast without recognizing a word or a particular app.
+    def pixels(left, top, right, bottom):
+        return np.asarray(
+            image.crop(
+                (round(w * left), round(h * top), round(w * right), round(h * bottom))
+            ).convert("L")
+        )
+
+    body = pixels(0.39, 0.484, 0.61, 0.516)
+    if (body < 100).mean() < 0.73 or (body > 170).mean() < 0.013:
+        return False
+    return all(
+        (pixels(*band) > 165).mean() > 0.66
+        for band in (
+            (0.39, 0.448, 0.61, 0.47),
+            (0.39, 0.53, 0.61, 0.552),
+            (0.25, 0.484, 0.34, 0.516),
+            (0.66, 0.484, 0.75, 0.516),
+        )
+    )

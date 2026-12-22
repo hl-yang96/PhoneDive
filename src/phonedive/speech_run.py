@@ -18,6 +18,7 @@ from .cloud_voice import BailianVoice
 from .continuation import api_key
 from .guard import ProtectedTarget
 from .motion_guard import skip_control
+from .readiness import centered_progress
 from .record import Recording
 from .review import _image
 from .runtime import grid
@@ -1245,7 +1246,10 @@ class Request:
         start = time.monotonic()
         prev = grid(source.image)
         changed = None
-        while time.monotonic() - start < 0.39:
+        deadline = start + 0.39
+        loading = False
+        released = None
+        while time.monotonic() < deadline:
             await asyncio.sleep(0.024)
             current = dev.latest()
             if current.seq <= source.seq:
@@ -1255,8 +1259,23 @@ class Request:
             if delta(prev, pixels) > 0.007:
                 changed = now
                 prev = pixels
-            if changed and now - changed >= 0.065 and now - start >= 0.13:
-                break
+            if changed and now - start >= 0.13:
+                # A dismissed dialog can reveal the old results behind a
+                # small progress panel. Avoid planning on that interim list.
+                # No OCR or device action here. observe() still audits afresh.
+                if centered_progress(current.image):
+                    if not loading:
+                        self.emit("progress_panel")
+                    loading = True
+                    deadline = start + 1.25
+                    continue
+                if loading:
+                    loading = False
+                    released = now
+                if now - changed >= 0.065 and (
+                    released is None or now - released >= 0.16
+                ):
+                    break
         self.emit(
             "transition_wait",
             ms=round((time.monotonic() - start) * 1000),

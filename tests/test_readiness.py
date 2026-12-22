@@ -6,7 +6,7 @@ from PIL import Image, ImageDraw
 
 from phonedive.agent import Android
 from phonedive.duplex import Frame
-from phonedive.readiness import placeholders
+from phonedive.readiness import centered_progress, placeholders
 
 
 class ReadinessTest(unittest.IsolatedAsyncioTestCase):
@@ -20,6 +20,69 @@ class ReadinessTest(unittest.IsolatedAsyncioTestCase):
         for i in range(6):
             y = 140 + i * 12
             draw.rectangle((12, y, 114, y + 2), fill=(239, 239, 239))
+
+    def status_panel(self):
+        image = Image.new("RGB", (576, 1280), "white")
+        draw = ImageDraw.Draw(image)
+        draw.rounded_rectangle((210, 610, 366, 670), radius=12, fill="#303030")
+        draw.text((236, 630), "Loading...", fill="white", font_size=17)
+        return image
+
+    def test_compact_panel_does_not_match_dark_screens_or_background_changes(self):
+        self.assertTrue(centered_progress(self.status_panel()))
+        self.assertFalse(centered_progress(self.text))
+        image = Image.new("RGB", (576, 1280), "black")
+        ImageDraw.Draw(image).text((230, 630), "Loading...", fill="white", font_size=17)
+        self.assertFalse(centered_progress(image))
+        image = Image.new("RGB", (576, 1280), "white")
+        ImageDraw.Draw(image).rectangle((0, 30, 575, 250), fill="black")
+        self.assertFalse(centered_progress(image))
+
+    async def test_voice_waits_for_result_after_progress_panel_but_never_forever(self):
+        from types import SimpleNamespace
+        from unittest.mock import patch
+
+        from phonedive.speech_run import Request
+
+        panel = self.status_panel()
+        source = Frame(0, 0, Image.new("RGB", panel.size, "gray"), "app")
+        result = Image.new("RGB", panel.size, "white")
+        content = result.copy()
+        ImageDraw.Draw(content).rectangle((0, 300, 576, 540), fill="gray")
+        for kind in ("ready", "delayed", "stuck"):
+            now = [0.0]
+
+            async def sleep(seconds, now=now):
+                now[0] += seconds
+
+            def frame(kind=kind, now=now):
+                t = now[0]
+                im = (
+                    panel
+                    if kind == "stuck" or (kind == "delayed" and t < 0.69)
+                    else (result if t < 0.83 else content)
+                )
+                return Frame(int(t * 60), t, im, "app")
+
+            dev = Mock()
+            dev.latest.side_effect = frame
+            r = Request(SimpleNamespace(cart=None), Mock())
+            with (
+                patch(
+                    "phonedive.speech_run.time",
+                    SimpleNamespace(monotonic=lambda now=now: now[0]),
+                ),
+                patch("phonedive.speech_run.asyncio.sleep", sleep),
+            ):
+                self.assertTrue(await r.transition(dev, source))
+            dev.act.assert_not_called()
+            if kind == "ready":
+                self.assertLess(now[0], 0.2)
+            elif kind == "delayed":
+                self.assertTrue(0.89 <= now[0] < 1.0)
+                r.emit.assert_any_call("progress_panel")
+            else:
+                self.assertTrue(1.25 <= now[0] < 1.28)
 
     def test_modal_and_real_text(self):
         self.assertTrue(placeholders(self.sheet))
