@@ -24,7 +24,7 @@ from .motion_guard import skip_control
 from .readiness import centered_progress
 from .record import Recording
 from .review import _image
-from .runtime import grid
+from .runtime import grid, model_image
 from .scan import delta
 from .studio import MODEL, Phone, StudioDriver, Video, server, vision_tool
 from .title_readback import TitleReadback
@@ -569,7 +569,7 @@ def private_label(text):
     return bool(re.search(r"家园|小区|号楼|单元|栋|街道|收货|\d{7}", text))
 
 
-def image_block(frame, rows):
+def image_block(frame, rows, *, memory=None):
     from PIL import ImageDraw
 
     im = frame.image.copy()
@@ -577,10 +577,13 @@ def image_block(frame, rows):
     for row in rows:
         if private_label(row["text"]):
             pen.rectangle(tuple(row["bounds"]), fill="white")
-    return {
+    original = {
         "type": "image_url",
         "image_url": {"url": _image(im, optimize=True)["image_url"]},
     }
+    if memory is not None and memory.split:
+        return memory.encode(model_image(im), original)
+    return original
 
 
 _AUDIT_VALUES = re.compile(
@@ -635,7 +638,7 @@ class ScreenReference:
             self.reference[3], values
         )
 
-    def block(self, frame, rows, epoch, emit):
+    def block(self, frame, rows, epoch, emit, *, memory=None):
         from PIL import ImageChops
 
         im = frame.image
@@ -645,7 +648,7 @@ class ScreenReference:
             or "phonedive_extract" in im.info
         ):
             self.reference = None
-            return image_block(frame, rows)
+            return image_block(frame, rows, memory=memory)
         # The new OCR can add a redaction even when the screen looks identical.
         # Never reuse based on a thumbnail or mix in intervening touch events.
         key, values = self.fingerprint(frame, rows, epoch)
@@ -668,7 +671,7 @@ class ScreenReference:
             ):
                 emit("idle_image_reuse")
                 return block
-        block = image_block(frame, rows)
+        block = image_block(frame, rows, memory=memory)
         self.reference = (key, im.copy(), block, values)
         return block
 
@@ -950,13 +953,15 @@ class Request:
         self.planned = self.reported = 0
         history = os.environ.get("PHONEDIVE_VOICE_HISTORY", "archive")
         webp = (
-            history in ("webp", "batch")
+            history in ("webp", "batch", "split")
             and not self.args.cart
             and not getattr(self.args, "terra", False)
         )
         self.batch_voice = webp and history == "batch"
         self.speech_refs = {}
-        self.memory = VisualMemory(history != "append", webp=webp)
+        self.memory = VisualMemory(
+            history != "append", webp=webp, split=webp and history == "split"
+        )
         self.working_set = history == "anchors"
         self.freeze_planner = webp or (history == "prefix" and not self.args.cart)
 
@@ -1829,7 +1834,9 @@ class Request:
                 else (
                     image_block(f, rows)
                     if self.cart or not self.memory.enabled
-                    else self.screen_reference.block(f, rows, attempts, self.emit)
+                    else self.screen_reference.block(
+                        f, rows, attempts, self.emit, memory=self.memory
+                    )
                 )
             )
             self.app_observed = True

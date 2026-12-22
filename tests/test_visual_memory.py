@@ -299,3 +299,84 @@ class Windows(unittest.IsolatedAsyncioTestCase):
         with patch.dict("os.environ", PHONEDIVE_VOICE_HISTORY="archive"):
             old = Request(SimpleNamespace(cart=None), Mock())
             self.assertEqual(old.wire(final, "planner", planning=True), final)
+
+    async def test_split_mode_keeps_actor_window_and_sends_each_redacted_frame_once(
+        self,
+    ):
+        import base64
+        import io
+        from unittest.mock import AsyncMock, Mock, patch
+
+        from PIL import features
+
+        from phonedive.speech_run import Request
+
+        if not features.check("webp"):
+            self.skipTest("optional WebP codec unavailable")
+        with patch.dict("os.environ", PHONEDIVE_VOICE_HISTORY="split"):
+            req = Request(SimpleNamespace(cart=0, terra=False), Mock())
+            for cart, terra in [(1, False), (0, True)]:
+                off = Request(SimpleNamespace(cart=cart, terra=terra), Mock())
+                self.assertFalse(off.memory.split)
+        req.fast = req.slow = SimpleNamespace(
+            complete_messages=AsyncMock(return_value="W")
+        )
+        mem = req.memory
+        self.addAsyncCleanup(mem.close)
+        im = Image.effect_noise((384, 768), 30).convert("RGB")
+        im.info["phonedive_hidden"] = [(0.4, 0.6)]
+        frame = SimpleNamespace(window="app", image=im)
+        rows = [{"text": "某小区", "bounds": (16, 32, 175, 96)}]
+        orig = image_block(frame, rows)
+        block = req.screen_reference.block(frame, rows, 0, req.emit, memory=mem)
+        self.assertIsNone(req.screen_reference.reference)
+        self.assertFalse(mem.jobs)
+        await req.propose(0, "test", block)
+        self.assertIsNone(mem.pending)
+        self.assertLessEqual(
+            len(block["image_url"]["url"]), len(orig["image_url"]["url"])
+        )
+        self.assertEqual(mem.original_sizes[id(block)], len(orig["image_url"]["url"]))
+        job = mem.jobs[id(block)]
+        mem.stage(block)
+        self.assertIs(mem.jobs[id(block)], job)
+        await job
+        for image in [block, mem._ready(block)]:
+            with Image.open(
+                io.BytesIO(base64.b64decode(image["image_url"]["url"].split(",")[1]))
+            ) as img:
+                self.assertEqual(im.size, img.size)
+                self.assertGreater(min(img.getpixel((80, 60))), 245)
+                self.assertGreater(min(img.getpixel((80, 380))), 245)
+        await req.plan()
+        first = req.slow.complete_messages.await_args.args[0]
+        await req.plan(True)
+        last = req.slow.complete_messages.await_args.args[0]
+        self.assertEqual(first, last[: len(first)])
+        self.assertIs(req.evidence[1], block)
+
+    async def test_split_falls_back_without_a_codec_and_never_extends_actor_window(
+        self,
+    ):
+        from unittest.mock import patch
+
+        mem = VisualMemory(split=True)
+        self.addAsyncCleanup(mem.close)
+        frame = SimpleNamespace(image=Image.new("RGB", (40, 80), "white"))
+        with patch("phonedive.visual_memory._webp", side_effect=OSError):
+            self.assertEqual(image_block(frame, [], memory=mem), image_block(frame, []))
+        self.assertFalse(mem.jobs)
+        original = turns(19)
+        reduced = copy.deepcopy(original)
+        baseline = VisualMemory()
+        for a, b in zip(original[1::2], reduced[1::2]):
+            src = a["content"][-1]
+            dst = b["content"][-1]
+            mem.original_sizes[id(dst)] = len(src["image_url"]["url"])
+            dst["image_url"]["url"] = "tiny"
+        for i in range(2, len(original), 2):
+            left = baseline.view(original[:i], "actor")
+            right = mem.view(reduced[:i], "actor")
+            self.assertEqual(mem.cut, baseline.cut)
+            self.assertEqual(len(left), len(right))
+            self.assertEqual(left[1]["content"][:-1], right[1]["content"][:-1])

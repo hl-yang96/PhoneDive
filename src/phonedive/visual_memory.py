@@ -7,18 +7,30 @@ import io
 from PIL import Image
 
 
+def _webp(pixels, *, quality, method):
+    buf = io.BytesIO()
+    pixels.save(buf, "WEBP", quality=quality, method=method)
+    url = "data:image/webp;base64," + base64.b64encode(buf.getvalue()).decode()
+    return {"type": "image_url", "image_url": {"url": url}}
+
+
+def _planner_image(block, pixels):
+    smaller = _webp(pixels, quality=65, method=4)
+    if len(smaller["image_url"]["url"]) < len(block["image_url"]["url"]):
+        return smaller
+    return block
+
+
 def _archive(block, webp=False):
     # Only re-encode the already masked outbound image. Downsampling can
     # silently destroy decimal points or change small CJK glyphs.
     url = block["image_url"]["url"]
     with Image.open(io.BytesIO(base64.b64decode(url.split(",", 1)[1]))) as image:
-        out = io.BytesIO()
         if webp:
-            image.save(out, "WEBP", quality=65, method=4)
-        else:
-            image.save(out, "JPEG", quality=52, optimize=True)
-    codec = "webp" if webp else "jpeg"
-    value = f"data:image/{codec};base64," + base64.b64encode(out.getvalue()).decode()
+            return _planner_image(block, image)
+        out = io.BytesIO()
+        image.save(out, "JPEG", quality=52, optimize=True)
+    value = "data:image/jpeg;base64," + base64.b64encode(out.getvalue()).decode()
     if len(value) >= len(url):
         return block
     return {"type": "image_url", "image_url": {"url": value}}
@@ -80,17 +92,44 @@ class VisualMemory:
     planner message can contain many screens, and a repeat may contain none.
     """
 
-    def __init__(self, enabled=True, *, webp=False):
+    def __init__(self, enabled=True, *, webp=False, split=False):
         self.enabled = enabled
-        self.webp = webp
+        self.split = enabled and split
+        self.webp = webp or self.split
         self.jobs = {}
         self.cut = {}
         self.archived = {}
+        self.original_sizes = {}
+        self.pending = None
+
+    def encode(self, masked, original):
+        """Keep the baseline actor horizon even when the wire image is smaller."""
+        self.pending = None
+        try:
+            block = _webp(masked, quality=90, method=2)
+        except (KeyError, ValueError, OSError):
+            return original
+        budget = len(original["image_url"]["url"])
+        if len(block["image_url"]["url"]) >= budget:
+            block = original
+        # A repeated observation can be discarded before entering evidence.
+        # Only stage committed images, whose identities are retained by the trace.
+        self.pending = (block, masked, budget)
+        return block
 
     def stage(self, image):
-        if not self.enabled:
+        if not self.enabled or id(image) in self.jobs:
             return
-        task = asyncio.create_task(asyncio.to_thread(_archive, image, self.webp))
+        if self.pending is not None and self.pending[0] is image:
+            _, masked, budget = self.pending
+            self.pending = None
+            self.original_sizes[id(image)] = budget
+            self._schedule(image, _planner_image, masked)
+            return
+        self._schedule(image, _archive, self.webp)
+
+    def _schedule(self, image, work, arg):
+        task = asyncio.create_task(asyncio.to_thread(work, image, arg))
         task.add_done_callback(lambda t: None if t.cancelled() else t.exception())
         self.jobs[id(image)] = task
 
@@ -101,6 +140,8 @@ class VisualMemory:
         await asyncio.gather(*tasks, return_exceptions=True)
         self.jobs.clear()
         self.archived.clear()
+        self.original_sizes.clear()
+        self.pending = None
 
     def _ready(self, block):
         job = self.jobs.get(id(block))
@@ -157,7 +198,11 @@ class VisualMemory:
         # Entropy-optimized JPEGs are ~5% smaller on the voice traces.
         # Spend the savings on transport, not longer visual histories.
         limit = 1_140_000 if lane == "actor" else 1_520_000
-        if sum(len(b["image_url"]["url"]) for b in images[old:]) > limit:
+        size = sum(
+            self.original_sizes.get(id(b), len(b["image_url"]["url"]))
+            for b in images[old:]
+        )
+        if size > limit:
             keep = max(current, 3 if lane == "actor" else 5)
             old = max(old, len(images) - keep)
             self.cut[lane] = old
