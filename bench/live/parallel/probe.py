@@ -9,8 +9,9 @@ import secrets
 import time
 from pathlib import Path
 
-from phonedive.continuation import Continuation, api_key, model_silence
 from PIL import Image
+
+from phonedive.continuation import Continuation, api_key, model_silence
 
 
 async def contrast(files):

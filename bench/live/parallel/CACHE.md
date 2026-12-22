@@ -40,3 +40,5 @@ python bench/live/parallel/probe.py delta --apply 1.jpg 2.jpg 3.jpg 4.jpg 5.jpg 
 ```
 
 Check quiet, cached and inp on each row before interpreting the timings. Any nonempty response or unexpected cache behavior changes the comparison. Contrast uses three priming turns then all six orders of three conditions. Paired uses a prime and two requests per block. Delta uses an extra prime when necessary so the continuation always follows the latest response. Exclude prime and reprime from speed comparisons but include them in total experiment cost.
+
+Run `python bench/live/parallel/summarize.py` to verify the bundled probe medians or add `delta FILE.jsonl` to analyze a fresh capture. The checker rejects incomplete pairs, unexpected cache states and nonempty responses.
