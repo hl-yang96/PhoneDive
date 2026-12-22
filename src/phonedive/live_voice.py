@@ -12,7 +12,16 @@ from collections import deque
 
 import numpy as np
 
-from .voice import OPEN, RATE, addressed, configured_voice, target, unsupported_open
+from .voice import (
+    OPEN,
+    RATE,
+    addressed,
+    configured_voice,
+    early_request,
+    route_changed,
+    target,
+    unsupported_open,
+)
 
 END = re.compile(
     r"^(?:请)?(?:退出|关闭|结束)(?:语音|连续)?(?:对话|会话|监听|语音)(?:模式)?$"
@@ -163,6 +172,7 @@ class LiveSession:
         self.pages = deque()
         self.delta = None
         self.early_job = None
+        self.defer_launch = False
         self.pending = None
         self.opened = self.previous = None
         self.interrupted = self.suppressed = False
@@ -260,6 +270,7 @@ class LiveSession:
             if not self.c.task or self.c.task.done():
                 self.pages.clear()
             self.previous = None
+            self.defer_launch = False
             self.interrupted = self.suppressed = False
             self.emit(hearing=True, partial="")
             return
@@ -306,26 +317,31 @@ class LiveSession:
             self.interrupted = True
             self.emit(log="收到插话，已停止上一轮")
         candidate = target(text, self.c.apps)
-        if self.opened and self.opened != candidate:
+        if route_changed(self.opened, text, self.c.apps):
+            explicit = target(self.opened, self.c.apps)
             await self.cancel()
-            self.suppressed = True
-            self.emit(log="打开目标已变化，已停手，请重新说")
-            return
+            if explicit:
+                self.suppressed = True
+                self.emit(log="打开目标已变化，已停手，请重新说")
+                return
+            # An incomplete name may become explicit. Route the complete
+            # instruction through the visual loop instead of dropping it.
+            self.defer_launch = True
         if kind == "partial":
             if (
                 self.early
                 and self.mode == "api"
-                and candidate
-                and candidate == self.previous
+                and not self.defer_launch
+                and early_request(self.previous, text, self.c.apps)
                 and not self.opened
                 and not self.delta
                 and candidate != self.c.p.package
                 and self.c.ready
                 and not (self.c.task and not self.c.task.done())
             ):
-                self.opened = candidate
+                self.opened = text
                 self.early_job = self.c.task = asyncio.create_task(
-                    self.c.propose_launch(text, candidate, self.mode)
+                    self.c.propose_launch(text, self.mode)
                 )
                 self.interrupted = True
                 self.emit(log="模型正在确认是否提前切换应用")
@@ -345,7 +361,7 @@ class LiveSession:
                 if LEAD.match(text):
                     self.delta = LiveDelta(self)
                     self.delta.update(text)
-            self.previous = candidate
+            self.previous = text
             return
         if "�" in text or intent != "request" or unsupported_open(text, self.c.apps):
             if self.opened:

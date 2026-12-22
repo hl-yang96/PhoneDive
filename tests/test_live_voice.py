@@ -122,9 +122,7 @@ class TurnTests(unittest.IsolatedAsyncioTestCase):
         self.c.open_app.assert_not_called()
         await self.h("partial", "帮我打开猫眼告")
         await asyncio.sleep(0)
-        self.c.propose_launch.assert_awaited_once_with(
-            "帮我打开猫眼告", "com.sankuai.movie", "api"
-        )
+        self.c.propose_launch.assert_awaited_once_with("帮我打开猫眼告", "api")
         self.c.execute.assert_not_called()
         await self.h("final", "帮我打开猫眼告诉我第一部电影")
         await self.c.task
@@ -141,6 +139,36 @@ class TurnTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(self.c.execute.await_args.args[0], text)
         self.c.propose_launch.assert_not_awaited()
         self.c.open_app.assert_not_awaited()
+
+    async def test_live_can_route_before_an_app_name_exists(self):
+        await self.h("start", "")
+        await self.h("partial", "帮我打开看电影排片")
+        await self.h("partial", "帮我打开看电影排片的软件")
+        await asyncio.sleep(0)
+        self.c.propose_launch.assert_awaited_once_with(
+            "帮我打开看电影排片的软件", "api"
+        )
+        await self.h("final", "帮我打开看电影排片的软件，查票价")
+        await self.c.task
+        self.c.execute.assert_awaited_once()
+
+    async def test_new_app_constraint_cancels_inflight_description_not_the_turn(self):
+        pending = asyncio.Event()
+
+        async def delay(*args):
+            await pending.wait()
+
+        self.c.propose_launch.side_effect = delay
+        await self.h("start", "")
+        await self.h("partial", "打开看电影")
+        await self.h("partial", "打开看电影的软件")
+        await asyncio.sleep(0)
+        first = self.c.task
+        await self.h("final", "打开看电影的软件，用豆瓣")
+        await self.c.task
+        self.assertTrue(first.cancelled())
+        self.c.execute.assert_awaited_once()
+        self.c.open_app.assert_not_called()
 
     async def test_revised_open_does_not_continue(self):
         await self.h("start", "")

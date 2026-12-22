@@ -15,6 +15,7 @@ class StudioTest(unittest.IsolatedAsyncioTestCase):
 
         c = self.c
         c.apps = ("com.douban.frodo", "com.sankuai.movie")
+        c.p.package = c.apps[0]
         c.p.adb.return_value = b"com.douban.frodo/.Home\ncom.sankuai.movie/.Home"
         c.ready = True
         c.open_app = AsyncMock()
@@ -31,12 +32,47 @@ class StudioTest(unittest.IsolatedAsyncioTestCase):
                     "output": [{"content": [{"type": "output_text", "text": raw}]}],
                 }
                 self.assertEqual(
-                    await c.propose_launch("帮我打开猫眼", c.apps[1], "api"),
+                    await c.propose_launch("帮我打开猫眼", "api"),
                     raw == "A 1",
                 )
             c.open_app.assert_awaited_once_with(c.apps[1])
-            self.assertFalse(await c.propose_launch("打开猫眼", c.apps[1], "cli"))
+            self.assertFalse(await c.propose_launch("打开猫眼", "cli"))
             self.assertEqual(post.await_count, 5)
+
+    async def test_early_model_chooses_by_capability_among_installed_grants(self):
+        from unittest.mock import patch
+
+        c = self.c
+        c.apps = ("com.douban.frodo", "com.taobao.taobao", "com.sankuai.movie")
+        c.p.package = c.apps[0]
+        c.p.adb.return_value = (
+            b"com.sankuai.movie/.Home\ncom.douban.frodo/.Home\nother.app/.Home"
+        )
+        c.ready = True
+        c.open_app = AsyncMock()
+        with (
+            patch("phonedive.studio.api_key", return_value="test"),
+            patch("phonedive.studio.httpx.AsyncClient") as cls,
+        ):
+            post = cls.return_value.__aenter__.return_value.post
+            response = Mock()
+            post.return_value = response
+            for raw in ("W", "A 2", "A 0", "A 1"):
+                response.json.return_value = {
+                    "status": "completed",
+                    "output": [{"content": [{"type": "output_text", "text": raw}]}],
+                }
+                self.assertEqual(
+                    await c.propose_launch("打开可以查看附近影城排片的软件", "api"),
+                    raw == "A 1",
+                )
+            prompt = post.await_args.kwargs["json"]["instructions"]
+            self.assertIn("A 1 猫眼", prompt)
+            self.assertNotIn("淘宝", prompt)
+            self.assertNotIn("other.app", prompt)
+            self.assertFalse(await c.propose_launch("打开淘宝", "api"))
+            self.assertEqual(post.await_count, 4)
+            c.open_app.assert_awaited_once_with(c.apps[2])
 
     def test_prompt_and_dispatch_share_installed_grants_in_original_order(self):
         phone = Mock(package="com.douban.frodo")

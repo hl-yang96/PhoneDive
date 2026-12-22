@@ -39,7 +39,9 @@ from .voice import (
     STOP,
     cloud_enabled,
     configured_voice,
+    early_request,
     launcher_apps,
+    route_changed,
     target,
     unsupported_open,
 )
@@ -788,7 +790,7 @@ class Console:
             if job.cancelled():
                 self.messages.put_nowait({"liveEnd": True, "status": "连续对话已关闭"})
 
-    async def propose_launch(self, text, expected, mode):
+    async def propose_launch(self, text, mode):
         """An explicit early switch is a model decision, before the full task.
 
         No second provider or credentials are used. Other modes route through
@@ -796,7 +798,8 @@ class Console:
         """
         if (
             mode != "api"
-            or expected not in self.apps
+            or len(self.apps) < 2
+            or unsupported_open(text, self.apps)
             or not self.ready
             or self.stop.is_set()
         ):
@@ -804,12 +807,14 @@ class Console:
         key = api_key()
         if not key:
             return False
-        available = await asyncio.to_thread(
-            launcher_apps, self.p, [pkg for pkg in self.apps if pkg in APP_NAMES]
-        )
-        if expected not in available:
+        available = await asyncio.to_thread(launcher_apps, self.p, self.apps)
+        # A literal name may veto a wrong choice, never select the app.
+        expected = target(text, self.apps)
+        if not available or (expected and expected not in available):
             return False
-        options = "、".join(f"A {i} {APP_NAMES[p]}" for i, p in enumerate(available))
+        options = "、".join(
+            f"A {i} {APP_NAMES.get(p, p)}" for i, p in enumerate(available)
+        )
         body = {
             "model": MODEL,
             "store": False,
@@ -817,7 +822,9 @@ class Console:
             "reasoning": {"effort": "none"},
             "instructions": "你判断未说完的语音是否已明确要求打开应用。允许的候选为"
             + options
-            + "。仅返回A 空格 序号，例如A 0。存在歧义、条件、未明确要求或改口则只返回W。",
+            + "。当前应用为"
+            + APP_NAMES.get(self.p.package, self.p.package)
+            + "。用户只描述用途时，根据用途选择唯一明确适合的应用。已点名时必须尊重指定。名称不完整、指定应用不在列表、多个适合、存在条件、未明确要求打开或改口，只返回W。否则只返回A 空格 序号，例如A 0。",
             "input": text,
         }
         async with httpx.AsyncClient(
@@ -834,13 +841,17 @@ class Console:
             for b in a.get("content", [])
             if b.get("type") == "output_text"
         ).strip()
+        choices = {f"A {i}": pkg for i, pkg in enumerate(available)}
+        chosen = choices.get(reply)
         if (
-            reply != f"A {available.index(expected)}"
+            not chosen
+            or chosen == self.p.package
+            or (expected is not None and chosen != expected)
             or self.stop.is_set()
             or not self.ready
         ):
             return False
-        await self.open_app(expected)
+        await self.open_app(chosen)
         return True
 
     async def open_app(self, package):
@@ -901,7 +912,17 @@ class Console:
                 async for kind, text, _ in stream:
                     self.messages.put_nowait({"transcript": text})
                     candidate = target(text, self.apps)
-                    if STOP.search(text) or (opened and candidate != opened):
+                    if (
+                        opened
+                        and route_changed(opened, text, self.apps)
+                        and not target(opened, self.apps)
+                    ):
+                        launch.cancel()
+                        await asyncio.gather(launch, return_exceptions=True)
+                        opened = None
+                        launch = None
+                        early = False
+                    if STOP.search(text) or route_changed(opened, text, self.apps):
                         result = "检测到改口或停止指令，已停止后续操作。"
                         return
                     if kind == "final":
@@ -910,19 +931,16 @@ class Console:
                         early
                         and mode == "api"
                         and not held
-                        and candidate
-                        and previous == candidate
+                        and early_request(previous, text, self.apps)
                         and not launch
                         and candidate != self.p.package
                     ):
-                        opened = candidate
-                        launch = asyncio.create_task(
-                            self.propose_launch(text, opened, mode)
-                        )
+                        opened = text
+                        launch = asyncio.create_task(self.propose_launch(text, mode))
                         self.messages.put_nowait(
                             {"log": "模型正在确认是否提前切换应用"}
                         )
-                    previous = candidate
+                    previous = text
                 else:
                     return
             if (

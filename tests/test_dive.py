@@ -99,8 +99,8 @@ class VoiceTest(unittest.IsolatedAsyncioTestCase):
 
         self.c.open_app = AsyncMock(side_effect=switch)
 
-        async def choose(text, pkg, mode):
-            await self.c.open_app(pkg)
+        async def choose(text, mode):
+            await self.c.open_app("com.sankuai.movie")
             return True
 
         self.c.propose_launch = AsyncMock(side_effect=choose)
@@ -133,6 +133,19 @@ class VoiceTest(unittest.IsolatedAsyncioTestCase):
         )
         self.c.open_app.assert_awaited_once()
         self.c.execute.assert_awaited_once_with("打开猫眼查电影", "api", True)
+
+    async def test_dictation_descriptive_route_without_literal_name(self):
+        await self.play(
+            [
+                "打开能查附近",
+                "打开能查附近影讯的软件",
+                "打开能查附近影讯的软件，查一下排片",
+            ]
+        )
+        self.c.propose_launch.assert_awaited_once_with("打开能查附近影讯的软件", "api")
+        self.c.execute.assert_awaited_once_with(
+            "打开能查附近影讯的软件，查一下排片", "api", True
+        )
 
     async def test_release_and_no_early(self):
         await self.play(["打开猫眼", "打开猫眼", "打开猫眼"], held=True)

@@ -68,6 +68,31 @@ def target(text, apps):
     return next((pkg for pkg in apps if LABELS.get(pkg) == match[1]), None)
 
 
+def early_request(previous, text, apps):
+    """Gate speculative routing on stable speech, without picking a package."""
+    if len(apps) < 2 or not previous or unsupported_open(text, apps):
+        return False
+    before, now = (addressed(t).strip(" ，。！？,.!?") for t in (previous, text))
+    if not now.startswith(before) or now == before or "�" in now:
+        return False
+    match = re.match(r"^(?:请)?(?:帮我)?打开(.+)", before)
+    return bool(match and len(match[1]) >= 2 and not STOP.search(before))
+
+
+def route_changed(start, text, apps):
+    """Discard a pending launch on a rewrite or a new explicit constraint."""
+    if not start:
+        return False
+    before, now = (addressed(t).strip(" ，。！？,.!?") for t in (start, text))
+    name = target(before, apps)
+    return (
+        (not name and not now.startswith(before))
+        or bool(STOP.search(now))
+        or name != target(now, apps)
+        or any(name in now and name not in before for name in LABELS.values())
+    )
+
+
 def launcher_apps(phone, allowed):
     """Keep installed, launchable members of the user-provided list only."""
     raw = phone.adb(
