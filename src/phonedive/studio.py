@@ -678,6 +678,7 @@ class Console:
         self.p, self.v, self.page, self.tool = p, v, page, tool
         self.task = None
         self.switching = None
+        self.launch_wait_logged = False
         self.focus_pending = False
         self.voice_hold = asyncio.Event()
         self.live = self.session = self.voice = self.finish_voice = None
@@ -704,6 +705,12 @@ class Console:
             self.messages.put_nowait(
                 {"log": ACTIONS.get(fields.get("op"), "执行"), "count": self.count}
             )
+        elif kind == "dispatch" and fields.get("op") == "A" and self.switching:
+            self.messages.put_nowait({"log": "已派发切换，等待应用页面"})
+        elif kind == "launch_wait" and self.switching:
+            if not self.launch_wait_logged:
+                self.launch_wait_logged = True
+                self.messages.put_nowait({"log": "仍在等待启动画面或广告结束"})
         elif kind in LABELS:
             self.messages.put_nowait({"log": LABELS[kind], "status": LABELS[kind]})
 
@@ -873,6 +880,7 @@ class Console:
         key = os.getenv("DEEPSEEK_API_KEY") if self.flash_launch else api_key()
         if not key:
             return False
+        started = time.monotonic()
         available = await asyncio.to_thread(launcher_apps, self.p, self.apps)
         available = tuple(pkg for pkg in available if pkg not in HOME_PACKAGES)
         # A literal name may veto a wrong choice, never select the app.
@@ -924,6 +932,7 @@ class Console:
             # it on another provider or block the full visual turn.
             return False
         if reply == "W":
+            self.messages.put_nowait({"log": "模型选择等待，继续听取需求"})
             return None  # May reconsider once as the current utterance grows.
         chosen = choices.get(reply)
         if (
@@ -934,10 +943,22 @@ class Console:
             or not self.ready
         ):
             return False
+        label = self.app_names.get(chosen, chosen)
+        provider = DEEPSEEK if self.flash_launch else MODEL
+        elapsed = time.monotonic() - started
+        self.messages.put_nowait(
+            {"log": f"{provider} 选中 {label} · 含候选检查 {elapsed:.2f} 秒"}
+        )
         # No await between committing to a switch and marking the writer.
+        self.launch_wait_logged = False
         self.switching = asyncio.current_task()
         try:
             await self.open_app(chosen)
+            self.messages.put_nowait(
+                {
+                    "log": f"已确认 {label} 页面可用 · 含选应用共 {time.monotonic() - started:.2f} 秒"
+                }
+            )
             return True
         finally:
             self.switching = None

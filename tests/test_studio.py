@@ -84,6 +84,16 @@ class StudioTest(unittest.IsolatedAsyncioTestCase):
             self.assertIs(d.voice_launcher, True)
             d.act.assert_awaited_once_with(d.observe.return_value, "A 1")
 
+    async def test_launch_wait_is_reported_once_per_switch(self):
+        c = self.c
+        c.switching = asyncio.current_task()
+        c.event("dispatch", op="A")
+        for _ in range(5):
+            c.event("launch_wait")
+        self.assertEqual(c.messages.qsize(), 2)
+        self.assertIn("已派发", c.messages.get_nowait()["log"])
+        self.assertIn("广告", c.messages.get_nowait()["log"])
+
     async def test_early_switch_requires_matching_model_output(self):
         from unittest.mock import patch
 
@@ -140,6 +150,11 @@ class StudioTest(unittest.IsolatedAsyncioTestCase):
                 c.open_app.assert_not_called()
                 self.assertTrue(await c.propose_launch("帮我看看国庆是星期几", "api"))
             c.open_app.assert_awaited_once_with("b.calendar")
+            log = [c.messages.get_nowait()["log"] for _ in range(c.messages.qsize())]
+            self.assertEqual(len(log), 3)
+            self.assertIn("选择等待", log[0])
+            self.assertIn("deepseek-flash 选中 日历", log[1])
+            self.assertIn("已确认 日历 页面可用", log[2])
             terra.assert_not_awaited()
             flash.assert_called_once()
             messages = stub.await_args.args[0]
