@@ -18,6 +18,7 @@ from .bailian import DEEPSEEK, Flash, anchors_for_frame
 from .cloud_voice import BailianVoice
 from .continuation import api_key
 from .device import PermissionOverlay
+from .duplex import Frame
 from .guard import ProtectedTarget
 from .motion_guard import skip_control
 from .readiness import centered_progress
@@ -26,6 +27,7 @@ from .review import _image
 from .runtime import grid
 from .scan import delta
 from .studio import MODEL, Phone, StudioDriver, Video, server, vision_tool
+from .tracks import compatible
 from .vision import inspect_screen
 from .visual_memory import VisualMemory, planning_view
 from .voice import LABELS, launcher_apps
@@ -474,19 +476,9 @@ class ScreenReference:
     def __init__(self):
         self.reference = None
 
-    def block(self, frame, rows, epoch, emit):
-        from PIL import ImageChops
-
+    @staticmethod
+    def fingerprint(frame, rows, epoch):
         im = frame.image
-        if (
-            not frame.window
-            or "phonedive_hidden" in im.info
-            or "phonedive_extract" in im.info
-        ):
-            self.reference = None
-            return image_block(frame, rows)
-        # The new OCR can add a redaction even when the screen looks identical.
-        # Never reuse based on a thumbnail or mix in intervening touch events.
         key = (
             frame.window,
             epoch,
@@ -504,6 +496,32 @@ class ScreenReference:
             for match in _AUDIT_VALUES.finditer(row["text"])
             for left, top, right, bottom in (row["bounds"],)
         )
+        return key, values
+
+    def matches(self, frame, rows, epoch):
+        if not self.reference or any(
+            k in frame.image.info for k in ("phonedive_hidden", "phonedive_extract")
+        ):
+            return False
+        key, values = self.fingerprint(frame, rows, epoch)
+        return key == self.reference[0] and _same_audit_values(
+            self.reference[3], values
+        )
+
+    def block(self, frame, rows, epoch, emit):
+        from PIL import ImageChops
+
+        im = frame.image
+        if (
+            not frame.window
+            or "phonedive_hidden" in im.info
+            or "phonedive_extract" in im.info
+        ):
+            self.reference = None
+            return image_block(frame, rows)
+        # The new OCR can add a redaction even when the screen looks identical.
+        # Never reuse based on a thumbnail or mix in intervening touch events.
+        key, values = self.fingerprint(frame, rows, epoch)
         if (
             self.reference
             and key == self.reference[0]
@@ -790,6 +808,9 @@ class Request:
             }
         ]
         self.app_rules_sent = False
+        self.speech_overlap = (
+            os.getenv("PHONEDIVE_SPEECH_OVERLAP") == "1" and not self.args.cart
+        )
         self.planner_history = [{"role": "system", "content": self.planner_rules()}]
         self.evidence = []
         self.planned = self.reported = 0
@@ -1435,15 +1456,153 @@ class Request:
         )
         return changed is not None
 
+    def overlap_ready(self, dev, old, before):
+        if (
+            not self.speech_overlap
+            or self.done
+            or self.handoff
+            or self.revoked
+            or not self.app_rules_sent
+            or not self.screen_reference.reference
+            or self.last_image is not self.screen_reference.reference[2]
+            or self.reported != len(self.actions)
+            or self.cart
+            or self.last not in ("W", "F")
+            or not meaningful_update(before, self.text)
+            or stale_action(before, self.text, "T")
+            or not old.window
+            or not 0 <= time.monotonic() - old.stamp < 4
+            or getattr(dev, "skip_source", None) is not None
+            or any(
+                k in old.image.info for k in ("phonedive_hidden", "phonedive_extract")
+            )
+        ):
+            return False
+        return compatible(old, dev.latest())
+
+    async def speech_preview(self, step, dev, old, epoch):
+        """One tentative read on the last audited frame, concurrent with fresh OCR.
+
+        No new pixels or unverified text leave the device. Commit neither
+        a proposal nor a new frame until the new observation passes.
+        """
+        start = time.monotonic()
+        version = self.text
+        user = {
+            "role": "user",
+            "content": [
+                text_block(
+                    self.prompt(
+                        f"应用内第{step}步。语音更新，参考上一张已核实的画面。"
+                        f"规划建议（可能已过时）{self.guide}。仅回应新要求，仍按完整语音执行。"
+                        "若正在说的交易意图不清，W等澄清。风险或验证仍须X。"
+                    )
+                )
+            ],
+        }
+        messages = self.wire([*self.actor_history, user], "actor")
+
+        async def predict():
+            raw = await self.fast.complete_messages(messages, step + 1)
+            return raw, time.monotonic()
+
+        self.emit("speech_preview", step=step)
+        job = asyncio.create_task(predict())
+        try:
+            current = await dev.observe(False)
+            rows = await dev.audit
+            protect(rows, "F")
+            audited = time.monotonic()
+            changed = None
+            if not compatible(old, current) or current.stamp < old.stamp:
+                changed = "screen"
+            elif not self.screen_reference.matches(current, rows, epoch):
+                changed = "evidence"
+            elif getattr(dev, "skip_source", None) is current:
+                changed = "splash"
+            # Do not wait for stale predictions. If the model has already
+            # returned a stop, honor it even when its screen was replaced.
+            if changed and not job.done():
+                self.emit("preview_dropped", step=step, reason=changed)
+                return current, None
+            raw, finished = await job
+            if not raw:
+                raise RuntimeError("empty proposal")
+            op = raw.strip().rstrip(";；").split()
+            if op[:1] == ["X"]:
+                raw = "X"
+            else:
+                if not compatible(current, dev.latest()):
+                    self.emit("preview_dropped", step=step, reason="late_change")
+                    return None, None
+                if changed:
+                    self.emit("preview_dropped", step=step, reason=changed)
+                    return current, None
+                if op[:1] == ["T"]:
+                    valid = (
+                        len(op) == 4
+                        and all(
+                            re.fullmatch(r"[0-9]{1,4}", v) and int(v) <= 1000
+                            for v in op[1:3]
+                        )
+                        and any(
+                            abs(x - int(op[1])) <= 80 and abs(y - int(op[2])) <= 60
+                            for x, y in label_hits(rows, op[3], dev.size)
+                        )
+                    )
+                else:
+                    valid = len(op) == 1 and op[0] in ("F", "W", "N", "P", "B")
+                if not valid or "\n" in raw.strip():
+                    self.emit("preview_dropped", step=step, reason="target")
+                    return current, None
+            self.emit(
+                "preview_accepted",
+                step=step,
+                op=op[0],
+                audit_ms=round(1000 * (audited - start)),
+                model_ms=round(1000 * (finished - start)),
+                overlap_ms=round(1000 * (min(audited, finished) - start)),
+                elapsed_ms=round(1000 * (time.monotonic() - start)),
+            )
+            self.actor_history.extend([user, {"role": "assistant", "content": raw}])
+            self.evidence.extend(
+                [
+                    *user["content"],
+                    text_block(f"快轨第{step}步提议（尚未确认执行）：{raw}"),
+                ]
+            )
+            return current, (raw, version)
+        finally:
+            if not job.done():
+                job.cancel()
+            await asyncio.gather(job, return_exceptions=True)
+
     async def loop(self, dev):
         changed_at = -10
         # Bound operations independently from partial ASR, W/F and
         # superseded proposals. The run also has a wall-clock deadline.
         attempts = 0
+        idle = None
         for i in range(121):
+            candidate, idle = idle, None
+            proposal = None
             for attempt in range(4):
                 try:
-                    f = await dev.observe(False)
+                    if (
+                        attempt == 0
+                        and candidate
+                        and attempts < 52
+                        and i < 120
+                        and self.overlap_ready(dev, *candidate)
+                    ):
+                        self.changed.clear()
+                        f, proposal = await self.speech_preview(
+                            i, dev, candidate[0], attempts
+                        )
+                        if f is None:
+                            f = await dev.observe(False)
+                    else:
+                        f = await dev.observe(False)
                     break
                 except RuntimeError as exc:
                     if (
@@ -1461,9 +1620,13 @@ class Request:
             rows = await dev.audit
             protect(rows, "F")
             img = (
-                image_block(f, rows)
-                if self.cart or not self.memory.enabled
-                else self.screen_reference.block(f, rows, attempts, self.emit)
+                self.last_image
+                if proposal
+                else (
+                    image_block(f, rows)
+                    if self.cart or not self.memory.enabled
+                    else self.screen_reference.block(f, rows, attempts, self.emit)
+                )
             )
             self.app_observed = True
             if attempts >= 52 or i == 120:
@@ -1527,10 +1690,14 @@ class Request:
                         f"第{i}步只读数值OCR（纵坐标,横坐标,原文），按行与本图核实：{fields}"
                     )
                 )
-            self.changed.clear()
-            was_done = self.done
-            version = self.text
-            raw = await self.propose(i, info, img)
+            if proposal:
+                raw, version = proposal
+                was_done = False
+            else:
+                self.changed.clear()
+                was_done = self.done
+                version = self.text
+                raw = await self.propose(i, info, img)
             line = raw.strip().rstrip(";；")
             if "\n" in line:
                 line = "W"
@@ -1576,6 +1743,23 @@ class Request:
                 await self.finish_stopped(version)
                 return
             if op in ("W", "F"):
+                if (
+                    self.speech_overlap
+                    and not was_done
+                    and not self.cart
+                    and not self.handoff
+                ):
+                    # Bound drift against the last actually transmitted frame.
+                    if proposal:
+                        idle = (candidate[0], version)
+                    elif (
+                        (ref := self.screen_reference.reference)
+                        and ref[2] is img
+                        and self.last_image is img
+                    ):
+                        # Snapshot the reference pixels, not a noisy re-encode.
+
+                        idle = (Frame(f.seq, f.stamp, ref[1], f.window), version)
                 if (
                     was_done
                     and self.handoff

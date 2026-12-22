@@ -9,6 +9,31 @@ profile = runpy.run_path(
 
 
 class VoiceMetrics(unittest.TestCase):
+    def test_preview_is_a_send_not_a_dispatch(self):
+        rows = [
+            {"t": 0, "event": "dispatch"},
+            {"t": 0.2, "event": "speech_preview"},
+            {"t": 0.6, "event": "preview_accepted", "op": "W", "overlap_ms": 210},
+            {"t": 0.7, "event": "speech_preview"},
+            {"t": 0.8, "event": "preview_dropped"},
+            {"t": 0.9, "event": "send"},
+            {"t": 1.4, "event": "dispatch"},
+        ]
+        data = profile(rows, timeline=True)
+        self.assertEqual(
+            data["speech_overlap"],
+            {
+                "attempts": 2,
+                "accepted": 1,
+                "dropped": 1,
+                "action_proposals": 0,
+                "median_overlap_ms": 210,
+            },
+        )
+        self.assertEqual(data["dispatch_timeline"][0]["sends"], 3)
+        self.assertEqual(data["dispatch_timeline"][0]["next_send_ms"], 200)
+        self.assertEqual(data["dispatches"], 2)
+
     def test_early_stop_is_visible_even_on_a_legacy_trace_with_an_answer(self):
         rows = [
             {"t": 0, "event": "speech"},

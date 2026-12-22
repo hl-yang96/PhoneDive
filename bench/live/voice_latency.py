@@ -39,7 +39,7 @@ def dispatch_timeline(rows):
                 "next_send_ms": None,
             }
         elif gap is not None:
-            if kind in ("send", "home_send"):
+            if kind in ("send", "home_send", "speech_preview"):
                 gap["sends"] += 1
                 if gap["next_send_ms"] is None:
                     gap["next_send_ms"] = round((row["t"] - start) * 1000)
@@ -162,6 +162,19 @@ def profile(rows, *, timeline=False):
         summary["stop_event"] = stop["event"]
         if final and stop["t"] < final[-1]:
             summary["stop_to_final_ms"] = round((final[-1] - stop["t"]) * 1000)
+    if previews := times("speech_preview"):
+        accepted = [r for r in rows if r["event"] == "preview_accepted"]
+        summary["speech_overlap"] = {
+            "attempts": len(previews),
+            "accepted": len(accepted),
+            "dropped": len(times("preview_dropped")),
+            "action_proposals": sum(r["op"] in ("T", "N", "P", "B") for r in accepted),
+            "median_overlap_ms": round(
+                statistics.median(r["overlap_ms"] for r in accepted)
+            )
+            if accepted
+            else None,
+        }
     if times("incomplete"):
         summary["incomplete"] = True
     if times("launch_catalog"):
