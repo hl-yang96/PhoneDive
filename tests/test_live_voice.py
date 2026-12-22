@@ -150,6 +150,31 @@ class TurnTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(order, ["stopped", "new"])
         self.assertIn("帮我看看电影", self.c.execute.await_args.args[0])
 
+    async def test_vad_blocks_a_late_dispatch_without_cancelling_on_noise(self):
+        from phonedive.studio import StudioDriver
+
+        async def wait(*args):
+            await asyncio.Event().wait()
+
+        self.c.execute.side_effect = wait
+        await self.say("帮我看看电影")
+        d = StudioDriver.__new__(StudioDriver)
+        d.voice_hold, d.event = self.c.voice_hold, Mock()
+        await self.h("start", "")
+        self.assertFalse(d.allow_dispatch())
+        await self.h("partial", "再")
+        self.assertFalse(d.allow_dispatch())
+        await self.h("final", "")
+        self.assertFalse(self.c.task.done())
+        self.assertTrue(d.allow_dispatch())
+        await self.h("start", "")
+        await self.h("partial", "再看看")
+        self.assertTrue(self.c.task.done())
+        self.assertFalse(d.allow_dispatch())
+        await self.h("final", "再看看其他场次")
+        self.assertTrue(d.allow_dispatch())
+        await self.s.cancel()
+
     async def test_stop_during_execution(self):
         async def wait(*args):
             await asyncio.Event().wait()

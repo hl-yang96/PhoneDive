@@ -195,6 +195,14 @@ def navigation(apps, current):
 class StudioDriver(Android):
     apps = ()
     supervised_cart = False
+    voice_hold = None
+
+    def allow_dispatch(self):
+        # Speech can start during final focus/OCR checks.
+        if self.voice_hold is not None and self.voice_hold.is_set():
+            self.event("speech_veto")
+            return False
+        return super().allow_dispatch()
 
     @staticmethod
     def _check_launch_source(rows, cmd):
@@ -555,6 +563,7 @@ class Console:
         self.p, self.v, self.page, self.tool = p, v, page, tool
         self.task = None
         self.focus_pending = False
+        self.voice_hold = asyncio.Event()
         self.live = self.session = self.voice = self.finish_voice = None
         self.messages = asyncio.Queue()
         self.count = 0
@@ -843,6 +852,7 @@ class Console:
         self.pending = None
         dev = self.driver_class(self.p, self.v, self.tool, self.event)
         dev.apps = self.apps
+        dev.voice_hold = self.voice_hold
         dev.socket_back = True
         dev.low_latency = (
             mode == "api"

@@ -204,6 +204,17 @@ class LiveSession:
         )
 
     async def handle(self, kind, text):
+        # VAD is a reversible dispatch brake. ASR alone can change intent.
+        if kind == "start" and self.c.task and not self.c.task.done():
+            self.c.voice_hold.set()
+            self.c.event("speech_hold")
+        try:
+            await self._handle(kind, text)
+        finally:
+            if kind == "final":
+                self.c.voice_hold.clear()
+
+    async def _handle(self, kind, text):
         if kind == "start":
             self.previous = None
             self.interrupted = self.suppressed = False
@@ -357,6 +368,7 @@ class LiveSession:
         except (RuntimeError, ImportError, OSError, ValueError, StopAsyncIteration):
             reason = "语音输入已中断，请检查麦克风权限和模型"
         finally:
+            self.c.voice_hold.clear()
             self.history.clear()
             self.pending = None
             self.last_query = ""
