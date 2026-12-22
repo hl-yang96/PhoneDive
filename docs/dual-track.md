@@ -2,6 +2,8 @@
 
 2026-12-21 · 小米 Android 15 真机 · USB · macOS · GPT-6.1 Terra API · 文字任务
 
+[五方操作间隔与 15 次真机撤回复盘](../bench/field/cadence.md)
+
 **一次输入任务，手机持续传画面。快速模型读当前屏幕，后台模型检查还缺哪些证据。只有一个执行器可以碰手机。** 最值得展示的是一段能被时间戳复核的重叠。查影院价格时，下一轮请求比输入回读完成早 1.98 秒发出，首字也提前了 0.80 秒。控制器等到输入通过核对后，才让独立复核器阅读最新证据。
 
 [实验与复算方法](../bench/live/twin/README.md) · [事件](../bench/live/twin/events.json) · [任务](../bench/live/twin/tasks.json) · [缓存实验](../bench/live/twin/cache.json) · [Skydive 研究记录](skydive.md)

@@ -1,5 +1,7 @@
 # Two offices, one showtime
 
+[连续操作间隔、预读和过期取消的轨迹复盘](cadence.md) · [Recompute cadence](cadence.py)
+
 [Watch four controllers](../../docs/media/race.mp4) · [Every scored development run](runs.json) · [Skydive clock](mirror.json) · [Frozen comparison](../paired/metrics.csv)
 
 We asked an agent to find two screenings, choose one for two commuters leaving at 18:00 and explain how both could get there. One USB Xiaomi, Android apps, December 21–22, 2026 in Beijing. We kept the original [scoring key](../paired/README.md#scoring-key) and prompt fingerprints. Explicit estimates with a stated peak margin are allowed. A real departure-time forecast is preferable. These are selected observations, **not a randomized speed ranking**.
