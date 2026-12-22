@@ -85,7 +85,7 @@ HALT = re.compile(
 )
 
 
-def stale_action(before, after, op):
+def stale_action(before, after, op, *, filter_confirm=False):
     """Only an explicit stop revokes an in-flight read. Recheck writes strictly."""
     if not meaningful_update(before, after):
         return False
@@ -96,7 +96,20 @@ def stale_action(before, after, op):
         return True
     # ASR can revise an earlier word or complete “先别” across two chunks.
     common = len(os.path.commonprefix((left, right)))
-    return any(m.end() > common for m in HALT.finditer(right))
+    for m in HALT.finditer(right):
+        if m.end() <= common:
+            continue
+        # Only a read-only filter's own submit control. "No seat selection"
+        # does not cancel a filter. A second stop in the same turn still wins.
+        if (
+            filter_confirm
+            and op == "T"
+            and m.group() in ("不用选", "不要选", "别选")
+            and right.startswith("座", m.end())
+        ):
+            continue
+        return True
+    return False
 
 
 def public_notice(rows):
@@ -427,6 +440,71 @@ def navigation_anchors(image, rows):
                 )
             )
     return tuple(base + extra[:12])
+
+
+def filter_submit(line, rows, size):
+    match = re.fullmatch(r"T ([0-9]{1,3}) ([0-9]{1,3}) (确定|完成)", line)
+    if not match:
+        return False
+    x, y = int(match[1]) * size[0] / 1000, int(match[2]) * size[1] / 1000
+    boxes = [r["bounds"] for r in rows if r["text"].strip() == match[3]]
+    if len(boxes) != 1:
+        return False
+    l, t, r, b = boxes[0]
+    return t > size[1] * 0.58 and l <= x <= r and t <= y <= b
+
+
+def filter_state(image, rows):
+    """Describe highlighted controls in a filter sheet, never select one."""
+    if "phonedive_hidden" in image.info or "phonedive_extract" in image.info:
+        return ""
+    w, h = image.size
+    buttons = {
+        r["text"].strip(): r["bounds"]
+        for r in rows
+        if r["text"].strip() in ("重置", "确定", "完成")
+    }
+    submit = buttons.get("确定") or buttons.get("完成")
+    reset = buttons.get("重置")
+    if (
+        not submit
+        or not reset
+        or not (
+            h * 0.58 < submit[1] < h * 0.95
+            and abs(reset[1] - submit[1]) < h * 0.025
+            and reset[2] < submit[0]
+        )
+    ):
+        return ""
+    selected = []
+    for row in rows:
+        l, t, r, b = row["bounds"]
+        word = row["text"].strip()
+        if not (
+            0 <= l < r <= w
+            and 0.1 * h < t < b < submit[1]
+            and 0 < r - l <= w * 0.33
+            and b - t < h * 0.045
+            and re.fullmatch("[一-龥a-zA-Z0-9]{2,9}", word)
+            and not private_label(word)
+        ):
+            continue
+        # A colored label on a neutral chip. Ignore solid primary buttons.
+        crop = image.crop((l, t, r, b)).convert("RGB").resize((16, 8))
+        pixels = (
+            crop.get_flattened_data()
+            if hasattr(crop, "get_flattened_data")
+            else crop.getdata()
+        )
+        if 10 <= sum(max(px) - min(px) > 40 for px in pixels) <= 90:
+            selected.append(word)
+    if len(selected) > 6:
+        return ""
+    return f"筛选面板彩色字（可能已选）：{selected}。" + (
+        "用户只要一种时，同组多个高亮表示筛选过宽，下一步先点掉多余项，禁止直接确定。"
+        if len(selected) > 1
+        else "按用户最后一个明确指定的具体条件选同义项，不选宽泛项，已准确选好才确定。"
+    )
 
 
 def numeric_evidence(image, rows):
@@ -846,6 +924,8 @@ class Request:
         self.retry_handoff = False
         self.notice_exits = 0
         self.inflight = None
+        self.filter_hint = ""
+        self.filter_confirm = False
         self.launching = None
         self.launch_labels = ()
         self.chosen_label = None
@@ -993,6 +1073,8 @@ class Request:
                     "只按本轮候选原名选择，桌面上其他图标不可选。指定应用不在候选中时只输出W，不能改选同类应用。"
                 )
             )
+        if step >= 0 and self.filter_hint and not self.args.cart:
+            content.append(text_block(self.filter_hint))
         user = {"role": "user", "content": content}
         messages = self.wire([*self.actor_history, user], "actor")
         self.emit(
@@ -1049,7 +1131,7 @@ class Request:
         if self.inflight is None:
             return False
         source, op = self.inflight
-        return stale_action(source, self.text, op)
+        return stale_action(source, self.text, op, filter_confirm=self.filter_confirm)
 
     async def launch(self, dev):
         catalog = app_catalog(self.args.app, getattr(self.args, "display_names", None))
@@ -1785,6 +1867,7 @@ class Request:
                         f"第{i}步只读数值OCR（纵坐标,横坐标,原文），按行与本图核实：{fields}"
                     )
                 )
+            self.filter_hint = "" if self.cart or skip else filter_state(f.image, rows)
             if proposal:
                 raw, version = proposal
                 was_done = False
@@ -1817,8 +1900,9 @@ class Request:
                 else:
                     self.record("跳过控件已变化，未点")
                 continue
+            confirming = bool(self.filter_hint and filter_submit(line, rows, dev.size))
             if op not in ("X", "F", "W") and meaningful_update(version, self.text):
-                if stale_action(version, self.text, op):
+                if stale_action(version, self.text, op, filter_confirm=confirming):
                     self.emit("speech_stale", step=i, op=op)
                     self.record("语音修订或操作范围变化，未执行上个提议。")
                     continue
@@ -1956,6 +2040,7 @@ class Request:
                 if self.done and await self.answer():
                     return
                 continue
+            self.filter_confirm = confirming and filter_submit(line, rows, dev.size)
             self.inflight = (version, op)
             attempts += 1
             try:
@@ -1976,12 +2061,15 @@ class Request:
                 continue
             finally:
                 self.inflight = None
+                self.filter_confirm = False
             if not ok:
                 self.emit(
                     "not_dispatched",
                     step=i,
                     op=op,
-                    speech_conflict=stale_action(version, self.text, op),
+                    speech_conflict=stale_action(
+                        version, self.text, op, filter_confirm=confirming
+                    ),
                 )
             self.record(("已派发：" if ok else "校验未通过，未执行：") + line)
             if ok:

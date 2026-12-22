@@ -15,6 +15,8 @@ from phonedive.speech_run import (
     compare_times,
     displaced_title,
     exit_notice,
+    filter_state,
+    filter_submit,
     final_review_ready,
     image_block,
     labeled_target,
@@ -296,6 +298,49 @@ class ReplayTests(unittest.IsolatedAsyncioTestCase):
             self.assertFalse(stale_action(old, old + extra, op), extra)
         for op in ("G", "I", "launch"):
             self.assertTrue(stale_action("查一下", "查一下附近商店", op))
+
+    def test_filter_colors_are_only_hints_on_visible_sheet(self):
+        image = Image.new("RGB", (500, 1000), "white")
+        rows = [
+            {"text": text, "bounds": box}
+            for text, box in [
+                ("确定", (310, 805, 362, 834)),
+                ("重置", (74, 803, 126, 832)),
+                ("经济", (85, 340, 126, 366)),
+                ("舒适", (85, 403, 126, 430)),
+                ("高级", (242, 340, 288, 366)),
+            ]
+        ]
+        draw = ImageDraw.Draw(image)
+        for y in (340, 403):
+            draw.rectangle((85, y, 96, y + 25), fill="red")
+        hint = filter_state(image, rows)
+        self.assertIn("经济", hint)
+        self.assertIn("舒适", hint)
+        self.assertNotIn("高级", hint)
+        self.assertTrue(filter_submit("T 658 819 确定", rows, image.size))
+        self.assertFalse(filter_submit("T 658 500 确定", rows, image.size))
+        self.assertFalse(filter_submit("T 658 819 确定", rows + [rows[0]], image.size))
+        self.assertFalse(filter_state(image, rows[1:]))
+        image.info["phonedive_hidden"] = True
+        self.assertFalse(filter_state(image, rows))
+
+    def test_asr_correcting_no_seats_keeps_only_filter_confirmation_live(self):
+        old = "筛一下，不用小座"
+        new = "筛一下，不用选座，就告诉我前两家"
+        self.assertTrue(stale_action(old, new, "T"))
+        self.assertFalse(stale_action(old, new, "T", filter_confirm=True))
+        for tail in ("，别点", "，先停一下", "，不要选了"):
+            self.assertTrue(stale_action(old, new + tail, "T", filter_confirm=True))
+        self.assertTrue(stale_action(old, new, "G", filter_confirm=True))
+        r = Request(SimpleNamespace(cart=0), Mock())
+        r.inflight = (old, "T")
+        r.text = new
+        self.assertTrue(r.dispatch_veto())
+        r.filter_confirm = True
+        self.assertFalse(r.dispatch_veto())
+        r.text += "不要点了"
+        self.assertTrue(r.dispatch_veto())
 
     def test_read_only_navigation_uses_revisions_on_the_next_turn(self):
         for op in ("T", "N", "P", "B"):
