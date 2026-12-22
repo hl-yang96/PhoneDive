@@ -34,8 +34,8 @@ from .scan import delta
 from .tracks import Tracks, compatible
 from .video import Video
 from .vision import vision_tool
-from .voice import LABELS as APP_NAMES
 from .voice import (
+    HALT,
     OPEN,
     STOP,
     cloud_enabled,
@@ -46,6 +46,7 @@ from .voice import (
     target,
     unsupported_open,
 )
+from .voice import LABELS as APP_NAMES
 
 MODEL = "gpt-6.1-terra"
 LABELS = {
@@ -804,6 +805,7 @@ class Console:
         if (
             mode != "api"
             or len(self.apps) < 2
+            or STOP.search(text)
             or unsupported_open(text, self.apps)
             or not self.ready
             or self.stop.is_set()
@@ -814,7 +816,7 @@ class Console:
             return False
         available = await asyncio.to_thread(launcher_apps, self.p, self.apps)
         # A literal name may veto a wrong choice, never select the app.
-        expected = target(text, self.apps)
+        expected = target(text, self.apps, self.app_names)
         if not available or (expected and expected not in available):
             return False
         options = "、".join(
@@ -935,20 +937,15 @@ class Console:
             ) as stream:
                 async for kind, text, _ in stream:
                     self.messages.put_nowait({"transcript": text})
-                    candidate = target(text, self.apps)
-                    if (
-                        opened
-                        and route_changed(opened, text, self.apps)
-                        and not target(opened, self.apps)
-                    ):
-                        launch.cancel()
-                        await asyncio.gather(launch, return_exceptions=True)
+                    candidate = target(text, self.apps, self.app_names)
+                    if HALT.search(text):
+                        result = "检测到停止指令，已停止后续操作。"
+                        return
+                    if route_changed(opened, text, self.apps, self.app_names):
+                        await self.finish_launch(launch)
                         opened = None
                         launch = None
                         early = False
-                    if STOP.search(text) or route_changed(opened, text, self.apps):
-                        result = "检测到改口或停止指令，已停止后续操作。"
-                        return
                     if kind == "final":
                         break
                     if (
@@ -976,7 +973,10 @@ class Console:
                 result = "没有收到有效的完整指令，未提交任务。"
                 return
             launched = await self.finish_launch(launch)
-            if unsupported_open(text, self.apps):
+            if (
+                unsupported_open(text, self.apps)
+                or text.strip(" ，。！？,.!?") == "不对"
+            ):
                 result = "请指定已授权的应用或说明要做什么。"
                 return
             if candidate:

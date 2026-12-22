@@ -166,7 +166,7 @@ class VoiceTest(unittest.IsolatedAsyncioTestCase):
 
     async def test_correction(self):
         await self.play(["打开猫眼", "打开猫眼查", "打开豆瓣查电影"])
-        self.c.execute.assert_not_called()
+        self.c.execute.assert_awaited_once_with("打开豆瓣查电影", "api", True)
         self.c.open_app.assert_awaited_once()
 
     async def test_stop_cancels_without_query(self):

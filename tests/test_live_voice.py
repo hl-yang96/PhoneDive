@@ -203,13 +203,61 @@ class TurnTests(unittest.IsolatedAsyncioTestCase):
         self.c.execute.assert_awaited_once()
         self.c.open_app.assert_not_called()
 
-    async def test_revised_open_does_not_continue(self):
+    async def test_revised_open_routes_final_to_visual_model(self):
         await self.h("start", "")
         await self.h("partial", "打开猫眼")
         await self.h("partial", "打开猫眼看看")
         await self.h("final", "打开豆瓣")
+        await self.c.task
+        self.c.execute.assert_awaited_once_with("打开豆瓣", "api", True)
+        self.c.open_app.assert_not_called()
+
+    async def test_corrected_utterance_keeps_original_and_new_goal(self):
+        await self.h("start", "")
+        await self.h("partial", "打开猫眼")
+        await self.h("partial", "打开猫眼看")
+        text = "打开猫眼，不对，换成豆瓣，看一周口碑榜"
+        await self.h("final", text)
+        await self.c.task
+        self.assertEqual(self.c.execute.await_args.args[0], text)
+        self.c.open_app.assert_not_called()
+
+    async def test_unlisted_name_rewrite_waits_for_dispatched_switch(self):
+        self.c.apps = ("a.clock", "b.date")
+        self.c.app_names = {"a.clock": "时钟", "b.date": "日历"}
+        self.c.p.package = "b.date"
+        entered = asyncio.Event()
+        ready = asyncio.Event()
+
+        async def committed(*args):
+            self.c.switching = asyncio.current_task()
+            entered.set()
+            await ready.wait()
+            self.c.p.package = "a.clock"
+            return True
+
+        self.c.propose_launch.side_effect = committed
+        await self.h("start", "")
+        await self.h("partial", "打开时钟")
+        await self.h("partial", "打开时钟看看")
+        await asyncio.wait_for(entered.wait(), 1)
+        final = asyncio.create_task(self.h("final", "打开日历看看"))
+        await asyncio.sleep(0)
+        self.assertFalse(final.done())
         self.c.execute.assert_not_called()
-        self.assertTrue(self.c.task.done())
+        ready.set()
+        await asyncio.wait_for(final, 1)
+        await self.c.task
+        self.c.execute.assert_awaited_once_with("打开日历看看", "api", True)
+        self.c.open_app.assert_not_called()
+
+    async def test_new_app_does_not_override_explicit_stop(self):
+        await self.h("start", "")
+        await self.h("partial", "打开猫眼")
+        await self.h("partial", "打开猫眼看")
+        await self.h("final", "打开猫眼，算了，改成豆瓣")
+        self.c.execute.assert_not_called()
+        self.c.open_app.assert_not_called()
 
     async def test_interrupt_before_next_execution(self):
         order = []

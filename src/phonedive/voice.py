@@ -43,9 +43,8 @@ LABELS = {
 }
 RATE = 16000
 BLOCK = 640
-STOP = re.compile(
-    "停止|取消|算了|别打开|不要|先别|不对|改成|改为|暂停|等一下|停下|停一停"
-)
+HALT = re.compile("停止|取消|算了|别打开|不要|先别|暂停|等一下|停下|停一停")
+STOP = re.compile(HALT.pattern + "|不对|改成|改为|换成|改用|换用")
 OPEN = re.compile(
     r"^(?:请)?(?:帮我)?打开("
     + "|".join(LABELS.values())
@@ -61,8 +60,20 @@ def addressed(text):
     )
 
 
-def target(text, apps):
-    match = OPEN.match(addressed(text))
+def target(text, apps, names=None):
+    """A literal constraint can veto speculation. It never authorizes a switch."""
+    heard = addressed(text)
+    if names and not STOP.search(text):
+        for pkg in apps:
+            name = names.get(pkg)
+            if name and re.fullmatch(
+                r"(?:请)?(?:帮我)?打开"
+                + re.escape(name)
+                + r"(?:[，。！？,、\s的然帮看搜查找去告请给].*)?",
+                heard,
+            ):
+                return pkg
+    match = OPEN.match(heard)
     if not match or STOP.search(text):
         return None
     return next((pkg for pkg in apps if LABELS.get(pkg) == match[1]), None)
@@ -89,17 +100,20 @@ def early_request(previous, text, apps):
     )
 
 
-def route_changed(start, text, apps):
+def route_changed(start, text, apps, names=None):
     """Discard a pending launch on a rewrite or a new explicit constraint."""
     if not start:
         return False
     before, now = (addressed(t).strip(" ，。！？,.!?") for t in (start, text))
-    name = target(before, apps)
+    name = target(before, apps, names)
     return (
         (not name and not now.startswith(before))
         or bool(STOP.search(now))
-        or name != target(now, apps)
-        or any(name in now and name not in before for name in LABELS.values())
+        or name != target(now, apps, names)
+        or any(
+            name in now and name not in before
+            for name in (*LABELS.values(), *(names or {}).values())
+        )
     )
 
 
@@ -127,10 +141,16 @@ def unsupported_open(text, apps):
     text = addressed(text)
     if not text.startswith(("打开", "请打开", "帮我打开", "请帮我打开")):
         return False
-    if STOP.search(text) or not re.sub(r"^(?:请)?(?:帮我)?打开", "", text).strip(
+    if HALT.search(text) or not re.sub(r"^(?:请)?(?:帮我)?打开", "", text).strip(
         " ，。！？,.!?"
     ):
         return True
+    if STOP.search(text):
+        # Never speculate on corrections. An explicit revised task may
+        # still be resolved by the full visual model after endpointing.
+        return len(apps) < 2 or not re.search(
+            r"(?:换成|改成|改为|改用|换用|重新打开)[^，。！？,、\s]{2,}", text
+        )
     if OPEN.match(text):
         return target(text, apps) is None
     # A single-app session has no launcher actions.

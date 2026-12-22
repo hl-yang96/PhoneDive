@@ -13,6 +13,7 @@ from collections import deque
 import numpy as np
 
 from .voice import (
+    HALT,
     OPEN,
     RATE,
     addressed,
@@ -316,16 +317,18 @@ class LiveSession:
             await self.cancel()
             self.interrupted = True
             self.emit(log="收到插话，已停止上一轮")
-        candidate = target(text, self.c.apps)
-        if route_changed(self.opened, text, self.c.apps):
-            explicit = target(self.opened, self.c.apps)
-            await self.cancel()
-            if explicit:
+        candidate = target(text, self.c.apps, self.c.app_names)
+        if route_changed(self.opened, text, self.c.apps, self.c.app_names):
+            if HALT.search(text):
+                await self.cancel()
                 self.suppressed = True
-                self.emit(log="打开目标已变化，已停手，请重新说")
+                self.emit(log="检测到停止指令，已停手")
                 return
-            # An incomplete name may become explicit. Route the complete
-            # instruction through the visual loop instead of dropping it.
+            # A new name makes the old choice obsolete, not the whole turn.
+            # Complete an already committed switch before the visual model
+            # sees the final request and the actual foreground.
+            await self.c.finish_launch(self.early_job)
+            self.early_job = self.opened = None
             self.defer_launch = True
         if kind == "partial":
             if (
