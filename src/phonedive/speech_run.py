@@ -1298,6 +1298,20 @@ class Request:
             elapsed_ms=round(1000 * (time.monotonic() - start)),
         )
 
+    def review_after_wait(self, version):
+        """A second W may have been waiting for the last syllable.
+
+        Never shortcut a new field, a first wait after navigation, a cart
+        action or a request to continue collecting evidence.
+        """
+        return (
+            self.done
+            and self.last == "W"
+            and not self.cart
+            and not self.handoff
+            and final_review_ready(version, self.text)
+        )
+
     async def wait_for_revision(self, step, version):
         self.emit("await_revision", step=step)
         start = time.monotonic()
@@ -1541,6 +1555,10 @@ class Request:
                         return
                 elif not self.cart:
                     await self.wait_update(dev, f)
+                    if not was_done and self.review_after_wait(version):
+                        self.emit("review_after_wait", step=i)
+                        if await self.review_observation(dev, f):
+                            return
                 else:
                     with contextlib.suppress(asyncio.TimeoutError):
                         await asyncio.wait_for(self.changed.wait(), 0.7)

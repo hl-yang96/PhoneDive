@@ -67,6 +67,52 @@ class ReplayTests(unittest.IsolatedAsyncioTestCase):
         ]:
             self.assertFalse(final_review_ready(a, b))
 
+    async def test_final_during_second_wait_hands_off_before_next_proposal(self):
+        r = Request(SimpleNamespace(cart=None), Mock())
+        r.text = "名字和距离也"
+        r.plan = AsyncMock()
+        r.review_observation = AsyncMock(return_value=True)
+        f = SimpleNamespace(window="public", image=Image.new("RGB", (100, 200)))
+        dev = Mock(size=(100, 200), stuck_pages=0, skip_source=None)
+        dev.observe = AsyncMock(return_value=f)
+        dev.audit = asyncio.Future()
+        dev.audit.set_result([{"text": "列表", "bounds": (0, 20, 80, 40)}])
+
+        async def respond(step, info, image):
+            if step == 1:
+                r.done = True
+                r.text += "告诉我"
+            r.changed.set()
+            return "W"
+
+        r.propose = AsyncMock(side_effect=respond)
+        try:
+            await r.loop(dev)
+        finally:
+            await r.retire()
+            await r.memory.close()
+        self.assertEqual(r.propose.await_count, 2)
+        r.review_observation.assert_awaited_once_with(dev, f)
+        dev.act.assert_not_called()
+
+    def test_final_wait_requires_a_previous_wait_and_no_new_obligation(self):
+        r = Request(SimpleNamespace(cart=None), Mock())
+        r.text = "请把名字和距离也告诉我"
+        before = "请把名字和距离也"
+        r.last = "W"
+        self.assertFalse(r.review_after_wait(before))
+        r.done = True
+        self.assertTrue(r.review_after_wait(before))
+        self.assertFalse(r.review_after_wait("请把名字"))
+        for r.last in ("T 1 2", "B", "F", None):
+            self.assertFalse(r.review_after_wait(before))
+        r.last = "W"
+        r.handoff = "+查证"
+        self.assertFalse(r.review_after_wait(before))
+        r.handoff = ""
+        r.cart = object()
+        self.assertFalse(r.review_after_wait(before))
+
     async def test_suffix_sends_full_request_to_review_and_allows_continuation(self):
         from pathlib import Path
         from tempfile import TemporaryDirectory
