@@ -68,6 +68,19 @@ def skip_control(frame, rows):
     return hits[0] if len(hits) == 1 else None
 
 
+def launch_ad(frame, rows):
+    """Require independent ad evidence for a local, one-shot launch dismissal."""
+    button = skip_control(frame, rows)
+    if not button or not 2 <= button[1] <= 10:
+        return None
+    texts = {"".join(row["text"].split()) for row in rows}
+    if "广告" not in texts or not any(
+        "跳转" in line and "第三方应用" in line for line in texts
+    ):
+        return None
+    return button
+
+
 def same_skip(old, current, prior, rows, x, y):
     if (
         not old.window

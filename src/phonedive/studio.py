@@ -35,7 +35,7 @@ from .device import (
     server,
 )
 from .duplex import RULE, Frame, run, stable_page_body, stream
-from .motion_guard import same_skip, skip_control
+from .motion_guard import launch_ad, same_skip, skip_control
 from .readiness import placeholders
 from .review import check_answer, checked_synthesis
 from .runtime import grid, mask, model_image
@@ -499,7 +499,7 @@ class StudioDriver(Android):
         if getattr(self, "skip_source", None) is not f:
             return await super().valid(f, cmd)
         if (
-            not self.voice_browse
+            not (self.voice_browse or getattr(self, "dismiss_launch_ad", False))
             or not cmd.startswith("T ")
             or self.pending_resume
             or self.supervised_cart
@@ -514,6 +514,8 @@ class StudioDriver(Android):
         ):
             return False
         rows = await self.inspect_frame(fresh)
+        if getattr(self, "dismiss_launch_ad", False) and not launch_ad(fresh, rows):
+            return False
         if not same_skip(f, fresh, await self.audit, rows, x, y):
             return False
         await self.check_action(fresh, rows, cmd)
@@ -562,6 +564,29 @@ class StudioDriver(Android):
                     self.launch_until = deadline = time.monotonic() + 4
             if not deadline:
                 return frame
+            # Studio early launch has no visual actor until the app is ready.
+            # Never apply this shortcut to the launcher, resumed tasks, or a
+            # normal content screen. Revalidate the ad and timer at dispatch.
+            if (
+                getattr(self, "dismiss_launch_ad", False)
+                and not getattr(self, "skip_sent", False)
+                and self.p.package not in HOME_PACKAGES
+                and time.monotonic() < deadline
+                and (button := launch_ad(frame, rows))
+            ):
+                self.skip_source = frame
+                self.skip_sent = True
+                left, top, right, bottom = button[0]
+                try:
+                    sent = await self.act(
+                        frame, f"T {(left + right) // 2} {(top + bottom) // 2}"
+                    )
+                finally:
+                    self.skip_source = None
+                self.event("launch_ad_check", sent=sent)
+                if sent:
+                    await self._wait_blank_change(frame, 0.32)
+                    continue
             if not loading_app(frame, rows):
                 self.launch_until = None
                 return frame
@@ -707,6 +732,13 @@ class Console:
             )
         elif kind == "dispatch" and fields.get("op") == "A" and self.switching:
             self.messages.put_nowait({"log": "已派发切换，等待应用页面"})
+        elif kind == "launch_ad_check" and self.switching:
+            message = (
+                "已点跳过广告，等待页面"
+                if fields["sent"]
+                else "跳过按钮变化，等待广告结束"
+            )
+            self.messages.put_nowait({"log": message})
         elif kind == "launch_wait" and self.switching:
             if not self.launch_wait_logged:
                 self.launch_wait_logged = True
@@ -990,8 +1022,10 @@ class Console:
         dev = StudioDriver(self.p, self.v, self.tool, self.event)
         dev.apps = self.apps
         # Use the same acknowledged video refresh as a spoken replay.
-        # This driver only dispatches A and falls back to PNG on timeout.
+        # Optional narrow dismissal is armed only after the app switch.
         dev.voice_launcher = True
+        dev.voice_hold = self.voice_hold
+        dev.dispatch_veto = lambda: not self.ready or self.stop.is_set()
         dev.refresh_idle = True
         dev.coalesce_fades = True
         try:
@@ -1002,6 +1036,7 @@ class Console:
                 f = await dev.observe(False)
                 if not await dev.act(f, "A " + str(self.apps.index(package))):
                     raise RuntimeError("switch refused")
+                dev.dismiss_launch_ad = os.getenv("PHONEDIVE_SKIP_LAUNCH_AD") == "1"
                 await dev.settle()
             deadline = time.monotonic() + 12
             while time.monotonic() < deadline:
@@ -1752,6 +1787,11 @@ class Console:
                 "([n,d,b])=>enableVoice(n,true,d,b)",
                 [len(self.apps), self.api and delta_enabled(), cloud_enabled()],
             )
+            if os.getenv("PHONEDIVE_SKIP_LAUNCH_AD") == "1" and len(self.apps) > 1:
+                await page.evaluate(
+                    """()=>document.getElementById('asrHelp').append(
+                        ' 提前切换应用时，确认开屏广告与倒计时后可点一次跳过。')"""
+                )
             if self.flash_launch and len(self.apps) > 1 and self.api:
                 notice = (
                     "提前选应用时向 DeepSeek Flash 发送语音转写与候选名，完整任务仍用 OpenAI。"

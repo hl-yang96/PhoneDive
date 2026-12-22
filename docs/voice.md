@@ -6,14 +6,14 @@ Speech recognition is local by default. Select Bailian explicitly to upload audi
 python -m pip install '.[bench,voice]'
 phonedive setup
 phonedive-voice setup
-phonedive-studio --package com.douban.frodo --companion com.sankuai.movie
+phonedive-studio --choose-apps
 ```
 
 首次安装从 [sherpa-onnx 上游](https://github.com/k2-fsa/sherpa-onnx/releases/tag/asr-models)下载普通话 Zipformer 2025-06-30 模型，约 567 MiB，校验 SHA-256 后只提取模型和词表。也可用 `phonedive-voice setup --archive FILE` 离线安装。模型权重单独下载，请查阅[上游模型](https://huggingface.co/yuekai/icefall-asr-multi-zh-hans-zipformer-large)的使用条件。
 
 ### 让模型选应用
 
-从支持的安卓桌面运行 `phonedive-studio`，会自动进入本机应用选择页。在应用内启动时默认仅使用当前应用，想跨应用可运行 `phonedive-studio --choose-apps`。可以从小米桌面、Launcher3、Pixel Launcher 或一个已打开的公开页面开始。先在本机按名称或包名搜索，勾选 1 到 7 个应用，核对后进入 Studio。当前打开的普通应用也会纳入本次会话。以上三种桌面仅作起点，不允许点图标、滑动或切回桌面。启动时的应用范围固定，重新启动可重新选。此选项与 `--package` 和 `--companion` 互斥。
+从支持的安卓桌面运行 `phonedive-studio`，会自动进入本机应用选择页。在应用内直接运行时默认仅使用当前应用，想跨应用可运行 `phonedive-studio --choose-apps`。可以从小米桌面、Launcher3、Pixel Launcher 或一个已打开的公开页面开始。先在本机按名称或包名搜索，勾选 1 到 7 个应用，核对后进入 Studio。当前打开的普通应用也会纳入本次会话。以上三种桌面仅作起点，不允许点图标、滑动或切回桌面。启动时的应用范围固定，重新启动可重新选。此选项与 `--package` 和 `--companion` 互斥。
 
 用“说一句”问“明早去上海的高铁还有票吗”，让模型在候选中选。连续监听时请用“帮我看看”等话头，避免把旁人对话当指令。会话内模型会看到任务、候选名和选取的画面，完整导航还包含候选包名。勾选前的应用清单只在本机展示，但截图可能包含其他图标或通知。提前切换由模型根据语音片段、当前应用和可用名单决定，正式任务可以看画面。未启用提前切换时，Studio 等语音说完再开始。在普通应用内启动且未加参数时仍只允许当前应用。
 
@@ -27,6 +27,10 @@ phonedive-studio --package com.douban.frodo --companion com.sankuai.movie
 - 点“连续对话”，等“正在听”亮起。试着说“帮我打开猫眼，告诉我正在热映的第一部电影叫什么”，回答后说“再告诉我第二部电影叫什么”。右侧显示每轮任务与结果，最多保留八条，可展开复制。结果不播报。
 - 执行中说“停止”或点“打断本轮”，取消后续动作并继续监听。说“结束对话”、点击“结束对话”或按 Esc 关闭麦克风。空闲两分钟、音频断流、验证或任务异常会结束会话。已经发出的触控无法撤回。
 - 语音可直接触发任务，勿在有其他人说话、账号或交易页面使用。没有声纹认证。原始音频不写文件，识别后的文字与所需画面按普通任务发给模型。
+
+### 提前启动时处理开屏广告
+
+默认等待广告结束。用 `PHONEDIVE_SKIP_LAUNCH_AD=1 phonedive-studio --choose-apps` 启动并勾选“说完前允许切换 App”后，模型选好应用、切换到目标前台时，Studio 可在本地尝试一次跳过。两次读屏都要有广告标识、第三方应用跳转提示和唯一的角落跳过按钮，剩余 2 至 10 秒，倒计时不能回升。按钮消失、被遮挡或不确定时等待。点击仍需通过前台检查，之后还要重新确认应用内容。这个选项不适用于正常浏览、权限或登录页。独立语音回放仍交给视觉模型决定是否跳过。
 
 ### 只让 Flash 提前选应用
 

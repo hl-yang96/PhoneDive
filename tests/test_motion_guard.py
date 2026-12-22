@@ -81,6 +81,47 @@ class MotionChecks(unittest.IsolatedAsyncioTestCase):
             ImageDraw.Draw(c.image).rectangle(box, fill="black")
             self.assertFalse(changed(a, c, "T 70 580"))
 
+    async def test_early_launch_requires_two_ad_reads_then_a_real_app_screen(self):
+        for case in ("valid", "timer_low", "ad_gone", "stopped", "disabled", "bare"):
+            with self.subTest(case=case):
+                a, b, actual = sample(1), sample(2, "black"), sample(3)
+                ad = label("广告", (26, 565, 87, 599)) + label(
+                    "跳转详情页面或第三方应用", (56, 621, 322, 655)
+                )
+                old = label() + ([] if case == "bare" else ad)
+                new = label("跳过1" if case == "timer_low" else "跳过3")
+                if case != "ad_gone":
+                    new += ad
+                video = Mock()
+                video.latest.return_value = (1, a.stamp, a.image)
+                d = StudioDriver(Mock(package="pkg"), video, None, Mock())
+                d.launch_until = time.monotonic() + 5
+                d.dismiss_launch_ad = case != "disabled"
+                d.dispatch_veto = Mock(return_value=case == "stopped")
+                d.fresh = Mock(return_value=b)
+                d.inspect_frame = AsyncMock(return_value=new)
+                d.focus = Mock(return_value="app")
+                d.latest = Mock(return_value=b)
+                d._wait_blank_change = AsyncMock()
+                frames = iter([(a, old), (a, old), (actual, label("欢迎"))])
+
+                async def observe(_, d=d, frames=frames):
+                    frame, rows = next(frames)
+                    d.audit = asyncio.Future()
+                    d.audit.set_result(rows)
+                    return frame
+
+                with (
+                    patch("phonedive.studio.Android.observe", side_effect=observe),
+                    patch("phonedive.studio.asyncio.sleep", new=AsyncMock()),
+                ):
+                    self.assertIs(await d._launch_observation(False), actual)
+                self.assertEqual(
+                    video._control.sendall.call_count, int(case == "valid")
+                )
+                self.assertLessEqual(d.inspect_frame.await_count, 1)
+                self.assertIsNone(getattr(d, "skip_source", None))
+
     async def test_late_ad_after_launcher_already_cleared(self):
         f = sample(1)
         rows = label("跳过") + label("跳转至详情页或第三方应用", (32, 96, 366, 121))
