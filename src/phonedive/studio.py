@@ -261,6 +261,7 @@ class StudioDriver(Android):
         if not await self.recheck_switch(f, cmd) or not self.allow_dispatch():
             return False
         self.dispatch_frame = None
+        self.event("dispatch", op="A")
         self.p.package = target
         self.p.window = None
         await asyncio.to_thread(
@@ -302,6 +303,29 @@ class StudioDriver(Android):
             and not getattr(self, "supervised_cart", False)
             and public_window(frame.window)
         )
+
+    async def audit_candidate(self, frame, base, op):
+        # Own the window probe. Never change the executor's current focus.
+        check = Phone(self.p.serial, self.p.package)
+        await asyncio.to_thread(check.check)
+        if not public_window(check.window) or (
+            op in ("N", "P", "I") and check.window != base.window
+        ):
+            return None
+        rows = await asyncio.to_thread(inspect_screen, frame.image, self.tool)
+        if not rows or any("证件要求" in "".join(row["text"].split()) for row in rows):
+            return None
+        protect(rows, "F")
+        shield_suggestions(frame.image, rows)
+        await asyncio.to_thread(check.check)
+        # Prevent sending a pre-switch frame under a new foreground's identity.
+        latest = self.latest()
+        if (
+            op not in ("N", "P")
+            and delta(grid(frame.image), grid(latest.image)) > 0.003
+        ):
+            return None
+        return Frame(frame.seq, frame.stamp, frame.image, check.window)
 
     async def preview(self, old):
         until = time.monotonic() + 1.65
@@ -473,6 +497,8 @@ class Console:
         self.last_use = time.monotonic()
         self.stop = asyncio.Event()
         self.ready = False
+        self.version = 0
+        self.active_tracks = None
         self.api = bool(api_key())
         self.cli = bool(shutil.which("codex"))
 
@@ -488,7 +514,13 @@ class Console:
         elif kind in LABELS:
             self.messages.put_nowait({"log": LABELS[kind], "status": LABELS[kind]})
 
+    def inhibit(self):
+        if self.active_tracks:
+            self.active_tracks.inhibit()
+
     async def bridge(self, op, *args):
+        if op in ("interrupt", "stop"):
+            self.inhibit()
         self.last_use = time.monotonic()
         running = self.task and not self.task.done()
         if self.live and not self.live.done():
@@ -680,6 +712,7 @@ class Console:
         return Continuation(key, self.event)
 
     async def execute(self, query, mode, deep):
+        self.version += 1
         self.count = 0
         self.messages.put_nowait(
             {"count": 0, "status": "读取界面", "log": "已接收任务"}
@@ -726,7 +759,7 @@ class Console:
                 if engine != "classic":
                     warm.append(self.make_actor(key))
                 if (
-                    engine in ("twin", "strategy")
+                    engine in ("twin", "strategy", "parallel")
                     and os.getenv("PHONEDIVE_PLANNER_SESSION", "1") == "1"
                 ):
                     warm.append(PlannerContinuation(key, self.event))
@@ -767,8 +800,17 @@ class Console:
                 transport=transport,
             ) as client:
                 engine = os.getenv("PHONEDIVE_ENGINE", "twin")
-                if engine not in ("classic", "twin", "memory", "strategy", "early"):
+                if engine not in (
+                    "classic",
+                    "twin",
+                    "memory",
+                    "strategy",
+                    "early",
+                    "parallel",
+                ):
                     raise ValueError("unknown PHONEDIVE_ENGINE")
+                if engine == "parallel" and (mode != "api" or dev.supervised_cart):
+                    raise ValueError("parallel requires read-only API mode")
                 tracks = (
                     Tracks(
                         client,
@@ -776,6 +818,10 @@ class Console:
                         query,
                         dev,
                         self.event,
+                        parallel=int(os.getenv("PHONEDIVE_STAGE", "2"))
+                        if engine == "parallel"
+                        else 0,
+                        task_version=self.version,
                         meter_retired=self.meter_retired,
                         first_delta_timeout=7.0
                         if persistent
@@ -791,7 +837,7 @@ class Console:
                             else PlannerContinuation(key, self.event)
                         )
                         if persistent
-                        and engine in ("twin", "strategy")
+                        and engine in ("twin", "strategy", "parallel")
                         and os.getenv("PHONEDIVE_PLANNER_SESSION", "1") == "1"
                         else None,
                         planner_model=os.getenv("PHONEDIVE_PLANNER_MODEL", "").strip(),
@@ -807,6 +853,7 @@ class Console:
                     else None
                 )
 
+                self.active_tracks = tracks
                 if tracks and os.getenv("PHONEDIVE_PAGE", "bounded") == "bounded":
                     dev.page_backend = "bounded"
 
@@ -921,6 +968,8 @@ class Console:
                     answer = "X " + str(error)
                 finally:
                     if tracks:
+                        tracks.inhibit()
+                        self.active_tracks = None
                         await tracks.close()
                 if slow and answer.startswith("X "):
                     # User cancellation raises CancelledError and never gets here.

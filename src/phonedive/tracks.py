@@ -79,6 +79,10 @@ class Request:
     response_id: str | None = None
     cursor: int = 0
     task_prefix: str = ""
+    ticket: object = None
+    dy: int = 0
+    preview_op: str = ""
+    base_response: object = None
 
     def increment(self, history, parent):
         # The confirmed action may differ from the model proposal. Include it.
@@ -731,6 +735,8 @@ class Tracks:
         first_delta_timeout=None,
         continuation=None,
         planner_continuation=None,
+        parallel=0,
+        task_version=1,
     ):
         self.driver, self.event = driver, event
         self.scout = None
@@ -769,6 +775,36 @@ class Tracks:
         self.done = False
         self.budget = None
         self.started = time.monotonic()
+        self.pipeline = None
+        if parallel:
+            from .parallel import Pipeline
+
+            if parallel not in (1, 2, 3):
+                raise ValueError("parallel stage")
+            self.pipeline = Pipeline(driver, event, parallel, task_version)
+            self.driver.dispatch_veto = self.veto
+            self.event("pipeline_start", stage=parallel, version=task_version)
+
+    def inhibit(self):
+        if self.pipeline:
+            self.pipeline.freeze()
+
+    def reconcile(self, frame, cmd, note):
+        req = self.turn
+        if not self.pipeline or not req or not req.ticket or cmd.startswith("X "):
+            return cmd
+        if not self.pipeline.valid(req.ticket):
+            return None
+        if not req.dy:
+            return cmd
+        if note or not cmd.startswith("T "):
+            return None
+        from .parallel import retarget
+
+        adjusted = retarget(req.frame, frame, req.dy, cmd)
+        if adjusted:
+            self.event("target_relocated", request=req.serial, dy=req.dy, seq=frame.seq)
+        return adjusted
 
     def launch(self, coro):
         job = asyncio.create_task(coro)
@@ -849,6 +885,7 @@ class Tracks:
             objective_id=objective_id,
             continuation=self.continuation if not speculative else None,
             progress=self.strategy.progress if self.strategy else "",
+            ticket=self.pipeline.ticket(frame) if self.pipeline else None,
         )
 
     def commit(self, frame, history):
@@ -894,7 +931,14 @@ class Tracks:
             self.idle_count = 0
 
     def veto(self):
-        return self.done or self.strategy.halted or self.strategy.ready_for_review()
+        return (
+            self.done
+            or bool(self.pipeline and self.pipeline.frozen)
+            or bool(
+                self.strategy
+                and (self.strategy.halted or self.strategy.ready_for_review())
+            )
+        )
 
     def prediction_state(self, history):
         app = self.driver.p.package
@@ -1050,7 +1094,17 @@ class Tracks:
             finally:
                 q.put_nowait(None)
 
-        job = self.launch(read())
+        if self.pipeline:
+            original = read
+
+            async def limited():
+                async with self.pipeline.slots:
+                    if self.pipeline.valid(req.ticket):
+                        await original()
+
+            job = self.launch(limited())
+        else:
+            job = self.launch(read())
 
         def expire():
             self.event("actor_silent", request=req.serial)
@@ -1113,15 +1167,18 @@ class Tracks:
         async def scout():
             # No controller access. Recheck ownership and audit the candidate
             # before sending. Main loop still has to accept a fresh observation.
-            if self.continuation and cmd[0] in "NP":
+            if not self.pipeline and self.continuation and cmd[0] in "NP":
                 # The list can slide after release. Wait for the bounded
                 # gesture to settle before encoding a speculative image.
                 await asyncio.sleep(0.16)
-            if cmd.startswith("I "):
+            if not self.pipeline and cmd.startswith("I "):
                 # Allow search suggestions and the clipboard overlay to settle.
                 # This sleep is off the controller's critical path.
                 await asyncio.sleep(1.10)
-            nxt = await self.driver.preview(frame)
+            if self.pipeline:
+                nxt = await self.pipeline.sample(frame, cmd[0])
+            else:
+                nxt = await self.driver.preview(frame)
             if (
                 nxt is None
                 or self.done
@@ -1131,10 +1188,45 @@ class Tracks:
                 return
             note = history[-1][1]
             if isinstance(note, asyncio.Future):
+                if self.pipeline and not note.done():
+                    await asyncio.shield(note)
                 if not note.done() or note.cancelled() or note.result() is None:
                     return
                 history[-1] = (cmd, note.result())
+            if self.pipeline:
+                if self.veto():
+                    return
+                latest = self.driver.latest()
+                if (
+                    latest.seq > nxt.seq
+                    and delta(grid(latest.image), grid(nxt.image)) > 0.006
+                ):
+                    from .parallel import displacement
+
+                    if (
+                        self.pipeline.level < 2
+                        or displacement(nxt, latest, cmd[0]) is None
+                    ):
+                        self.event("candidate_stale", seq=nxt.seq)
+                        return
             req = self.request(nxt, history, speculative=True)
+            if self.pipeline:
+                req.preview_op = cmd[0]
+                if self.continuation and not self.continuation.busy:
+                    req.continuation = self.continuation
+                    # The dispatched turn may still be awaiting execution
+                    # feedback. It is a branch input only, never commit here.
+                    if self.turn and self.turn.response_id:
+                        from dataclasses import replace
+
+                        req.base_response = replace(self.turn, cursor=len(history) - 1)
+                self.event(
+                    "candidate_bound",
+                    request=req.serial,
+                    seq=nxt.seq,
+                    action=req.ticket.action,
+                    version=req.ticket.task,
+                )
             source, job = self.pump(planner, req, history)
             self.event("preview_start", seq=nxt.seq, request=req.serial)
             self.candidate = (req, source, job, list(history), time.monotonic())
@@ -1149,7 +1241,11 @@ class Tracks:
             return
         # Keep the existing three-worker cap. Never allow a burst of stale
         # observations to build an unbounded queue or start extra workers.
-        if not self.meter_retired or self.done or len(self.retired) >= 2:
+        if (
+            not self.meter_retired
+            or self.done
+            or len(self.retired) >= (1 if self.pipeline else 2)
+        ):
             if self.meter_retired:
                 self.event("meter_abandoned")
             job.cancel()
@@ -1168,6 +1264,8 @@ class Tracks:
 
     def discard_preview(self):
         self.driver.on_motion = None
+        if self.pipeline:
+            self.driver.motion_start = None
         if self.scout:
             self.scout.cancel()
             if self.scout.done() and not self.scout.cancelled():
@@ -1208,6 +1306,25 @@ class Tracks:
                 if not compatible(req.frame, frame)
                 else ""
             )
+            if self.pipeline:
+                if not self.pipeline.valid(req.ticket):
+                    reason = "version"
+                elif (
+                    reason == "screen"
+                    and self.pipeline.level >= 2
+                    and req.preview_op in ("N", "P")
+                ):
+                    from .parallel import displacement
+
+                    dy = displacement(req.frame, frame, req.preview_op)
+                    if dy:
+                        req.dy = dy
+                        reason = ""
+                        self.event("scroll_match", request=req.serial, dy=dy)
+                if not reason and self.strategy:
+                    self.strategy.tick(
+                        history, self.driver.p.package, frame, self.budget_text()
+                    )
             # A blinking caret or a dismissed keyboard toast can invalidate
             # the image after input. At most salvage a request for review.
             # Only permit review on fresh evidence or a protective stop.
@@ -1265,7 +1382,11 @@ class Tracks:
 
     async def close(self):
         self.done = True
-        if self.strategy and getattr(self.driver, "dispatch_veto", None) == self.veto:
+        if self.pipeline:
+            await self.pipeline.close()
+        if (self.strategy or self.pipeline) and getattr(
+            self.driver, "dispatch_veto", None
+        ) == self.veto:
             self.driver.dispatch_veto = None
         self.discard_preview()
 

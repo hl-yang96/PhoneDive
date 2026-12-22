@@ -178,7 +178,7 @@ class Continuation(_Socket):
         try:
             packet = {**body, "type": "response.create", "store": False}
             del packet["stream"]
-            parent = self.parent
+            parent = getattr(request, "base_response", None) or self.parent
             if (
                 parent
                 and parent.response_id

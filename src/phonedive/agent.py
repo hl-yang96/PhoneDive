@@ -405,6 +405,7 @@ class Android:
         self.unresolved_fade = False
         self.page_backend = "scrcpy"
         self.on_motion = None
+        self.motion_start = None
         self.slow_readbacks = {}
         self.stuck_pages = 0
         self.size = v.latest()[2].size
@@ -1008,6 +1009,8 @@ class Android:
                 raise RuntimeError("two pages without progress")
             if self.page_backend == "bounded":
                 t = time.monotonic()
+                if self.motion_start:
+                    self.motion_start()
                 await asyncio.to_thread(
                     drag,
                     self.v._control,

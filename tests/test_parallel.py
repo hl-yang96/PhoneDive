@@ -1,0 +1,163 @@
+import asyncio
+import time
+import unittest
+from dataclasses import replace
+from types import SimpleNamespace
+from unittest.mock import AsyncMock
+
+import numpy as np
+from PIL import Image
+
+from phonedive.duplex import Frame, run
+from phonedive.parallel import displacement, readable, retarget
+from phonedive.tracks import Tracks
+
+
+def texture(n=1):
+    pixels = np.random.default_rng(n).integers(0, 255, (300, 150), dtype=np.uint8)
+    return Frame(
+        n,
+        time.monotonic(),
+        Image.fromarray(pixels).resize((300, 600), 0).convert("RGB"),
+        "app",
+    )
+
+
+def move(f, dy):
+    return Frame(
+        f.seq + 1,
+        time.monotonic(),
+        Image.fromarray(np.roll(np.asarray(f.image), dy, axis=0)),
+        f.window,
+    )
+
+
+class Matching(unittest.TestCase):
+    def test_vertical_shift_and_limits(self):
+        f = texture()
+        for op, d in [("N", -45), ("P", 25)]:
+            g = move(f, d)
+            self.assertEqual(displacement(f, g, op), d)
+            self.assertEqual(retarget(f, g, d, "T 112 250"), f"T 112 {250 + d}")
+            self.assertIsNone(retarget(f, g, d, "T 112 48"))
+            self.assertIsNone(retarget(f, g, d, "N"))
+            self.assertIsNone(displacement(f, replace(g, window="other"), op))
+        self.assertIsNone(displacement(f, move(f, 25), "N"))
+        self.assertIsNone(displacement(f, move(f, -130), "N"))
+
+    def test_occlusion_reorder_duplicate(self):
+        f = texture()
+        g = move(f, -12)
+        g.image.paste("red", (99, 228, 145, 242))
+        self.assertIsNone(displacement(f, g, "N"))
+        self.assertIsNone(retarget(f, g, -12, "T 110 250"))
+        g = move(f, -12)
+        g.image.paste(f.image.crop((0, 200, 300, 300)), (0, 420))
+        self.assertIsNone(retarget(f, g, -12, "T 110 250"))
+        self.assertIsNone(displacement(f, g, "N"))
+        self.assertFalse(readable(Image.new("RGB", (300, 600), "white")))
+
+
+class PipelineTests(unittest.IsolatedAsyncioTestCase):
+    async def asyncSetUp(self):
+        self.f = texture()
+        self.g = texture(2)
+        self.current = self.f
+        self.events = []
+
+        def wait(seq, timeout):
+            time.sleep(0.004)
+            return seq < self.current.seq
+
+        async def observe(*_):
+            return self.current
+
+        self.driver = SimpleNamespace(
+            p=SimpleNamespace(package="app"),
+            v=SimpleNamespace(wait=wait),
+            latest=lambda: self.current,
+            observe=observe,
+            valid=AsyncMock(return_value=True),
+            settle=AsyncMock(),
+            audit_candidate=observe,
+            page_backend="bounded",
+        )
+        self.tr = Tracks(
+            None, "m", "request", self.driver, self.log, slow=False, parallel=2
+        )
+        self.addAsyncCleanup(self.tr.close)
+        await asyncio.sleep(0.01)
+
+    def log(self, k, **kw):
+        self.events.append(k)
+
+    async def test_before_release_and_after_feedback(self):
+        started = asyncio.Event()
+        sequence = []
+
+        async def plan(im, h, live, req):
+            if not h:
+                yield "N|"
+                await asyncio.sleep(0.01)
+                yield "data;"
+            else:
+                self.assertEqual(h, [("N", "data")])
+                sequence.append("predict")
+                started.set()
+                yield "T 150 300;" if len(h) == 1 else "X stop;"
+
+        async def act(f, cmd):
+            sequence.append(cmd)
+            if cmd == "N":
+                self.driver.motion_start()
+                self.current = replace(self.g, stamp=time.monotonic())
+                await asyncio.wait_for(started.wait(), 0.6)
+                sequence.append("released")
+            else:
+                self.tr.inhibit()
+            return True
+
+        self.driver.act = act
+        with self.assertRaises(asyncio.CancelledError):
+            await asyncio.wait_for(
+                run(
+                    self.driver,
+                    plan,
+                    "duplex",
+                    4,
+                    self.log,
+                    tracks=self.tr,
+                    reviewer=True,
+                ),
+                1.5,
+            )
+        self.assertEqual(sequence, ["N", "predict", "released", "T 150 300"])
+        self.assertIn("preview_hit", self.events)
+        self.assertLess(self.events.index("feedback"), self.events.index("preview_hit"))
+
+    async def test_takeover_veto_before_injection(self):
+        ready = asyncio.Event()
+        gate = asyncio.Event()
+
+        async def act(f, cmd):
+            ready.set()
+            await gate.wait()
+            return not self.driver.dispatch_veto()
+
+        self.driver.act = act
+        p = self.tr.pipeline
+        old = p.ticket(self.f)
+        pending = asyncio.create_task(p.submit(self.f, "T 20 70"))
+        await ready.wait()
+        self.assertFalse(p.valid(old))
+        self.tr.inhibit()
+        gate.set()
+        self.assertFalse(await pending)
+        self.assertFalse(await p.submit(self.g, "B"))
+        self.assertEqual(self.events.count("executor_start"), 1)
+
+    async def test_no_action_from_changed_task(self):
+        self.tr.turn = self.tr.request(self.f, [])
+        self.tr.inhibit()
+        self.assertIsNone(self.tr.reconcile(self.f, "N", ""))
+        self.assertEqual(self.tr.reconcile(self.f, "X blocked", ""), "X blocked")

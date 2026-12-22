@@ -740,6 +740,14 @@ async def run(
     motion_count = 0
 
     strategy = tracks.strategy if tracks else None
+    pipeline = tracks.pipeline if tracks else None
+
+    async def execute_one(frame, cmd, reserved=None):
+        if pipeline:
+            return await pipeline.submit(frame, cmd, reserved)
+        if reserved:
+            return await driver.resume_checked(frame, reserved)
+        return await driver.act(frame, cmd)
 
     def redirect(reason):
         nonlocal redirects, reservation, pending_visit, returning, terminal_visit
@@ -809,6 +817,10 @@ async def run(
                 tracks.budget = (steps - applied, 2 * steps + 1 - epoch, cutoff)
             await tracks.coalesce()
         origin = await driver.observe(mode == "base")
+        if pipeline:
+            event("observation_audited", seq=origin.seq, epoch=epoch)
+            if pipeline.frozen:
+                raise asyncio.CancelledError
         # A slow veto may arrive while Android is settling or being audited.
         if strategy and strategy.halted:
             event("veto_before_request", epoch=epoch)
@@ -1156,6 +1168,12 @@ async def run(
                         )
                     raise item
                 cmd, note = item
+                if pipeline:
+                    cmd = tracks.reconcile(origin, cmd, note)
+                    if cmd is None:
+                        log("discard", reason="unconfirmed_target")
+                        tracks.revoke(tracks.active)
+                        break
                 if (
                     moving
                     and cmd not in ("B", "W")
@@ -1441,16 +1459,19 @@ async def run(
                             planner, origin, cmd, history + [(cmd, note)]
                         )
 
-                    driver.on_motion = on_motion
+                    if (
+                        pipeline
+                        and cmd[0] in "NP"
+                        and getattr(driver, "page_backend", "") == "bounded"
+                    ):
+                        driver.motion_start = on_motion
+                    else:
+                        driver.on_motion = on_motion
                 if strategy and strategy.halted:
                     return "X Planner stopped for safety"
                 log("check", op=cmd[0])
                 try:
-                    executed = (
-                        await driver.resume_checked(origin, deferred)
-                        if deferred
-                        else await driver.act(origin, cmd)
-                    )
+                    executed = await execute_one(origin, cmd, deferred)
                 except ProtectedTarget:
                     # Only this specific pre-dispatch denial is recoverable.
                     # Verification, uncertain writes and risk stops propagate.
@@ -1469,6 +1490,8 @@ async def run(
                 finally:
                     if tracks:
                         driver.on_motion = None
+                        if pipeline:
+                            driver.motion_start = None
                 if not executed:
                     if tracks:
                         tracks.discard_preview()
@@ -1594,7 +1617,7 @@ async def run(
                             and not stopping.is_set()
                         ):
                             log("parent_verified", seq=parent.seq)
-                            if await driver.act(parent, "B"):
+                            if await execute_one(parent, "B"):
                                 repeats.commit(parent, "B")
                                 applied += 1
                                 log("applied", op="B", guarded=True)
