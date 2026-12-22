@@ -781,6 +781,7 @@ class Tracks:
 
             if parallel not in (1, 2, 3):
                 raise ValueError("parallel stage")
+            self.driver.share_ocr = parallel >= 2
             self.pipeline = Pipeline(driver, event, parallel, task_version)
             self.driver.dispatch_veto = self.veto
             self.event("pipeline_start", stage=parallel, version=task_version)
@@ -1101,6 +1102,8 @@ class Tracks:
                 async with self.pipeline.slots:
                     if self.pipeline.valid(req.ticket):
                         await original()
+                    else:
+                        q.put_nowait(None)
 
             job = self.launch(limited())
         else:
@@ -1230,6 +1233,26 @@ class Tracks:
             source, job = self.pump(planner, req, history)
             self.event("preview_start", seq=nxt.seq, request=req.serial)
             self.candidate = (req, source, job, list(history), time.monotonic())
+            if self.pipeline and self.pipeline.level >= 2:
+                # Watch until consume takes ownership. From then on the active
+                # producer has its own drift checks, including split stop tokens.
+                while self.candidate and self.candidate[0] is req and not job.done():
+                    await asyncio.sleep(0.035)
+                    if not self.candidate or self.candidate[0] is not req:
+                        return
+                    now = self.driver.latest()
+                    if now.seq <= req.frame.seq or not self.pipeline.valid(req.ticket):
+                        continue
+                    if delta(grid(req.frame.image), grid(now.image)) <= 0.075:
+                        continue
+                    from .parallel import displacement
+
+                    if displacement(req.frame, now, req.preview_op) is not None:
+                        continue
+                    self.candidate = None
+                    self.event("preview_revoked", request=req.serial, seq=now.seq)
+                    self.revoke(job)
+                    return
 
         self.scout = self.launch(scout())
 

@@ -161,3 +161,36 @@ class PipelineTests(unittest.IsolatedAsyncioTestCase):
         self.tr.inhibit()
         self.assertIsNone(self.tr.reconcile(self.f, "N", ""))
         self.assertEqual(self.tr.reconcile(self.f, "X blocked", ""), "X blocked")
+
+    async def test_candidate_revoked_before_feedback(self):
+        self.current = replace(self.g, stamp=time.monotonic())
+        started = asyncio.Event()
+
+        async def planner(*args):
+            started.set()
+            await asyncio.sleep(1)
+            yield "T 100 200;"
+
+        self.tr.prepare_next(planner, self.f, "N", [("N", "")])
+        await asyncio.wait_for(started.wait(), 0.5)
+        self.current = texture(3)
+        await asyncio.wait_for(self.tr.scout, 0.4)
+        self.assertIn("preview_revoked", self.events)
+        self.assertIsNone(self.tr.candidate)
+
+    async def test_identical_frame_inspected_once_even_if_scout_cancelled(self):
+        from unittest.mock import patch
+
+        from phonedive.studio import StudioDriver
+
+        self.driver.v.latest = lambda: (0, 0, self.f.image)
+        driver = StudioDriver(self.driver.p, self.driver.v, "tool", self.log)
+        driver.share_ocr = True
+        with patch("phonedive.agent.inspect_screen", return_value=[1]) as inspect:
+            task = asyncio.create_task(driver.inspect_frame(self.f))
+            await asyncio.sleep(0)
+            task.cancel()
+            await asyncio.gather(task, return_exceptions=True)
+            self.assertEqual(await driver.inspect_frame(self.f), [1])
+            await driver.inspect_frame(replace(self.f, image=self.g.image))
+            self.assertEqual(inspect.call_count, 2)

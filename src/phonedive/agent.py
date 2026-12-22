@@ -451,6 +451,9 @@ class Android:
                 raise CaptureTransition("window changed during capture")
         return f
 
+    async def inspect_frame(self, frame):
+        return await asyncio.to_thread(inspect_screen, frame.image, self.tool)
+
     async def observe(self, base):
         await self.stop_precheck()
         for attempt in range(3):
@@ -475,7 +478,9 @@ class Android:
             self.audit.cancel()
             await asyncio.gather(self.audit, return_exceptions=True)
         self.audit = asyncio.create_task(
-            asyncio.to_thread(inspect_screen, f.image, self.tool)
+            self.inspect_frame(f)
+            if getattr(self, "share_ocr", False) is True
+            else Android.inspect_frame(self, f)
         )
         rows = await self.audit
         audited = audit_observation(

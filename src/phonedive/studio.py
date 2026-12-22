@@ -304,15 +304,38 @@ class StudioDriver(Android):
             and public_window(frame.window)
         )
 
+    async def inspect_frame(self, frame):
+        # Share only local OCR. Each consumer still enforces its own audit,
+        # masking, window identity and fresh pre-dispatch validation.
+        if not getattr(self, "share_ocr", False):
+            return await super().inspect_frame(frame)
+        im = frame.image
+        key = (im.mode, im.size, im.tobytes())
+        saved = getattr(self, "_ocr", None)
+        if saved and saved[0] == key:
+            self.event("ocr_shared", seq=frame.seq)
+            job = saved[1]
+        else:
+            job = asyncio.create_task(super().inspect_frame(frame))
+            # A speculative consumer may be cancelled mid-OCR.
+            job.add_done_callback(lambda t: None if t.cancelled() else t.exception())
+            self._ocr = key, job
+        return await asyncio.shield(job)
+
     async def audit_candidate(self, frame, base, op):
         # Own the window probe. Never change the executor's current focus.
         check = Phone(self.p.serial, self.p.package)
-        await asyncio.to_thread(check.check)
+        if getattr(self, "share_ocr", False):
+            _, rows = await asyncio.gather(
+                asyncio.to_thread(check.check), self.inspect_frame(frame)
+            )
+        else:
+            await asyncio.to_thread(check.check)
+            rows = await self.inspect_frame(frame)
         if not public_window(check.window) or (
             op in ("N", "P", "I") and check.window != base.window
         ):
             return None
-        rows = await asyncio.to_thread(inspect_screen, frame.image, self.tool)
         if not rows or any("证件要求" in "".join(row["text"].split()) for row in rows):
             return None
         protect(rows, "F")
