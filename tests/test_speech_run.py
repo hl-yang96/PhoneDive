@@ -13,6 +13,7 @@ from phonedive.speech_run import (
     ScreenReference,
     clock_rows,
     compare_times,
+    displaced_title,
     exit_notice,
     final_review_ready,
     image_block,
@@ -587,6 +588,22 @@ class ReplayTests(unittest.IsolatedAsyncioTestCase):
 
 
 class ContinuousBrowseTests(unittest.TestCase):
+    def test_recycled_row_cannot_reuse_a_previous_title_location(self):
+        old = {"秋日：城市旅行": (6, 610)}
+        cmd = "T 260 610 秋日城市旅行"
+        rows = [{"text": "夏日的海边", "bounds": (100, 590, 320, 630)}]
+        self.assertTrue(displaced_title(cmd, rows, old, (1000, 1000)))
+        self.assertFalse(displaced_title(cmd, rows, {}, (1000, 1000)))
+        self.assertFalse(displaced_title("T 260 610 详细", rows, old, (1000, 1000)))
+        self.assertFalse(
+            displaced_title("T 260 610 夏日的海边", rows, old, (1000, 1000))
+        )
+        rows.append({"text": "3 秋日：城市旅行 IMAX", "bounds": (100, 800, 320, 850)})
+        self.assertTrue(displaced_title(cmd, rows, old, (1000, 1000)))
+        self.assertFalse(
+            displaced_title(cmd.replace("610", "825"), rows, old, (1000, 1000))
+        )
+
     def test_page_progress_is_not_a_repeated_tap(self):
         r = Request(SimpleNamespace(cart=None), Mock())
         dev = SimpleNamespace(stuck_pages=0)

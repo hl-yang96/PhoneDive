@@ -212,6 +212,28 @@ def launch_conflict(before, now, labels=(), chosen=None):
     )
 
 
+def displaced_title(line, rows, prior_titles, size):
+    """A title from another screen is evidence, never a tap location."""
+    parts = line.split(maxsplit=3)
+    if len(parts) != 4 or parts[0] != "T":
+        return False
+    word = compact(parts[3])
+    if len(word) < 4 or not any(compact(t) == word for t in prior_titles):
+        return False
+    if not all(v.isascii() and v.isdigit() and len(v) <= 4 for v in parts[1:3]):
+        return True
+    if any(label_hits(rows, parts[3], size)):
+        return False  # labeled_target checks current bounds and ambiguity.
+    # OCR can merge a rank, punctuation or edition suffix into the title.
+    # In that case require the proposed point to be on the current text.
+    x, y = (int(v) * d / 1000 for v, d in zip(parts[1:3], size))
+    return not any(
+        word in compact(row["text"]) and l <= x <= r and t <= y <= b
+        for row in rows
+        for l, t, r, b in [row["bounds"]]
+    )
+
+
 def labeled_target(line, rows, size):
     parts = line.split(maxsplit=3)
     if (
@@ -1873,6 +1895,12 @@ class Request:
                     self.emit("time_row_skipped", step=i)
                     continue
                 if not self.cart:
+                    if displaced_title(line, rows, self.index, dev.size):
+                        self.emit("displaced_title", step=i)
+                        self.record(
+                            "未点：标题仅在旧画面出现。原坐标已失效。若刚翻过目标行，反向翻回再按标题当前中心操作。"
+                        )
+                        continue
                     line = await asyncio.to_thread(
                         refine_label, line, f, rows, dev.tool
                     )
