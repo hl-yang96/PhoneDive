@@ -56,6 +56,23 @@ def meaningful_update(before, after):
     return not re.fullmatch(r"(?:哦|对了?|嗯|啊|那个|然后|另外|这个|怎么样)+", tail)
 
 
+def final_review_ready(before, final):
+    """A read-only F can go straight to review after a cosmetic ASR suffix.
+
+    The reviewer still receives the *whole* final request and can send
+    the actor back to the screen. Never infer that a new fact was checked.
+    """
+    left, right = compact(before), compact(final)
+    if not left or not right.startswith(left):
+        return False
+    tail = right[len(left) :]
+    if not meaningful_update(before, final):
+        return True
+    if re.fullmatch(r"(?:告诉我|告诉我一下|说一下|也告诉我)?[吧呢啊吗呀哦]?", tail):
+        return True
+    return left.endswith("多少") and tail == "钱"
+
+
 # The display is validated separately at dispatch. For reversible navigation
 # a transcript change is context for the next turn, not a new screen epoch.
 HALT = re.compile(
@@ -1487,14 +1504,8 @@ class Request:
                     if (
                         self.done
                         and not self.cart
-                        and (
-                            not meaningful_update(version, self.text)
-                            or (
-                                compact(self.text).startswith(compact(version))
-                                and compact(self.text)[len(compact(version)) :]
-                                in ("吧", "呢", "啊", "吗", "呀", "哦")
-                            )
-                        )
+                        and not self.handoff
+                        and final_review_ready(version, self.text)
                     ):
                         self.emit("review_on_final", step=i)
                         if await self.review_observation(dev, f):

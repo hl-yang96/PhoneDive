@@ -12,6 +12,7 @@ from phonedive.speech_run import (
     clock_rows,
     compare_times,
     exit_notice,
+    final_review_ready,
     image_block,
     labeled_target,
     meaningful_update,
@@ -46,6 +47,43 @@ class ReplayTests(unittest.IsolatedAsyncioTestCase):
         f.image.info["phonedive_hidden"] = ((0.1, 0.3),)
         ref.block(f, rows, 1, event)
         event.assert_called_once_with("idle_image_reuse")
+
+    def test_review_only_shortcuts_cosmetic_asr_tails(self):
+        for a, b in [
+            ("名字和距离也", "名字和距离也告诉我。"),
+            ("能差多少", "能差多少钱？"),
+            ("票价", "票价呢"),
+            ("附近有吗", "附近有吗？"),
+        ]:
+            self.assertTrue(final_review_ready(a, b))
+        for a, b in [
+            ("", "告诉我"),
+            ("还有片子多", "还有片子多长"),
+            ("要看多少", "要看多少钱以内"),
+            ("叫什么", "叫什么，也告诉我评分"),
+            ("在哪里", "在哪里不要告诉我"),
+            ("看第一部", "看第二部"),
+            ("两个影院", "两个影院的距离"),
+        ]:
+            self.assertFalse(final_review_ready(a, b))
+
+    async def test_suffix_sends_full_request_to_review_and_allows_continuation(self):
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+
+        with TemporaryDirectory() as out:
+            r = Request(SimpleNamespace(cart=None, terra=False, out=Path(out)), Mock())
+            r.text = "名字和距离也告诉我。"
+            r.done = True
+            r.slow = SimpleNamespace(
+                complete_messages=AsyncMock(return_value="+查距离")
+            )
+            self.assertTrue(final_review_ready("名字和距离也", r.text))
+            self.assertFalse(await r.answer())
+            msg = r.slow.complete_messages.await_args.args[0][-1]
+            self.assertIn(r.text, str(msg))
+            self.assertEqual(r.handoff, "+查距离")
+            self.assertFalse((Path(out) / "answer.txt").exists())
 
     def test_review_repeats_questions_without_splitting_decimals(self):
         self.assertFalse(questions("有哪几家？"))
