@@ -99,6 +99,28 @@ def launch_profile(rows, zero):
     return stats
 
 
+def delivery_timeline(rows):
+    """Use hand-off events, including repeated reviews and incomplete runs."""
+    turn = result = None
+    reviews = []
+    for row in rows:
+        t = row["t"]
+        if row["event"] == "turn":
+            turn, result, reviews = t, None, []
+        elif row["event"] == "review_start" and turn is not None:
+            reviews.append(t)
+        elif row["event"] == "result":
+            result = t
+            break
+    data = {"reviews_after_final": len(reviews)}
+    if reviews:
+        data["final_to_first_review_ms"] = round(1000 * (reviews[0] - turn))
+        if result is not None:
+            data["last_review_to_result_ms"] = round(1000 * (result - reviews[-1]))
+            data["between_reviews_ms"] = round(1000 * (reviews[-1] - reviews[0]))
+    return data
+
+
 def profile(rows, *, timeline=False):
     def times(event):
         return [e["t"] for e in rows if e["event"] == event]
@@ -136,6 +158,7 @@ def profile(rows, *, timeline=False):
     summary["review_refreshes"] = len(times("review_refresh"))
     if timeline:
         summary["dispatch_timeline"] = dispatch_timeline(rows)
+        summary["delivery"] = delivery_timeline(rows)
     for lane in ("actor", "planner"):
         uploaded = 0
         sent = {}

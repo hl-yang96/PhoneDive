@@ -77,6 +77,30 @@ class VoiceMetrics(unittest.TestCase):
         self.assertEqual(gap["gap_ms"], 2100)
         self.assertEqual(result["under_2s"], 0)
 
+    def test_delivery_separates_repeated_reviews_without_inventing_results(self):
+        rows = [
+            {"t": 1, "event": "turn"},
+            {"t": 1.2, "event": "review_start"},
+            {"t": 2.3, "event": "continue"},
+            {"t": 3.5, "event": "review_start"},
+            {"t": 4, "event": "result"},
+        ]
+        self.assertEqual(
+            profile(rows, timeline=True)["delivery"],
+            {
+                "reviews_after_final": 2,
+                "final_to_first_review_ms": 200,
+                "between_reviews_ms": 2300,
+                "last_review_to_result_ms": 500,
+            },
+        )
+        self.assertNotIn(
+            "last_review_to_result_ms", profile(rows[:-1], timeline=True)["delivery"]
+        )
+        self.assertEqual(
+            profile(rows[1:], timeline=True)["delivery"], {"reviews_after_final": 0}
+        )
+
     def test_age_bins_and_window_cuts_only_cover_in_app_and_background(self):
         rows = [{"event": "speech", "t": 1}]
         for t, r, cut in [(1, 0, 0), (2, 1, 0), (22, -1, 4), (61, 2, 6), (62, -2, 4)]:
