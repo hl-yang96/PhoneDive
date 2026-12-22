@@ -401,6 +401,7 @@ class Android:
         self.socket_back = False
         self.low_latency = False
         self.input_after = None
+        self.last_skeleton = None
         self.coalesce_fades = False
         self.unresolved_fade = False
         self.page_backend = "scrcpy"
@@ -463,7 +464,12 @@ class Android:
                 prior = self.dispatch_frame if self.coalesce_fades else None
                 faded = prior is not None and dim_overlay(prior.image, f.image)
                 if not base and (placeholders(f.image) or faded):
-                    f = await self.wait_for_content(f, prior=prior)
+                    if not faded and self.same_skeleton(f):
+                        self.event("loading_repeat")
+                    else:
+                        f = await self.wait_for_content(f, prior=prior)
+                else:
+                    self.last_skeleton = None
                 self.unresolved_fade = prior is not None and dim_overlay(
                     prior.image, f.image
                 )
@@ -511,6 +517,18 @@ class Android:
     def exit_only_allowed(self, frame):
         return False
 
+    def same_skeleton(self, frame):
+        # An unchanged grid can be a populated table. Reuse only the
+        # wait decision. Fresh focus, OCR and dispatch checks still run.
+        prior = getattr(self, "last_skeleton", None)
+        return (
+            self.low_latency is True
+            and prior is not None
+            and prior[0] == frame.window
+            and time.monotonic() - prior[1] < 12
+            and prior[2] == grid(frame.image)
+        )
+
     async def wait_for_content(self, f, timeout=0.72, *, prior=None):
         """On a skeleton, coalesce read-only frames. Refresh and audit normally."""
 
@@ -544,6 +562,11 @@ class Android:
                 break
         # Never use the sampled image as proof of foreground or permission.
         fresh = await asyncio.to_thread(self.fresh)
+        self.last_skeleton = (
+            (fresh.window, time.monotonic(), grid(fresh.image))
+            if not fade and placeholders(fresh.image)
+            else None
+        )
         self.event(
             "loading_wait",
             cost_ms=round(1000 * (time.monotonic() - start)),
@@ -954,6 +977,7 @@ class Android:
             self.stuck_pages = 0
         if not self.allow_dispatch():
             return False
+        self.last_skeleton = None
         self.event("dispatch", op=cmd[0])
         if cmd.startswith("T "):
             self.v._control.sendall(

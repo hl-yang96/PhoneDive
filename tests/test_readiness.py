@@ -48,6 +48,19 @@ class ReadinessTest(unittest.IsolatedAsyncioTestCase):
             driver.fresh.assert_called_once()
             driver.act.assert_not_called()
 
+    async def test_repeat_wait_only_on_identical_unresolved_window(self):
+        f = Frame(5, time.monotonic(), self.sheet, "app")
+        driver = Mock(low_latency=True)
+        driver.fresh.return_value = f
+        await Android.wait_for_content(driver, f, 0)
+        self.assertTrue(Android.same_skeleton(driver, f))
+        for image, window in ((self.sheet, "another"), (self.text, "app")):
+            self.assertFalse(
+                Android.same_skeleton(driver, Frame(6, f.stamp, image, window))
+            )
+        driver.low_latency = False
+        self.assertFalse(Android.same_skeleton(driver, f))
+
     def test_paired_blocks_on_gray_sheet(self):
         cards = Image.new("RGB", (144, 288), (246, 246, 246))
         draw = ImageDraw.Draw(cards)
