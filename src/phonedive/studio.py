@@ -826,9 +826,10 @@ class Console:
             if job.cancelled():
                 self.messages.put_nowait({"liveEnd": True, "status": "连续对话已关闭"})
 
-    async def propose_launch(self, text, mode):
+    async def propose_launch(self, text, mode) -> bool | None:
         """An optional early switch is a model decision, before the full task.
 
+        True confirms a switch, None means an explicit W, False declines.
         No second provider or credentials are used. Other modes route through
         the ordinary visual action loop once the utterance is complete.
         """
@@ -862,7 +863,7 @@ class Console:
             + options
             + "。当前应用为"
             + self.app_names.get(self.p.package, self.p.package)
-            + "。明确指定应用时必须尊重指定。也可只说查询目标，无需说打开。仅当查询对象明确、当前应用不能满足且另有唯一明确适合的候选时，才按用途切换。缺少查询对象、指代当前画面、名称不完整、指定应用不可用、多个适合、有歧义、条件未定、改口或非只读任务，只返回W。只返回W或A 空格 序号，例如A 0。",
+            + "。仅处理用户对助手的明确请求。闲聊、陈述、背景对话或内容不完整时返回W。明确指定应用时必须尊重指定。也可只说查询目标，无需说打开。仅当查询对象明确、当前应用不能满足且另有唯一明确适合的候选时，才按用途切换。缺少查询对象、指代当前画面、名称不完整、指定应用不可用、多个适合、有歧义、条件未定、改口或非只读任务，只返回W。只返回W或A 空格 序号，例如A 0。",
             "input": text,
         }
         try:
@@ -883,6 +884,8 @@ class Console:
             for b in a.get("content", [])
             if b.get("type") == "output_text"
         ).strip()
+        if reply == "W":
+            return None  # May reconsider once as the current utterance grows.
         choices = {f"A {i}": pkg for i, pkg in enumerate(available)}
         chosen = choices.get(reply)
         if (
@@ -909,7 +912,7 @@ class Console:
             launch.cancel()
             await asyncio.gather(launch, return_exceptions=True)
             return False
-        return await launch
+        return bool(await launch)
 
     async def open_app(self, package):
         if package not in self.apps or not self.ready or self.stop.is_set():
@@ -951,6 +954,7 @@ class Console:
 
     async def dictate(self, mode, deep, held=False, early=False):
         launch = None
+        attempts = 0
         opened = None
         result = "未提交任务，请检查麦克风、语音模型和前台应用。"
         try:
@@ -986,10 +990,17 @@ class Console:
                         early
                         and mode == "api"
                         and not held
-                        and early_request(previous, text, self.apps)
-                        and not launch
+                        and early_request(
+                            previous,
+                            text,
+                            self.apps,
+                            asked=opened,
+                            job=launch,
+                            attempts=attempts,
+                        )
                         and candidate != self.p.package
                     ):
+                        attempts += 1
                         opened = text
                         launch = asyncio.create_task(self.propose_launch(text, mode))
                         self.messages.put_nowait(

@@ -167,6 +167,49 @@ class TurnTests(unittest.IsolatedAsyncioTestCase):
         self.c.open_app.assert_not_awaited()
         self.c.execute.assert_awaited_once()
 
+    async def test_second_partial_can_resolve_a_model_wait_once(self):
+        self.c.propose_launch.side_effect = [None, True]
+        await self.h("start", "")
+        for part in (
+            "我想知道今天",
+            "我想知道今天家附近",
+            "我想知道今天家附近的影院",
+            "我想知道今天家附近的影院票价是多少",
+        ):
+            await self.h("partial", part)
+            await asyncio.sleep(0)
+        self.assertEqual(
+            [c.args[0] for c in self.c.propose_launch.await_args_list],
+            ["我想知道今天家附近", "我想知道今天家附近的影院"],
+        )
+        await self.h("final", "我想知道今天家附近的影院票价是多少")
+        await self.c.task
+        self.c.execute.assert_awaited_once()
+
+    async def test_no_reconsideration_after_failed_or_committed_launch(self):
+        for first in (False, True):
+            self.c.propose_launch.reset_mock()
+            self.c.propose_launch.return_value = first
+            await self.h("start", "")
+            for part in (
+                "帮我查一下周末",
+                "帮我查一下周末附近的",
+                "帮我查一下周末附近的电影院",
+            ):
+                await self.h("partial", part)
+                await asyncio.sleep(0)
+            self.c.propose_launch.assert_awaited_once()
+            await self.h("final", part)
+            await self.c.task
+
+    async def test_live_background_chat_cannot_trigger_speculation(self):
+        await self.h("start", "")
+        await self.h("partial", "他说明早八点")
+        await self.h("partial", "他说明早八点一起去看电影")
+        await self.h("final", "他说明早八点一起去看电影")
+        self.c.propose_launch.assert_not_called()
+        self.c.execute.assert_not_called()
+
     async def test_final_speech_does_not_wait_for_a_speculative_model(self):
         pending = asyncio.Event()
 

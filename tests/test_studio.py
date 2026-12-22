@@ -105,9 +105,9 @@ class StudioTest(unittest.IsolatedAsyncioTestCase):
                     "status": "completed",
                     "output": [{"content": [{"type": "output_text", "text": raw}]}],
                 }
-                self.assertEqual(
+                self.assertIs(
                     await c.propose_launch("帮我打开猫眼", "api"),
-                    raw == "A 1",
+                    None if raw == "W" else raw == "A 1",
                 )
             c.open_app.assert_awaited_once_with(c.apps[1])
             self.assertFalse(await c.propose_launch("打开猫眼", "cli"))
@@ -136,9 +136,9 @@ class StudioTest(unittest.IsolatedAsyncioTestCase):
                     "status": "completed",
                     "output": [{"content": [{"type": "output_text", "text": raw}]}],
                 }
-                self.assertEqual(
+                self.assertIs(
                     await c.propose_launch("打开可以查看附近影城排片的软件", "api"),
-                    raw == "A 1",
+                    None if raw == "W" else raw == "A 1",
                 )
             prompt = post.await_args.kwargs["json"]["instructions"]
             self.assertIn("A 1 猫眼", prompt)

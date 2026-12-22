@@ -79,7 +79,7 @@ def target(text, apps, names=None):
     return next((pkg for pkg in apps if LABELS.get(pkg) == match[1]), None)
 
 
-def early_request(previous, text, apps):
+def early_request(previous, text, apps, *, asked=None, job=None, attempts=0):
     """Gate speculative routing on stable speech, without picking a package."""
     if len(apps) < 2 or not previous or unsupported_open(text, apps):
         return False
@@ -88,16 +88,21 @@ def early_request(previous, text, apps):
         return False
     if STOP.search(now):
         return False
+    if asked:
+        # Only an explicit W means "ask again". Never retry a failed
+        # request, an in-flight decision or a switch that touched the phone.
+        if attempts >= 2 or job is None or not job.done() or job.cancelled():
+            return False
+        if job.exception() or job.result() is not None:
+            return False
+        prefix = addressed(asked).strip(" ，。！？,.!?")
+        return now.startswith(prefix) and len(now) - len(prefix) >= 3
     match = re.match(r"^(?:请)?(?:帮我)?打开(.+)", before)
     if match:
         return len(match[1]) >= 2
     # Only decide *when* to ask. The model must decide whether the current
     # app suffices, whether the goal is clear, and which grant to use.
-    return (
-        len(before) >= 6
-        and len(now) >= 9
-        and bool(re.match(r"^(?:请)?(?:帮我|给我|帮忙)?(?:查|搜|找|看)", before))
-    )
+    return len(before) >= 6 and len(now) >= 9
 
 
 def route_changed(start, text, apps, names=None):

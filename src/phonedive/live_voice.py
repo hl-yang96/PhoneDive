@@ -173,6 +173,7 @@ class LiveSession:
         self.pages = deque()
         self.delta = None
         self.early_job = None
+        self.launch_attempts = 0
         self.defer_launch = False
         self.pending = None
         self.opened = self.previous = None
@@ -271,6 +272,7 @@ class LiveSession:
             if not self.c.task or self.c.task.done():
                 self.pages.clear()
             self.previous = None
+            self.launch_attempts = 0
             self.defer_launch = False
             self.interrupted = self.suppressed = False
             self.emit(hearing=True, partial="")
@@ -335,13 +337,21 @@ class LiveSession:
                 self.early
                 and self.mode == "api"
                 and not self.defer_launch
-                and early_request(self.previous, text, self.c.apps)
-                and not self.opened
+                and intent == "request"
+                and early_request(
+                    self.previous,
+                    text,
+                    self.c.apps,
+                    asked=self.opened,
+                    job=self.early_job,
+                    attempts=self.launch_attempts,
+                )
                 and not self.delta
                 and candidate != self.c.p.package
                 and self.c.ready
                 and not (self.c.task and not self.c.task.done())
             ):
+                self.launch_attempts += 1
                 self.opened = text
                 self.early_job = self.c.task = asyncio.create_task(
                     self.c.propose_launch(text, self.mode)

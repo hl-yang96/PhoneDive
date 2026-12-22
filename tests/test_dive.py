@@ -154,6 +154,25 @@ class VoiceTest(unittest.IsolatedAsyncioTestCase):
         self.c.propose_launch.assert_awaited_once_with("查一下明天下午的电影", "api")
         self.c.execute.assert_awaited_once_with("查一下明天下午的电影票价", "api", True)
 
+    async def test_dictation_no_verb_gate_and_only_one_retry_after_wait(self):
+        self.c.propose_launch.side_effect = [None, None]
+        await self.play(
+            [
+                "明早从北京出发",
+                "明早从北京出发到上海",
+                "明早从北京出发到上海的",
+                "明早从北京出发到上海的高铁",
+                "明早从北京出发到上海的高铁还有票吗",
+                "明早从北京出发到上海的高铁还有票吗？",
+            ]
+        )
+        self.assertEqual(
+            [c.args[0] for c in self.c.propose_launch.await_args_list],
+            ["明早从北京出发到上海", "明早从北京出发到上海的高铁"],
+        )
+        self.c.open_app.assert_not_called()
+        self.c.execute.assert_awaited_once()
+
     async def test_release_and_no_early(self):
         await self.play(["打开猫眼", "打开猫眼", "打开猫眼"], held=True)
         self.c.open_app.assert_not_called()
