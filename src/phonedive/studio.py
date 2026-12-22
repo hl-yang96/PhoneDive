@@ -18,6 +18,7 @@ import httpx
 
 from .agent import (
     Android,
+    audit_observation,
     inspect_screen,
     protect,
     shield_suggestions,
@@ -944,6 +945,37 @@ class Console:
             "只能提前执行只读查询。没有合适项、当前应用能做、确实无法区分的同类候选、指定应用不可用、请求不清楚、只有地点或时间、指代当前页面、闲聊、交易、写操作或改口，输出W。\n"
             + syntax
         )
+        # Only borrow decoded pixels. A cancelled prediction must not leave
+        # a RESET_VIDEO acknowledgement for the next switch to consume.
+        home = None
+        if self.p.package in HOME_PACKAGES and isinstance(self.v, Video):
+            home = asyncio.create_task(self._read_home())
+        try:
+            return await self._select_app(
+                key, instructions, text, choices, expected, started, home
+            )
+        finally:
+            if home is not None:
+                home.cancel()
+                await asyncio.gather(home, return_exceptions=True)
+
+    async def _read_home(self):
+        probe = self.p.probe()
+        reader = StudioDriver(probe, self.v, self.tool, self.event)
+        reader.window = await asyncio.to_thread(reader.focus)
+        f = reader.latest()
+        if not 0 <= time.monotonic() - f.stamp < 15 or placeholders(f.image):
+            return None
+        rows = await reader.inspect_frame(f)
+        if not rows:
+            return None
+        audit_observation(f.image, rows)
+        protect(rows, "F")
+        return f, rows
+
+    async def _select_app(
+        self, key, instructions, text, choices, expected, started, home
+    ):
         try:
             if self.flash_launch:
                 if self.router is None:
@@ -992,11 +1024,18 @@ class Console:
         self.messages.put_nowait(
             {"log": f"{provider} 选中 {label} · 含候选检查 {elapsed:.2f} 秒"}
         )
-        # No await between committing to a switch and marking the writer.
+        # Stay cancellable while reading. A new speech constraint can still
+        # supersede the proposal until we actually commit to the switch.
+        prepared = await home if home is not None else None
+        if self.stop.is_set() or not self.ready:
+            return False
         self.launch_wait_logged = False
         self.switching = asyncio.current_task()
         try:
-            await self.open_app(chosen)
+            if prepared is None:
+                await self.open_app(chosen)
+            else:
+                await self.open_app(chosen, prepared=prepared)
             self.messages.put_nowait(
                 {
                     "log": f"已确认 {label} 页面可用 · 含选应用共 {time.monotonic() - started:.2f} 秒"
@@ -1016,7 +1055,7 @@ class Console:
             return False
         return bool(await launch)
 
-    async def open_app(self, package):
+    async def open_app(self, package, *, prepared=None):
         if package not in self.apps or not self.ready or self.stop.is_set():
             raise RuntimeError("unexpected foreground")
         dev = StudioDriver(self.p, self.v, self.tool, self.event)
@@ -1033,7 +1072,23 @@ class Console:
             await asyncio.to_thread(self.p.check)
             self.p.display = await asyncio.to_thread(self.p.screen_size, dev.size)
             if self.p.package != package:
-                f = await dev.observe(False)
+                if (
+                    prepared
+                    and self.p.package in HOME_PACKAGES
+                    and prepared[0].window == self.p.window
+                    and 0 <= time.monotonic() - prepared[0].stamp < 15
+                    and prepared[0].image.size == dev.size
+                    and delta(grid(prepared[0].image), grid(dev.latest().image))
+                    <= 0.004
+                ):
+                    f, rows = prepared
+                    dev.window = f.window
+                    dev.audit = asyncio.get_running_loop().create_future()
+                    dev.audit.set_result(rows)
+                    self.event("home_audit_reused")
+                else:
+                    f = await dev.observe(False)
+                # act() still takes and audits a fresh capture before dispatch.
                 if not await dev.act(f, "A " + str(self.apps.index(package))):
                     raise RuntimeError("switch refused")
                 dev.dismiss_launch_ad = os.getenv("PHONEDIVE_SKIP_LAUNCH_AD") == "1"

@@ -84,6 +84,82 @@ class StudioTest(unittest.IsolatedAsyncioTestCase):
             self.assertIs(d.voice_launcher, True)
             d.act.assert_awaited_once_with(d.observe.return_value, "A 1")
 
+    async def test_speech_can_interrupt_home_read_even_after_model_choice(self):
+        from unittest.mock import patch
+
+        c = self.c
+        c.v = studio.Video("fake", "fake")
+        c.p.package = "com.miui.home"
+        c.apps = (c.p.package, "org.example")
+        c.p.adb.return_value = b"org.example/.Home"
+        c.ready = True
+        c.flash_launch = False
+        started, selected, cancelled = asyncio.Event(), asyncio.Event(), asyncio.Event()
+
+        async def read():
+            started.set()
+            try:
+                await asyncio.Event().wait()
+            finally:
+                cancelled.set()
+
+        async def route(*args):
+            await started.wait()
+            selected.set()
+            return "A 0"
+
+        c._read_home = read
+        c.terra_route = route
+        c.open_app = AsyncMock()
+        with patch.object(studio, "api_key", return_value="mock"):
+            job = asyncio.create_task(c.propose_launch("查看附近影院", "api"))
+            await asyncio.wait_for(selected.wait(), 1)
+            self.assertFalse(await asyncio.wait_for(c.finish_launch(job), 1))
+        c.open_app.assert_not_called()
+        self.assertTrue(cancelled.is_set())
+        self.assertIsNone(c.switching)
+
+    async def test_home_read_preserves_final_check_and_falls_back_on_drift(self):
+        import time
+        from unittest.mock import patch
+
+        from PIL import Image
+
+        c = self.c
+        c.p.package = "com.miui.home"
+        c.apps = (c.p.package, "org.example")
+        c.ready = True
+        c.p.check.side_effect = lambda: setattr(c.p, "window", "home")
+        im = studio.mask(Image.new("RGB", (100, 200)))
+        f = studio.Frame(1, time.monotonic(), im, "home")
+        rows = [{"text": "桌面", "bounds": [20, 60, 30, 80]}]
+        for changed in (False, True):
+            v = Image.new("RGB", im.size, "white") if changed else im.copy()
+            v.putpixel((20, 60), (255, 255, 255))
+            c.v.latest.return_value = (2, time.monotonic(), v)
+            c.v.error = None
+            c.p.adb.return_value = b"org.example/.Main"
+
+            async def observe(dev, base):
+                dev.audit = asyncio.get_running_loop().create_future()
+                dev.audit.set_result(rows)
+                return dev.latest()
+
+            with (
+                patch.object(
+                    studio.StudioDriver, "observe", autospec=True, side_effect=observe
+                ) as read,
+                patch.object(
+                    studio.StudioDriver, "recheck_switch", return_value=False
+                ) as validate,
+            ):
+                with self.assertRaisesRegex(RuntimeError, "switch refused"):
+                    await c.open_app(c.apps[1], prepared=(f, rows))
+                self.assertEqual(read.await_count, int(changed))
+                validate.assert_awaited_once()
+                self.assertEqual(validate.await_args.args[0].seq, 2 if changed else 1)
+        self.assertFalse(any("start" in call.args for call in c.p.adb.call_args_list))
+
     async def test_launch_wait_is_reported_once_per_switch(self):
         c = self.c
         c.switching = asyncio.current_task()
