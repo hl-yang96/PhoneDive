@@ -19,6 +19,7 @@ from phonedive.agent import protect
 from phonedive.record import Recording
 
 from .bailian import DEEPSEEK, MODELS, Flash
+from .deepseek import DeepSeekReview
 from .device import Phone, select, server
 from .studio import MODEL, Console, StudioDriver, Video, packages, vision_tool
 
@@ -78,6 +79,8 @@ async def trial(args):
         raise ValueError("Require task text and a Flash actor for escalation")
     is_ds = model == DEEPSEEK
     env_key = "DEEPSEEK_API_KEY" if is_ds else "DASHSCOPE_API_KEY"
+    if args.deepseek_planner and not os.getenv("DEEPSEEK_API_KEY"):
+        raise ValueError("Set DEEPSEEK_API_KEY for the planner")
     if model != MODEL and not os.getenv(env_key):
         raise ValueError(f"Set {env_key} for the trial")
     out = args.out
@@ -141,6 +144,10 @@ async def trial(args):
             Recording(v, out / "capture.mp4"),
         ):
             runner = Runner(p, v, None, tool)
+            if args.deepseek_planner:
+                runner.slow_provider = DeepSeekReview(
+                    os.environ["DEEPSEEK_API_KEY"], runner.event
+                )
             runner.timeout = 145
             runner.steps = 18
             runner.overlap_review = args.overlap_review
@@ -164,7 +171,7 @@ async def trial(args):
                 navigation_limit=args.navigation_limit,
                 protocol="public-spec-v2",
                 overlap_review=args.overlap_review,
-                planner=MODEL,
+                planner=DEEPSEEK if args.deepseek_planner else MODEL,
                 previous_image=args.previous_image,
                 pages_only=args.pages_only,
                 task_hash=hashlib.sha256(task.encode()).hexdigest(),
@@ -186,6 +193,11 @@ def main():
         "--pages-only",
         action="store_true",
         help="Constrain the task to reading a single scrollable list. Block taps and navigation locally.",
+    )
+    parser.add_argument(
+        "--deepseek-planner",
+        action="store_true",
+        help="Send the bounded planning history and final review to DeepSeek Flash",
     )
     parser.add_argument("--serial", required=True)
     parser.add_argument("--package", required=True)

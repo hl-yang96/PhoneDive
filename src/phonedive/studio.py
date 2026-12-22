@@ -523,6 +523,7 @@ class Findings:
 
 
 class Console:
+    slow_provider = None
     meter_retired = False
     overlap_review = False
 
@@ -876,6 +877,7 @@ class Console:
             key = api_key() if mode == "api" else ""
             if mode == "api" and not key:
                 raise RuntimeError("API key required")
+            standalone = mode == "api" and self.slow_provider is not None
             pipelined = (
                 mode == "api"
                 and os.getenv("PHONEDIVE_PIPELINE") == "1"
@@ -888,6 +890,7 @@ class Console:
                     warm.append(self.make_actor(key))
                 if (
                     engine in ("twin", "strategy", "parallel")
+                    and not standalone
                     and os.getenv("PHONEDIVE_PLANNER_SESSION", "1") == "1"
                 ):
                     warm.append(PlannerContinuation(key, self.event))
@@ -927,13 +930,22 @@ class Console:
                 channel=mode,
                 persistent=persistent and os.getenv("PHONEDIVE_ENGINE") != "classic",
             )
-            async with httpx.AsyncClient(
-                event_hooks={"request": [record_api]} if mode == "api" else {},
-                http2=True,
-                headers=headers,
-                timeout=32,
-                transport=transport,
-            ) as client:
+            async with (
+                contextlib.AsyncExitStack() as stack,
+                httpx.AsyncClient(
+                    event_hooks={"request": [record_api]} if mode == "api" else {},
+                    http2=True,
+                    headers=headers,
+                    timeout=32,
+                    transport=transport,
+                ) as client,
+            ):
+                slow_client = client
+                if standalone:
+                    slow_client = await stack.enter_async_context(self.slow_provider)
+                    self.event(
+                        "planner_provider", model=slow_client.model, stateful=False
+                    )
                 engine = os.getenv("PHONEDIVE_ENGINE", "twin")
                 if engine not in (
                     "classic",
@@ -948,7 +960,7 @@ class Console:
                     raise ValueError("parallel requires read-only API mode")
                 tracks = (
                     Tracks(
-                        client,
+                        slow_client,
                         MODEL,
                         query,
                         dev,
@@ -977,9 +989,12 @@ class Console:
                         )
                         if persistent
                         and engine in ("twin", "strategy", "parallel")
+                        and not standalone
                         and os.getenv("PHONEDIVE_PLANNER_SESSION", "1") == "1"
                         else None,
-                        planner_model=os.getenv("PHONEDIVE_PLANNER_MODEL", "").strip(),
+                        planner_model=slow_client.model
+                        if standalone
+                        else os.getenv("PHONEDIVE_PLANNER_MODEL", "").strip(),
                         limit=int(
                             os.getenv(
                                 "PHONEDIVE_WINDOW", "1" if mode == "codex" else "3"
@@ -1025,7 +1040,7 @@ class Console:
 
                 async def review(h, answer, images, *, overlap=False):
                     return await checked_synthesis(
-                        client,
+                        slow_client,
                         final_model,
                         query,
                         h,
@@ -1051,7 +1066,7 @@ class Console:
 
                 async def closeout(h, images):
                     return await check_answer(
-                        client,
+                        slow_client,
                         final_model,
                         query,
                         h,

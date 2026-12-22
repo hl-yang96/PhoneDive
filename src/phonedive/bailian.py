@@ -261,7 +261,7 @@ class Flash:
                     + "用户原始任务："
                     + prefix.removeprefix("Task: ").removesuffix("\n")
                     + (
-                        "\n若请求的末条还未完整出现，继续 N; 。过程页不要交接。只输出一条指令。"
+                        "\n若请求的末条还未完整出现，继续翻页。只返回以下之一：N; P; W; !; X blocked; 。不许复述任何文字、标点说明或理由。"
                         if self.pages_only
                         else "\n只给一个动作，遵守用户限定的操作范围。不要打开用户禁止的详情。"
                     ),
