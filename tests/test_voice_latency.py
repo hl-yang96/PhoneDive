@@ -61,6 +61,35 @@ class VoiceMetrics(unittest.TestCase):
         self.assertEqual(summary["under_2s"], 1)
         self.assertNotIn("dispatch_timeline", profile(rows))
 
+    def test_age_bins_and_window_cuts_only_cover_in_app_and_background(self):
+        rows = [{"event": "speech", "t": 1}]
+        for t, r, cut in [(1, 0, 0), (2, 1, 0), (22, -1, 4), (61, 2, 6), (62, -2, 4)]:
+            lane = "actor" if r >= 0 else "planner"
+            rows.append(
+                {"t": t, "event": "voice_context", "lane": lane, "archived": cut}
+            )
+            if r < 0:
+                rows.append({"t": t, "event": "plan_send", "final": r == -2})
+            for dt, k in [
+                (0, "flash_request"),
+                (0.1, "flash_first_delta"),
+                (0.2, "flash_usage"),
+            ]:
+                rows.append(
+                    {"t": t + dt, "event": k, "request": r, "tokens": 100, "cached": 25}
+                )
+        data = profile(rows, timeline=True)
+        actor = data["actor"]["breakdown"]
+        plan = data["planner"]["breakdown"]
+        self.assertEqual(actor["in_app"]["n"], 2)
+        self.assertEqual(actor["seconds_0_20"]["n"], 1)
+        self.assertEqual(actor["seconds_60_80"]["p90_full_ms"], 200)
+        self.assertEqual(actor["window_stable"]["n"], 1)
+        self.assertEqual(plan["window_shift"]["cache_pct"], 25)
+        self.assertEqual(plan["review"]["n"], 1)
+        self.assertNotIn("seconds_60_80", plan)
+        self.assertNotIn("breakdown", profile(rows)["actor"])
+
     def test_launch_timing_counts_wait_but_does_not_credit_rejected_choice(self):
         rows = [
             {"t": 0, "event": "launch_catalog", "candidates": 9},

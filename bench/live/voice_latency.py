@@ -2,7 +2,9 @@
 
 import argparse
 import json
+import math
 import statistics
+from collections import defaultdict
 from itertools import pairwise
 from pathlib import Path
 
@@ -136,18 +138,31 @@ def profile(rows, *, timeline=False):
         costs = []
         stamps = []
         revision_age = []
+        phase = "unknown"
+        last_cut = 0
+        cut = None
+        contexts = {}
         for e in rows:
             t = e["t"]
             if e["event"] == "voice_context" and e["lane"] == lane:
+                boundary = e.get("archived")
+                cut = None if boundary is None else boundary != last_cut
+                if boundary is not None:
+                    last_cut = boundary
                 stamps.append(t)
                 uploaded += e.get("image_bytes", 0)
                 rev = e.get("revision")
                 if rev and rev <= len(asr):
                     revision_age.append(t - asr[rev - 1])
+            if lane == "planner" and e["event"] == "plan_send":
+                phase = "review" if e.get("final") else "background"
             r = e.get("request")
             if r is None or (r < 0) != (lane == "planner"):
                 continue
             if e["event"] == "flash_request":
+                if lane == "actor":
+                    phase = "launch" if r == 0 else "in_app"
+                contexts[r] = (phase, cut)
                 sent[r] = t
                 first.pop(r, None)
             elif e["event"] == "flash_first_delta" and r in sent:
@@ -160,6 +175,7 @@ def profile(rows, *, timeline=False):
                         t - sent[r],
                         e["tokens"],
                         e.get("cached") or 0,
+                        *contexts[r],
                     )
                 )
 
@@ -183,6 +199,30 @@ def profile(rows, *, timeline=False):
             first_15s=summarize([x for x in costs if x[0] < 15]),
             after_60s=summarize([x for x in costs if x[0] >= 60]),
         )
+        if timeline:
+            # Terminal responses often generate much more text. Do not
+            # attribute them or launcher selection to an older context.
+            slices = defaultdict(list)
+            for sample in costs:
+                elapsed, _, _, _, _, role, moved = sample
+                slices[role].append(sample)
+                if role in ("in_app", "background"):
+                    start = 20 * int(elapsed // 20)
+                    slices[f"seconds_{start}_{start + 20}"].append(sample)
+                    if moved is not None:
+                        slices["window_shift" if moved else "window_stable"].append(
+                            sample
+                        )
+            summary[lane]["breakdown"] = {
+                name: {
+                    **summarize(group),
+                    "p90_full_ms": round(
+                        1000
+                        * sorted(x[2] for x in group)[math.ceil(len(group) * 0.9) - 1]
+                    ),
+                }
+                for name, group in slices.items()
+            }
     return summary
 
 

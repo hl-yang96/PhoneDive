@@ -101,3 +101,5 @@ The output contains private recordings and transcripts. Never check it into git.
 `python bench/live/voice_latency.py --timeline path/to/trace.jsonl` 输出相邻派发间的等待、拒绝和请求次数。快轨、慢轨分别统计首段与完整返回耗时，前 15 秒、60 秒后的样本数和缓存读取占比。派发包含未达到预期效果的动作。不要把相邻派发时间当成应用响应时间或任务完成率。
 
 可用 `PHONEDIVE_VOICE_HISTORY=anchors` 试验慢轨背景规划的图片选择。超过 13 张图后保留最初两张应用内画面、前两次与最近五次点击或返回前的画面、最近五张和本次新增图，保留文本和回执。仅用于只读语音评测。终审重新带上所有图片，早期图仍用归档质量。这个模式可能降低前缀命中率并增加终审开销，默认的 `archive` 模式仍传输所有慢轨图片。启用前请在相同语音和设备上对照整题完成度、未缓存输入和最终交付延迟。
+
+使用 `--timeline` 时还会输出 `actor.breakdown` 与 `planner.breakdown`。以转写服务就绪为起点，每 20 秒按请求发起时刻分组。选应用和终审分别列出，不混入应用内快轨和后台慢轨。每组仅含有首段和用量回执的 Flash 请求，P90 取排序后的第 ⌈0.9 × 样本数⌉ 个。窗口切换与未切换分组根据历史图归档边界是否移动判断，切换和缓存未命中不等价。小样本的 P90 可能就是最大值。
