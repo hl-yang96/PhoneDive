@@ -7,14 +7,18 @@ import io
 from PIL import Image
 
 
-def _archive(block):
+def _archive(block, webp=False):
     # Only re-encode the already masked outbound image. Downsampling can
     # silently destroy decimal points or change small CJK glyphs.
     url = block["image_url"]["url"]
     with Image.open(io.BytesIO(base64.b64decode(url.split(",", 1)[1]))) as image:
         out = io.BytesIO()
-        image.save(out, "JPEG", quality=52, optimize=True)
-    value = "data:image/jpeg;base64," + base64.b64encode(out.getvalue()).decode()
+        if webp:
+            image.save(out, "WEBP", quality=65, method=4)
+        else:
+            image.save(out, "JPEG", quality=52, optimize=True)
+    codec = "webp" if webp else "jpeg"
+    value = f"data:image/{codec};base64," + base64.b64encode(out.getvalue()).decode()
     if len(value) >= len(url):
         return block
     return {"type": "image_url", "image_url": {"url": value}}
@@ -76,8 +80,9 @@ class VisualMemory:
     planner message can contain many screens, and a repeat may contain none.
     """
 
-    def __init__(self, enabled=True):
+    def __init__(self, enabled=True, *, webp=False):
         self.enabled = enabled
+        self.webp = webp
         self.jobs = {}
         self.cut = {}
         self.archived = {}
@@ -85,7 +90,7 @@ class VisualMemory:
     def stage(self, image):
         if not self.enabled:
             return
-        task = asyncio.create_task(asyncio.to_thread(_archive, image))
+        task = asyncio.create_task(asyncio.to_thread(_archive, image, self.webp))
         task.add_done_callback(lambda t: None if t.cancelled() else t.exception())
         self.jobs[id(image)] = task
 
@@ -102,12 +107,11 @@ class VisualMemory:
         ok = job and job.done() and not job.cancelled() and not job.exception()
         return job.result() if ok else block
 
-    def planner_prefix(self, messages):
-        """Freeze the representation on first use, not at a moving boundary.
+    def planner_prefix(self, messages, *, planning=False):
+        """Freeze the representation even if the request is later cancelled.
 
-        Only earlier observations with a completed background encoding qualify.
-        The most recent frame always enters at original quality, including a
-        text-only follow-up. A cancelled request keeps the same prefix.
+        The WebP trial can send an already encoded newest frame during
+        background planning. Never compress a new final-review frame.
         """
         if not self.enabled:
             return messages
@@ -124,7 +128,8 @@ class VisualMemory:
         for block in images:
             key = id(block)
             if key not in self.archived:
-                self.archived[key] = block if block is newest else self._ready(block)
+                keep = block is newest and not (self.webp and planning)
+                self.archived[key] = block if keep else self._ready(block)
         return self._project(messages)
 
     def _project(self, messages):

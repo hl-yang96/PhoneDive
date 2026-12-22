@@ -116,6 +116,63 @@ class Windows(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(req.wire(h[:6], "actor"), h[:6])
         await req.memory.close()
 
+    async def test_webp_preserves_prefix_and_actor_and_skips_unsafe_modes(self):
+        from unittest.mock import Mock, patch
+
+        from phonedive.speech_run import Request
+
+        with patch.dict("os.environ", PHONEDIVE_VOICE_HISTORY="webp"):
+            r = Request(SimpleNamespace(cart=0, terra=False), Mock())
+            for cart, terra in [(1, False), (0, True)]:
+                off = Request(SimpleNamespace(cart=cart, terra=terra), Mock())
+                self.assertFalse(off.freeze_planner)
+                self.assertFalse(off.memory.webp)
+        h = turns(3)
+        images = [msg["content"][-1] for msg in h[1::2]]
+        prepared = {
+            "type": "image_url",
+            "image_url": {"url": "data:image/webp;base64,x"},
+        }
+        jobs = [asyncio.Future() for _ in images]
+        for im, job in zip(images, jobs):
+            r.memory.jobs[id(im)] = job
+        jobs[1].set_result(prepared)
+        preview = r.wire(h[:4], "planner", planning=True)
+        self.assertIs(preview[1]["content"][-1], images[0])
+        self.assertIs(preview[3]["content"][-1], prepared)
+        self.assertEqual(r.emit.call_args.kwargs["webp_images"], 1)
+        jobs[0].set_result(prepared)
+        jobs[2].set_result(prepared)
+        final = r.wire(h[:-1], "planner")
+        self.assertEqual(final[:4], preview)
+        self.assertIs(final[-1]["content"][-1], images[2])
+        self.assertEqual(r.wire(h[:-1], "actor"), h[:-1])
+        self.assertIs(h[3]["content"][-1], images[1])
+        await r.memory.close()
+
+    async def test_webp_encodes_only_masked_image_and_never_resizes(self):
+        import base64
+        import io
+
+        from PIL import features
+
+        if not features.check("webp"):
+            self.skipTest("optional WebP codec unavailable")
+        mem = VisualMemory(webp=True)
+        im = Image.effect_noise((400, 800), 64).convert("RGB")
+        block = image_block(
+            SimpleNamespace(image=im), [{"text": "某小区", "bounds": (10, 20, 230, 96)}]
+        )
+        mem.stage(block)
+        await asyncio.gather(*mem.jobs.values())
+        url = mem._ready(block)["image_url"]["url"]
+        self.assertTrue(url.startswith("data:image/webp;base64,"))
+        self.assertLess(len(url), len(block["image_url"]["url"]))
+        with Image.open(io.BytesIO(base64.b64decode(url.split(",")[1]))) as arch:
+            self.assertEqual(arch.size, im.size)
+            self.assertGreater(min(arch.getpixel((120, 60))), 245)
+        await mem.close()
+
     async def test_failure_or_late_compression_keeps_original(self):
         mem = VisualMemory()
         h = turns(12)

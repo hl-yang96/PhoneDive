@@ -836,13 +836,18 @@ class Request:
         self.evidence = []
         self.planned = self.reported = 0
         history = os.environ.get("PHONEDIVE_VOICE_HISTORY", "archive")
-        self.memory = VisualMemory(history != "append")
+        webp = (
+            history == "webp"
+            and not self.args.cart
+            and not getattr(self.args, "terra", False)
+        )
+        self.memory = VisualMemory(history != "append", webp=webp)
         self.working_set = history == "anchors"
-        self.freeze_planner = history == "prefix" and not self.args.cart
+        self.freeze_planner = webp or (history == "prefix" and not self.args.cart)
 
     def wire(self, messages, lane, *, planning=False):
         if lane == "planner" and self.freeze_planner:
-            projected = self.memory.planner_prefix(messages)
+            projected = self.memory.planner_prefix(messages, planning=planning)
         else:
             projected = self.memory.view(messages, lane)
         if planning and self.working_set and self.memory.enabled and not self.args.cart:
@@ -861,6 +866,7 @@ class Request:
             messages=len(projected),
             images=len(images),
             image_bytes=sum(map(len, images)),
+            webp_images=sum(url.startswith("data:image/webp;") for url in images),
             archived=self.memory.cut.get(lane, 0),
         )
         return projected
