@@ -3,6 +3,7 @@
 import argparse
 import asyncio
 import contextlib
+import itertools
 import json
 import os
 import re
@@ -324,6 +325,26 @@ def numeric_evidence(image, rows):
     return sorted(fields)[:40]
 
 
+def timeline_extent(fields):
+    """Is an ordered time column still running into the viewport edge?"""
+    times = [
+        (y, val)
+        for y, x, val in fields
+        if x < 300 and re.fullmatch(r"\d{1,2}[:：]\d{2}", val)
+    ]
+    if len(times) < 4:
+        return ""
+    minutes = [int(t[:-3]) * 60 + int(t[-2:]) for _, t in times]
+    if any(a >= b for a, b in itertools.pairwise(minutes)):
+        return ""
+    start, end = times[0][1], times[-1][1]
+    return f"本页左侧连续时间列可读范围{start}至{end}，只代表本屏。" + (
+        "底部仍在列数据，未证明列表读完。若要列出整个时段的场次，且未跨过所问区间的上限，需要再翻页。"
+        if times[-1][0] >= 860
+        else "检查最后一行下方是否已经进入其他内容。"
+    )
+
+
 def titles(rows, size):
     w, h = size
     return [
@@ -428,6 +449,7 @@ class Request:
         self.inflight = None
         self.launching = None
         self.revision = 0
+        self.extent = ""
 
         self.actor_history = [{"role": "system", "content": self.actor_rules()}]
         self.planner_history = [{"role": "system", "content": self.planner_rules()}]
@@ -710,6 +732,13 @@ class Request:
                     )
                 )
             )
+            if self.extent and self.audit_count < 3:
+                content.append(
+                    text_block(
+                        self.extent
+                        + "查整段时若可能还有后续，且尚可继续，返回+下一步。只问单个推荐、起价或有无时不要求查全。"
+                    )
+                )
             # Derive a rolling deadline solely from the spoken time limit,
             # anchored to task start, never from an app or specific show.
             limit = re.search(
@@ -951,11 +980,10 @@ class Request:
             if skip:
                 info += "当前开屏广告，若确认跳过广告，只输出单个字母K，否则W等待。"
             info += "当前可见标签与中心：" + str(navigation_anchors(f.image, rows))
-            if (
-                not self.cart
-                and self.last_image != img
-                and (fields := numeric_evidence(f.image, rows))
-            ):
+            fields = numeric_evidence(f.image, rows) if not self.cart else []
+            self.extent = timeline_extent(fields) if not dev.stuck_pages else ""
+            info += self.extent
+            if self.last_image != img and fields:
                 self.evidence.append(
                     text_block(
                         f"第{i}步只读数值OCR（纵坐标,横坐标,原文），按行与本图核实：{fields}"

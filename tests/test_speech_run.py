@@ -14,6 +14,7 @@ from phonedive.speech_run import (
     numeric_evidence,
     public_notice,
     stale_action,
+    timeline_extent,
     touch,
 )
 
@@ -107,6 +108,19 @@ class ReplayTests(unittest.IsolatedAsyncioTestCase):
         )
         im.info["phonedive_hidden"] = True
         self.assertFalse(navigation_anchors(im, rows))
+
+    def test_timeline_coverage_is_evidence_not_a_gesture(self):
+        col = [
+            (y, 90, t)
+            for y, t in zip((610, 700, 800, 905), ("17:00", "18:00", "18:45", "20:00"))
+        ]
+        self.assertIn("未证明", timeline_extent(col))
+        self.assertIn(
+            "检查最后一行", timeline_extent([(y - 60, x, t) for y, x, t in col])
+        )
+        self.assertFalse(timeline_extent(col[:3]))
+        self.assertFalse(timeline_extent(col[::-1]))
+        self.assertFalse(timeline_extent([(y, 550, t) for y, x, t in col]))
 
     def test_numbers_in_reading_order(self):
         im = Image.new("RGB", (500, 1000))
