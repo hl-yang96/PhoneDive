@@ -9,6 +9,23 @@ profile = runpy.run_path(
 
 
 class VoiceMetrics(unittest.TestCase):
+    def test_early_stop_is_visible_even_on_a_legacy_trace_with_an_answer(self):
+        rows = [
+            {"t": 0, "event": "speech"},
+            {"t": 8.1125, "event": "handoff_stop"},
+            {"t": 65.6303, "event": "turn"},
+        ]
+        data = profile([*rows, {"t": 66.6, "event": "result"}])
+        self.assertEqual(data["stop_to_final_ms"], 57518)
+        self.assertEqual(data["stop_event"], "handoff_stop")
+        data = profile([*rows, {"t": 65.631, "event": "incomplete"}])
+        self.assertTrue(data["incomplete"])
+        self.assertIsNone(data["speech_to_result_ms"])
+        self.assertNotIn(
+            "stop_to_final_ms",
+            profile([rows[0], rows[2], {"t": 67, "event": "handoff_stop"}]),
+        )
+
     def test_permission_handoff_does_not_count_as_foreground_confirmation(self):
         rows = [
             {"t": 0, "event": "launch_catalog", "candidates": 2},

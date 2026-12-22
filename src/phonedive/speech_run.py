@@ -890,6 +890,22 @@ class Request:
                     "应用已在前台，桌面选择已结束。只输出应用内动作，禁止A或重复打开。已在目标页时无需再点当前标签。"
                 )
             )
+        if (
+            not self.done
+            and not self.args.cart
+            and (
+                entering
+                or (
+                    step >= 0
+                    and re.search("订票|下单|支付|买票|结算|购买|预订", self.text)
+                )
+            )
+        ):
+            content.append(
+                text_block(
+                    "语音仍在识别。若当前页已展示用户正在问的列表，停留读图，等明确指定目标后才离开。转写暂含交易意图、用户尚未说完时，停手等澄清用W。屏幕有风险、验证、强制登录或权限弹窗时始终X。"
+                )
+            )
         if step < 0:
             content.append(
                 text_block(
@@ -1060,11 +1076,25 @@ class Request:
             ):
                 raise
             self.emit("read_only_stop")
-            while not self.done:
-                self.changed.clear()
-                await self.changed.wait()
-            self.record("已停止操作，只汇报已有证据和未完成事项")
-            await self.answer(True)
+            await self.finish_stopped(self.text)
+
+    async def finish_stopped(self, observed_request):
+        """Never project the remainder of an utterance onto pre-stop evidence."""
+        await self.retire()
+        while not self.done:
+            self.changed.clear()
+            await self.changed.wait()
+        if not final_review_ready(observed_request, self.text):
+            # No fresh view is allowed after a hard stop. Don't give a reviewer
+            # a new task it could answer using a different product or variant.
+            answer = "操作已提前停止，后续要求未核验，任务未完成。"
+            if self.cart:
+                answer = self.cart.report() + "\n" + answer
+            self.emit("incomplete", reason="changed_after_stop")
+            (self.args.out / "answer.txt").write_text(answer)
+            return
+        self.record("已停止操作，只汇报已有证据和未完成事项")
+        await self.answer(True)
 
     def prompt(self, info):
         return (
@@ -1441,10 +1471,7 @@ class Request:
                 self.evidence.extend(
                     [text_block("最后一次操作后实际画面，未再执行动作"), img]
                 )
-                while not self.done:
-                    self.changed.clear()
-                    await self.changed.wait()
-                await self.answer(True)
+                await self.finish_stopped(self.text)
                 return
             if (
                 not self.handoff
@@ -1546,10 +1573,7 @@ class Request:
                 continue
             if op == "X":
                 self.emit("handoff_stop")
-                while not self.done:
-                    self.changed.clear()
-                    await self.changed.wait()
-                await self.answer(True)
+                await self.finish_stopped(version)
                 return
             if op in ("W", "F"):
                 if (

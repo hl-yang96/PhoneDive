@@ -1,5 +1,7 @@
 import asyncio
 import unittest
+from pathlib import Path
+from tempfile import TemporaryDirectory
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, Mock
 
@@ -29,6 +31,53 @@ from phonedive.speech_run import (
 
 
 class ReplayTests(unittest.IsolatedAsyncioTestCase):
+    async def test_stop_with_new_requirements_cannot_claim_a_fresh_result(self):
+        with TemporaryDirectory() as tmp:
+            r = Request(SimpleNamespace(cart=0, out=Path(tmp)), Mock())
+            r.answer = AsyncMock()
+            r.text = "查附近的门店"
+            r.advisor = asyncio.create_task(asyncio.sleep(30))
+            task = asyncio.create_task(r.finish_stopped(r.text))
+            await asyncio.sleep(0)
+            r.text += "，再比较指定商品的价格"
+            r.done = True
+            r.changed.set()
+            await asyncio.wait_for(task, 1)
+            r.answer.assert_not_awaited()
+            self.assertIsNone(r.advisor)
+            r.emit.assert_called_once_with("incomplete", reason="changed_after_stop")
+            self.assertIn("未完成", (Path(tmp) / "answer.txt").read_text())
+            r.cart = Mock()
+            r.cart.report.return_value = "已核实一件"
+            await r.finish_stopped("查附近的门店")
+            self.assertIn("已核实一件", (Path(tmp) / "answer.txt").read_text())
+            r.cart = None
+            await r.finish_stopped(r.text)
+            r.answer.assert_awaited_once_with(True)
+
+    async def test_only_partial_entry_and_ambiguous_transaction_get_wait_guidance(self):
+        r = Request(SimpleNamespace(cart=0), Mock())
+        r.fast = SimpleNamespace(complete_messages=AsyncMock(return_value="W"))
+        img = image_block(SimpleNamespace(image=Image.new("RGB", (100, 200))), [])
+        try:
+            for i, (speech, final, expected) in enumerate(
+                [
+                    ("查一下附近有什么", False, True),
+                    ("帮我进购票页", False, False),
+                    ("帮我订票", False, True),
+                    ("帮我订票", True, False),
+                ]
+            ):
+                r.text = speech
+                r.done = final
+                await r.propose(i, "", img)
+                content = r.fast.complete_messages.await_args.args[0][-1]["content"]
+                self.assertEqual(
+                    any("停手等澄清" in b.get("text", "") for b in content), expected
+                )
+        finally:
+            await r.memory.close()
+
     def test_same_audited_screen_requires_same_window_epoch_and_rows(self):
         ref = ScreenReference()
         f = SimpleNamespace(window="A", image=Image.new("RGB", (100, 100), "white"))

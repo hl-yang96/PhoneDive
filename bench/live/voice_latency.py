@@ -152,6 +152,18 @@ def profile(rows, *, timeline=False):
             e["cost_ms"] for e in rows if e["event"] == "loading_wait"
         ),
     }
+    stops = [
+        r
+        for r in rows
+        if r["event"] in {"read_only_stop", "handoff_stop", "action_limit"}
+    ]
+    if stops:
+        stop = stops[0]
+        summary["stop_event"] = stop["event"]
+        if final and stop["t"] < final[-1]:
+            summary["stop_to_final_ms"] = round((final[-1] - stop["t"]) * 1000)
+    if times("incomplete"):
+        summary["incomplete"] = True
     if times("launch_catalog"):
         summary["launch"] = launch_profile(rows, zero)
     summary["idle_image_reuses"] = len(times("idle_image_reuse"))
