@@ -130,7 +130,7 @@ phonedive doctor
 phonedive-studio
 ```
 
-Ask **“Read the time on screen. Do not tap.”** For multiple devices, add `--serial DEVICE` to doctor and Studio. Run `phonedive-studio --choose-apps` to select installed apps locally. Try “Find a train to Shanghai tomorrow” and let the model choose an app from your selection. [App selection and voice setup](docs/voice.md)
+Ask **“Read the time on screen. Do not tap.”** For multiple devices, add `--serial DEVICE` to doctor and Studio. Starting Studio on Xiaomi, Launcher3 or Pixel Home opens the local app picker. From inside an app, use `phonedive-studio --choose-apps` for multi-app tasks. Try “Find a train to Shanghai tomorrow” and let the model choose an app from your selection. [App selection and voice setup](docs/voice.md)
 
 **Use public screens only.** Cloud calls can incur charges and reveal private content. Keep other controllers closed. Avoid logins, purchases and sensitive apps. Esc stops future actions. It cannot undo a gesture already sent.
 

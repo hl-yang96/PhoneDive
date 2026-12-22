@@ -130,7 +130,7 @@ phonedive doctor
 phonedive-studio
 ```
 
-先试 **“读出屏幕上的时间，不要点击。”** 多设备时给 doctor 和 Studio 加 `--serial 设备名`。跨应用时运行 `phonedive-studio --choose-apps`，在本地勾选应用，再说“查一下明天北京到上海的高铁”。模型会根据需求和可用应用选择目标。[查看应用选择与语音设置](docs/voice.md)
+先试 **“读出屏幕上的时间，不要点击。”** 多设备时给 doctor 和 Studio 加 `--serial 设备名`。从小米、Launcher3 或 Pixel 桌面直接启动 Studio 会进入应用选择页。在应用内启动且需要跨应用时运行 `phonedive-studio --choose-apps`，在本地勾选应用，再说“查一下明天北京到上海的高铁”。模型会根据需求和可用应用选择目标。[查看应用选择与语音设置](docs/voice.md)
 
 **只在公开页面使用。** 云端调用会产生费用，屏幕可能带有隐私信息。关闭其他控制程序，避开登录、支付和敏感页面。Esc 可以停止后续动作，已经发出的手势无法撤回。
 

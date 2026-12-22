@@ -1894,7 +1894,14 @@ def main():
 
     try:
         serial = select(args.serial)
-        args.package = args.package or foreground(serial, allow_home=args.choose_apps)
+        # A bare launch from Home has no sensible single-app default. Open
+        # the local grant picker before attaching video or model clients.
+        if not args.package:
+            args.package = foreground(
+                serial, allow_home=args.choose_apps or not args.companion
+            )
+            if args.package in HOME_PACKAGES:
+                args.choose_apps = True
         packages(args.package, args.companion)
     except (RuntimeError, ValueError, OSError, subprocess.SubprocessError) as e:
         parser.error(str(e))

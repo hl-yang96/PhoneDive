@@ -12,6 +12,27 @@ from phonedive.studio import navigation
 
 
 class InventoryTests(unittest.TestCase):
+    def test_bare_studio_from_home_opens_picker_but_foreground_app_stays_scoped(self):
+        from phonedive.studio import main
+
+        for pkg, picker in [("com.miui.home", True), ("org.clock", False)]:
+            with (
+                patch("sys.argv", ["phonedive-studio"]),
+                patch("os.umask"),
+                patch("phonedive.studio.select", return_value="android"),
+                patch("phonedive.device.foreground", return_value=pkg) as foreground,
+                patch("phonedive.studio.Phone") as phone,
+                patch("phonedive.studio.vision_tool", return_value="local"),
+                patch("phonedive.studio.server"),
+                patch("phonedive.studio.launch") as launch,
+            ):
+                main()
+                foreground.assert_called_once_with("android", allow_home=True)
+                phone.assert_called_once_with("android", pkg)
+                launch.assert_awaited_once_with(
+                    phone.return_value, "local", None, choose_apps=picker
+                )
+
     def test_apps_command_reads_inside_lease_and_only_prints_local_inventory(self):
         from phonedive.cli import main
 
