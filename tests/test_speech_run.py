@@ -6,6 +6,7 @@ from PIL import Image, ImageDraw
 
 from phonedive.basket import Basket, allowed, matches, plus
 from phonedive.speech_run import (
+    Request,
     exit_notice,
     labeled_target,
     meaningful_update,
@@ -29,6 +30,31 @@ class ReplayTests(unittest.IsolatedAsyncioTestCase):
         )
         self.assertFalse(labeled_target("T 89 88 近场", rows, (1000, 1000)))
         self.assertIsNone(touch("T 100 210 选座", (1000, 1000), rows))
+
+    def test_long_label_hit_at_edge_with_other_controls_nearby(self):
+        rows = [{"text": "很长的门店名称", "bounds": (20, 512, 460, 542)}]
+        cmd = "T 300 402 很长的门店名称"
+        self.assertEqual(labeled_target(cmd, rows, (576, 1280)), cmd)
+        self.assertEqual(
+            labeled_target(cmd.replace("402", "490"), rows, (576, 1280)), ""
+        )
+        self.assertIsNone(
+            touch(
+                cmd,
+                (576, 1280),
+                rows + [{"text": "支付", "bounds": (150, 510, 180, 530)}],
+            )
+        )
+
+    async def test_mixed_review_never_publishes_an_unfinished_draft(self):
+        for marker in ("+", "＋"):
+            r = Request(SimpleNamespace(cart=None), Mock())
+            r.plan = AsyncMock(
+                return_value="已核对第一项，票种IMAX+杜比。\n " + marker + "再核查时间"
+            )
+            self.assertFalse(await r.answer())
+            self.assertEqual(r.handoff, "+再核查时间")
+            self.assertNotIn("result", [a.args[0] for a in r.emit.call_args_list])
 
     async def test_notice_back_only(self):
         rows = [
