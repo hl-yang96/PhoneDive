@@ -419,6 +419,65 @@ def image_block(frame, rows):
     return {"type": "image_url", "image_url": {"url": _image(im)["image_url"]}}
 
 
+class ScreenReference:
+    """Reuse the last transmitted pixels only for idle, audited read-only turns."""
+
+    def __init__(self):
+        self.reference = None
+
+    def block(self, frame, rows, epoch, emit):
+        from PIL import ImageChops
+
+        im = frame.image
+        if (
+            not frame.window
+            or "phonedive_hidden" in im.info
+            or "phonedive_extract" in im.info
+        ):
+            self.reference = None
+            return image_block(frame, rows)
+        # The new OCR can add a redaction even when the screen looks identical.
+        # Never reuse based on a thumbnail or mix in intervening touch events.
+        key = (
+            frame.window,
+            epoch,
+            im.size,
+            im.mode,
+            tuple((r["text"], tuple(r["bounds"])) for r in rows),
+        )
+        if self.reference and key == self.reference[0]:
+            _, previous, block = self.reference
+            diff = ImageChops.difference(previous, im)
+            # Compare against the last sent image, not a rolling previous
+            # frame, so a sequence of tiny changes cannot hide a transition.
+            if (
+                all(hi <= 24 for _, hi in diff.getextrema())
+                and sum(
+                    sum(i * n for i, n in enumerate(band.histogram()))
+                    for band in diff.split()
+                )
+                <= im.width * im.height * len(im.getbands()) * 0.25
+            ):
+                emit("idle_image_reuse")
+                return block
+        block = image_block(frame, rows)
+        self.reference = (key, im.copy(), block)
+        return block
+
+
+def questions(text):
+    """Reiterate distinct spoken clauses to the reviewer, never infer missing slots."""
+    clauses = [v.strip() for v in re.split(r"[。？！?!]+", text) if v.strip()]
+    if len(clauses) < 2:
+        return ""
+    return (
+        "按原话分段核对，明确改口以新要求为准。每个仍有效的问题都要答，包括开头的询问。"
+        "开放推荐列几个已见例子即可。指定商品或作品比价只比对应明细的可见普通价格并算差额，不引用全店通用价。"
+        "只报告看过的范围。语音分段如下。\n"
+        + "\n".join(f"{i}. {v}" for i, v in enumerate(clauses, 1))
+    )
+
+
 def timetable(rows):
     return (
         sum(
@@ -482,6 +541,7 @@ class Request:
         self.done = False
         self.changed = asyncio.Event()
         self.last_image = None
+        self.screen_reference = ScreenReference()
         self.app_observed = False
         self.actions = []
         self.initial_actions = 0
@@ -579,7 +639,7 @@ class Request:
         observation = text_block(
             self.prompt(
                 ("桌面" if step < 0 else f"应用内第{step}步")
-                + ("，画面完全相同，沿用上图。" if repeat else "，下图为当前画面。")
+                + ("，未见实质变化，沿用上图。" if repeat else "，下图为当前画面。")
             )
         )
         fresh = [] if repeat else [image]
@@ -800,6 +860,9 @@ class Request:
                     )
                 )
             )
+            checklist = questions(self.text)
+            if checklist:
+                content.append(text_block(checklist))
             if self.extent and self.audit_count < 3:
                 content.append(
                     text_block(
@@ -992,7 +1055,11 @@ class Request:
                     await asyncio.sleep(0.12)
             rows = await dev.audit
             protect(rows, "F")
-            img = image_block(f, rows)
+            img = (
+                image_block(f, rows)
+                if self.cart or not self.memory.enabled
+                else self.screen_reference.block(f, rows, attempts, self.emit)
+            )
             self.app_observed = True
             if attempts >= 52 or i == 120:
                 self.emit("action_limit", attempts=attempts, rounds=i)

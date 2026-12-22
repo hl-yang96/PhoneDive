@@ -7,12 +7,14 @@ from PIL import Image, ImageDraw
 from phonedive.basket import Basket, allowed, matches, plus
 from phonedive.speech_run import (
     Request,
+    ScreenReference,
     exit_notice,
     labeled_target,
     meaningful_update,
     navigation_anchors,
     numeric_evidence,
     public_notice,
+    questions,
     stale_action,
     timeline_extent,
     touch,
@@ -20,6 +22,30 @@ from phonedive.speech_run import (
 
 
 class ReplayTests(unittest.IsolatedAsyncioTestCase):
+    def test_same_audited_screen_requires_same_window_epoch_and_rows(self):
+        ref = ScreenReference()
+        f = SimpleNamespace(window="A", image=Image.new("RGB", (100, 100), "white"))
+        rows = [{"text": "5元", "bounds": (2, 2, 40, 15)}]
+        event = Mock()
+        old = ref.block(f, rows, 0, event)
+        f.image.putpixel((10, 10), (240, 240, 240))
+        self.assertIs(ref.block(f, rows, 0, event), old)
+        f.image.putpixel((10, 10), (220, 220, 220))
+        self.assertIsNot(ref.block(f, rows, 0, event), old)
+        rows[0]["text"] = "6元"
+        ref.block(f, rows, 0, event)
+        f.window = "B"
+        ref.block(f, rows, 0, event)
+        ref.block(f, rows, 1, event)
+        f.image.info["phonedive_hidden"] = ((0.1, 0.3),)
+        ref.block(f, rows, 1, event)
+        event.assert_called_once_with("idle_image_reuse")
+
+    def test_review_repeats_questions_without_splitting_decimals(self):
+        self.assertFalse(questions("有哪几家？"))
+        q = questions("最近有啥？换成附近两家。差12.5元吗？")
+        self.assertTrue(q.endswith("1. 最近有啥\n2. 换成附近两家\n3. 差12.5元吗"))
+
     def test_late_speech(self):
         self.assertTrue(meaningful_update("哦，对", "哦，对了，我想看一"))
         self.assertTrue(meaningful_update("市场", "时长"))
