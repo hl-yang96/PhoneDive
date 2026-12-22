@@ -126,7 +126,10 @@ class ReplayTests(unittest.IsolatedAsyncioTestCase):
         r.done = True
         self.assertTrue(r.review_after_wait(before))
         self.assertFalse(r.review_after_wait("请把名字"))
-        for r.last in ("T 1 2", "B", "F", None):
+        r.last = "F"
+        self.assertTrue(r.review_after_wait(before))
+        self.assertFalse(r.review_after_wait("请把名字"))
+        for r.last in ("T 1 2", "B", "N", "P", None):
             self.assertFalse(r.review_after_wait(before))
         r.last = "W"
         r.handoff = "+查证"

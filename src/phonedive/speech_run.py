@@ -1320,14 +1320,14 @@ class Request:
         )
 
     def review_after_wait(self, version):
-        """A second W may have been waiting for the last syllable.
+        """W after W or F may have been waiting for the last syllable.
 
         Never shortcut a new field, a first wait after navigation, a cart
         action or a request to continue collecting evidence.
         """
         return (
             self.done
-            and self.last == "W"
+            and self.last in ("W", "F")
             and not self.cart
             and not self.handoff
             and final_review_ready(version, self.text)
