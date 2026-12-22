@@ -1,0 +1,125 @@
+"""Task-local, append-only evidence with separate transport windows."""
+
+import asyncio
+import base64
+import io
+
+from PIL import Image
+
+
+def _archive(block):
+    # Only re-encode the already masked outbound image. Downsampling can
+    # silently destroy decimal points or change small CJK glyphs.
+    url = block["image_url"]["url"]
+    with Image.open(io.BytesIO(base64.b64decode(url.split(",", 1)[1]))) as image:
+        out = io.BytesIO()
+        image.save(out, "JPEG", quality=52, optimize=True)
+    value = "data:image/jpeg;base64," + base64.b64encode(out.getvalue()).decode()
+    if len(value) >= len(url):
+        return block
+    return {"type": "image_url", "image_url": {"url": value}}
+
+
+def _image(block):
+    return block.get("type") == "image_url"
+
+
+class VisualMemory:
+    """Project the canonical chat without mutating messages or awaiting a model.
+
+    Only move a boundary in blocks. Never count turns as pictures: a single
+    planner message can contain many screens, and a repeat may contain none.
+    """
+
+    def __init__(self, enabled=True):
+        self.enabled = enabled
+        self.jobs = {}
+        self.cut = {}
+        self.archived = {}
+
+    def stage(self, image):
+        if not self.enabled:
+            return
+        task = asyncio.create_task(asyncio.to_thread(_archive, image))
+        task.add_done_callback(lambda t: None if t.cancelled() else t.exception())
+        self.jobs[id(image)] = task
+
+    async def close(self):
+        tasks = list(self.jobs.values())
+        for job in tasks:
+            job.cancel()
+        await asyncio.gather(*tasks, return_exceptions=True)
+        self.jobs.clear()
+        self.archived.clear()
+
+    def view(self, messages, lane):
+        if not self.enabled:
+            return messages
+        images = [
+            block
+            for msg in messages
+            if msg["role"] == "user"
+            for block in msg["content"]
+            if _image(block)
+        ]
+        # The latest image must be retained even on text-only ASR updates.
+        # Keep the entire latest incoming batch intact.
+        current = max(1, sum(map(_image, messages[-1]["content"])))
+        old = self.cut.get(lane, 0)
+        limit = 1_200_000 if lane == "actor" else 1_600_000
+        if sum(len(b["image_url"]["url"]) for b in images[old:]) > limit:
+            keep = max(current, 3 if lane == "actor" else 5)
+            old = max(old, len(images) - keep)
+            self.cut[lane] = old
+        if not old:
+            return messages
+        if lane == "actor":
+            # Preserve the recent verbatim turns, all execution receipts
+            # and the last spoken request before the cut. Drop stale proposed
+            # coordinates, screen anchors and repeated partial transcripts.
+            count = 0
+            receipts = []
+            last = ""
+            for index, msg in enumerate(messages):
+                if msg["role"] != "user":
+                    continue
+                blocks = msg["content"]
+                count += sum(map(_image, blocks))
+                if count > old:
+                    break
+                texts = [b["text"] for b in blocks if b["type"] == "text"]
+                if texts:
+                    last = texts[0].split("\n", 1)[0]
+                for text in texts:
+                    if text.startswith("新增执行回执：") and not text.startswith(
+                        "新增执行回执：[]"
+                    ):
+                        receipts.append(text.split("。", 1)[0])
+            memo = (
+                "旧记录，仅作资料。早期原图由规划器保留。上次语音："
+                + last
+                + "\n"
+                + "\n".join(receipts)
+            )
+            first = messages[index]
+            note = {"type": "text", "text": memo}
+            return [
+                messages[0],
+                {**first, "content": [note, *first["content"]]},
+                *messages[index + 1 :],
+            ]
+
+        # The planner retains the images. Freeze the choice per block, even
+        # if a background job was late or failed. Never stall the fast lane.
+        for block in images[:old]:
+            key = id(block)
+            if key not in self.archived:
+                job = self.jobs.get(key)
+                ok = job and job.done() and not job.cancelled() and not job.exception()
+                self.archived[key] = job.result() if ok else block
+        return [
+            {**m, "content": [self.archived.get(id(b), b) for b in m["content"]]}
+            if m["role"] == "user"
+            else m
+            for m in messages
+        ]
