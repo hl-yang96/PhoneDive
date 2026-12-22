@@ -15,6 +15,7 @@ class StudioTest(unittest.IsolatedAsyncioTestCase):
 
         d = studio.StudioDriver.__new__(studio.StudioDriver)
         d.coalesce_fades, d.event = True, Mock()
+        d._wait_blank_change = AsyncMock()
         frame = Mock(seq=3)
 
         async def acquire(driver, base):
@@ -38,6 +39,26 @@ class StudioTest(unittest.IsolatedAsyncioTestCase):
             responses = iter([[]])
             with self.assertRaisesRegex(RuntimeError, "unreadable"):
                 await d._launch_observation(True)
+
+    async def test_loading_spinner_only_wakes_on_body_change(self):
+        from PIL import Image
+
+        d = studio.StudioDriver.__new__(studio.StudioDriver)
+        d.v = Mock()
+        f = studio.Frame(1, 0, Image.new("RGB", (144, 288), "white"), "one.app")
+        jitter = f.image.copy()
+        jitter.putpixel((54, 120), (0, 0, 0))
+        d.latest = Mock(
+            side_effect=[
+                studio.Frame(2, 0, jitter, f.window),
+                studio.Frame(3, 0, Image.new("RGB", jitter.size), f.window),
+            ]
+        )
+        await d._wait_blank_change(f, 1.25)
+        self.assertEqual([c.args[0] for c in d.v.wait.call_args_list], [1, 2])
+        d.v.wait.return_value = False
+        await d._wait_blank_change(f, 1.25)
+        self.assertEqual(d.latest.call_count, 2)
 
     async def test_no_mouse_path(self):
         for op in ("down", "move", "up", "wheel", "tap", "back"):

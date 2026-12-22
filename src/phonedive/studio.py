@@ -410,6 +410,18 @@ class StudioDriver(Android):
             return audited
         return None
 
+    async def _wait_blank_change(self, frame, timeout):
+        baseline = grid(frame.image)
+        last = frame.seq
+        until = time.monotonic() + timeout
+        while (left := until - time.monotonic()) > 0:
+            if not await asyncio.to_thread(self.v.wait, last, left):
+                return
+            current = self.latest()
+            if delta(baseline, grid(current.image)) > 0.008:
+                return
+            last = current.seq
+
     async def _launch_observation(self, base):
         # Some apps keep their splash activity for the entire session. Check
         # the visible skip control, not just the Android component name.
@@ -422,7 +434,7 @@ class StudioDriver(Android):
             if not rows and not base and self.coalesce_fades and empty < 2:
                 empty += 1
                 self.event("blank_transition", seq=frame.seq, attempt=empty)
-                await asyncio.sleep(0.12 * empty)
+                await self._wait_blank_change(frame, 0.4 if empty == 1 else 1.25)
                 continue
             protect(rows, "F")
             deadline = getattr(self, "launch_until", None)
