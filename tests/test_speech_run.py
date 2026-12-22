@@ -353,8 +353,18 @@ class ReplayTests(unittest.IsolatedAsyncioTestCase):
             seq=2, image=Image.new("RGB", (100, 100), "white")
         )
         await r.wait_update(dev, old)
-        r.emit.assert_called_once_with("wait_frame_changed")
+        r.emit.assert_any_call("wait_frame_changed")
+        self.assertEqual(r.emit.call_args.args, ("wait_update_end",))
+        self.assertEqual(r.emit.call_args.kwargs["reason"], "frame")
         dev.act.assert_not_called()
+
+    async def test_revision_already_arrived_is_not_an_idle_gap(self):
+        r = Request(SimpleNamespace(cart=None), Mock())
+        r.text = "看一下今日排片"
+        await r.wait_for_revision(2, "看一下")
+        self.assertEqual(r.emit.call_args.args, ("speech_resumed",))
+        self.assertEqual(r.emit.call_args.kwargs["reason"], "revision")
+        self.assertGreaterEqual(r.emit.call_args.kwargs["elapsed_ms"], 0)
 
     def test_anchor(self):
         rows = [{"text": "近场", "bounds": [90, 200, 110, 220]}]

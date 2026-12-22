@@ -52,6 +52,11 @@ def dispatch_timeline(rows):
                 "speech_stale",
             ):
                 gap["rejected"] += 1
+            elif kind in ("speech_resumed", "wait_update_end"):
+                # Absent on older traces. Only account for measured blocking,
+                # never subtract speech duration or ASR cadence from raw gaps.
+                key = "speech_wait_ms" if kind == "speech_resumed" else "update_wait_ms"
+                gap[key] = gap.get(key, 0) + row["elapsed_ms"]
             elif kind == "review_start":
                 gap["reviews"] += 1
             elif kind == "asr":

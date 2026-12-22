@@ -1273,15 +1273,38 @@ class Request:
 
     async def wait_update(self, dev, frame):
         """Wake on new speech or substantial screen motion, never act on this preview."""
-        end = time.monotonic() + 0.7
+        start = time.monotonic()
+        end = start + 0.7
         ref = grid(frame.image)
         while not self.changed.is_set() and (left := end - time.monotonic()) > 0:
             now = dev.latest()
             if now.seq != frame.seq and delta(ref, grid(now.image)) > 0.025:
                 self.emit("wait_frame_changed")
-                return
+                reason = "frame"
+                break
             with contextlib.suppress(asyncio.TimeoutError):
                 await asyncio.wait_for(self.changed.wait(), min(0.05, left))
+
+        else:
+            reason = "speech" if self.changed.is_set() else "timeout"
+        self.emit(
+            "wait_update_end",
+            reason=reason,
+            elapsed_ms=round(1000 * (time.monotonic() - start)),
+        )
+
+    async def wait_for_revision(self, step, version):
+        self.emit("await_revision", step=step)
+        start = time.monotonic()
+        while not self.done and not meaningful_update(version, self.text):
+            self.changed.clear()
+            await self.changed.wait()
+        self.emit(
+            "speech_resumed",
+            step=step,
+            reason="final" if self.done else "revision",
+            elapsed_ms=round(1000 * (time.monotonic() - start)),
+        )
 
     def repeated_action(self, cmd, dev):
         # N/P are relative gestures, not absolute targets. A third page
@@ -1496,10 +1519,7 @@ class Request:
                     )
                     continue
                 if not was_done and op == "F":
-                    self.emit("await_revision", step=i)
-                    while not self.done and not meaningful_update(version, self.text):
-                        self.changed.clear()
-                        await self.changed.wait()
+                    await self.wait_for_revision(i, version)
                     self.last = op
                     if (
                         self.done

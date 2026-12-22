@@ -61,6 +61,22 @@ class VoiceMetrics(unittest.TestCase):
         self.assertEqual(summary["under_2s"], 1)
         self.assertNotIn("dispatch_timeline", profile(rows))
 
+    def test_measured_wait_is_not_deducted_from_gaps(self):
+        rows = [
+            {"t": 0, "event": "dispatch", "op": "T"},
+            {"t": 0.1, "event": "await_revision"},
+            {"t": 0.9, "event": "speech_resumed", "elapsed_ms": 800},
+            {"t": 1.1, "event": "speech_resumed", "elapsed_ms": 0},
+            {"t": 1.8, "event": "wait_update_end", "elapsed_ms": 691},
+            {"t": 2.1, "event": "dispatch", "op": "N"},
+        ]
+        result = profile(rows, timeline=True)
+        gap = result["dispatch_timeline"][0]
+        self.assertEqual(gap["speech_wait_ms"], 800)
+        self.assertEqual(gap["update_wait_ms"], 691)
+        self.assertEqual(gap["gap_ms"], 2100)
+        self.assertEqual(result["under_2s"], 0)
+
     def test_age_bins_and_window_cuts_only_cover_in_app_and_background(self):
         rows = [{"event": "speech", "t": 1}]
         for t, r, cut in [(1, 0, 0), (2, 1, 0), (22, -1, 4), (61, 2, 6), (62, -2, 4)]:
