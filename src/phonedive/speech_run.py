@@ -224,6 +224,32 @@ def labeled_target(line, rows, size):
     ]
     if len(inside) == 1:
         return line
+    # A point just above/below a long title is often well outside the
+    # midpoint radius. Snap vertically only, inside the same unique text
+    # column, with no other OCR box between the point and the label.
+    px, py = x * w / 1000, y * h / 1000
+    if len(hits) == 1 and len(parts[3]) >= 6:
+        for row in rows:
+            if "".join(row["text"].split()) != parts[3]:
+                continue
+            l, t, r, b = row["bounds"]
+            if not (
+                l < px < r
+                and r - l >= w / 4
+                and 0.047 * h < t < b < 0.945 * h
+                and max(t - py, py - b) <= min((b - t) * 0.5, h * 0.01)
+            ):
+                continue
+            if any(
+                other is not row
+                and a - 2 <= px <= c + 2
+                and u <= max(b, py)
+                and v >= min(t, py)
+                for other in rows
+                for a, u, c, v in [other["bounds"]]
+            ):
+                return ""
+            return f"T {x} {hits[0][1]} {parts[3]}"
     near = [
         (l, t) for l, t in hits if abs(l - x) < 85 and abs(t - y) < 45 and 47 < t < 945
     ]

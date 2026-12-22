@@ -160,6 +160,26 @@ class ReplayTests(unittest.IsolatedAsyncioTestCase):
         self.assertFalse(labeled_target("T 89 88 近场", rows, (1000, 1000)))
         self.assertIsNone(touch("T 100 210 选座", (1000, 1000), rows))
 
+    def test_long_title_vertical_miss_stays_in_same_column(self):
+        size = (576, 1280)
+        word = "某某城市中心店"
+        for x, y, box, cy in [
+            (201, 291, (22, 344, 322, 370), 279),
+            (200, 394, (20, 514, 460, 540), 412),
+        ]:
+            row = {"text": word, "bounds": box}
+            cmd = f"T {x} {y} {word}"
+            self.assertEqual(labeled_target(cmd, [row], size), f"T {x} {cy} {word}")
+            for other in [
+                {"text": word, "bounds": (20, 710, 460, 740)},
+                {
+                    "text": "另一项",
+                    "bounds": (95, round(y * 1.28) - 3, 130, round(y * 1.28) + 3),
+                },
+            ]:
+                self.assertFalse(labeled_target(cmd, [row, other], size))
+            self.assertFalse(labeled_target(f"T {x} {y + 64} {word}", [row], size))
+
     def test_long_label_hit_at_edge_with_other_controls_nearby(self):
         rows = [{"text": "很长的门店名称", "bounds": (20, 512, 460, 542)}]
         cmd = "T 300 402 很长的门店名称"
