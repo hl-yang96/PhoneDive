@@ -10,6 +10,35 @@ class StudioTest(unittest.IsolatedAsyncioTestCase):
     def setUp(self):
         self.c = studio.Console(Mock(), Mock(), Mock(), "unused")
 
+    async def test_spinner_reaudits_once_loaded_but_never_forwards_a_blank(self):
+        from unittest.mock import patch
+
+        d = studio.StudioDriver.__new__(studio.StudioDriver)
+        d.coalesce_fades, d.event = True, Mock()
+        frame = Mock(seq=3)
+
+        async def acquire(driver, base):
+            d.audit = asyncio.Future()
+            d.audit.set_result(next(responses))
+            return frame
+
+        with (
+            patch.object(studio.Android, "observe", acquire),
+            patch.object(asyncio, "sleep", AsyncMock()),
+        ):
+            responses = iter([[], [{"text": "影片", "bounds": (1, 1, 3, 3)}]])
+            self.assertIs(await d._launch_observation(False), frame)
+            d.event.assert_called_once_with("blank_transition", seq=3, attempt=1)
+            responses = iter([[], [], []])
+            with self.assertRaisesRegex(RuntimeError, "unreadable"):
+                await d._launch_observation(False)
+            responses = iter([[], [{"text": "安全验证"}]])
+            with self.assertRaisesRegex(RuntimeError, "verification"):
+                await d._launch_observation(False)
+            responses = iter([[]])
+            with self.assertRaisesRegex(RuntimeError, "unreadable"):
+                await d._launch_observation(True)
+
     async def test_no_mouse_path(self):
         for op in ("down", "move", "up", "wheel", "tap", "back"):
             await self.c.bridge(op, 0.5, 0.5, 99)

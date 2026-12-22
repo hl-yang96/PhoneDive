@@ -413,9 +413,17 @@ class StudioDriver(Android):
     async def _launch_observation(self, base):
         # Some apps keep their splash activity for the entire session. Check
         # the visible skip control, not just the Android component name.
+        empty = 0
         while True:
             frame = await super().observe(base)
             rows = await self.audit
+            # New activities can briefly show only a spinner. Never send that
+            # frame or replay the tap. Reacquire foreground and audit anew.
+            if not rows and not base and self.coalesce_fades and empty < 2:
+                empty += 1
+                self.event("blank_transition", seq=frame.seq, attempt=empty)
+                await asyncio.sleep(0.12 * empty)
+                continue
             protect(rows, "F")
             deadline = getattr(self, "launch_until", None)
             if not deadline:
