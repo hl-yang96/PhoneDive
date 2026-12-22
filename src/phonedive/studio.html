@@ -114,7 +114,7 @@ dialog button{background:#2b3942}
 </aside>
 <article>
 <section>
-<div class="row"><h1><label for="task">让手机做什么？</label></h1><button id="sample"><svg viewBox="0 0 24 24"><path d="M3 11a9 9 0 0 1 15-6l3 3m0-6v6h-6M21 13a9 9 0 0 1-15 6l-3-3m0 6v-6h6"/></svg>试个示例</button></div>
+<div class="row"><h1><label for="task">让手机做什么？</label></h1><button id="take" hidden>我来接管</button><button id="sample"><svg viewBox="0 0 24 24"><path d="M3 11a9 9 0 0 1 15-6l3 3m0-6v6h-6M21 13a9 9 0 0 1-15 6l-3-3m0 6v-6h6"/></svg>试个示例</button></div>
 <div class="composer">
 <textarea id="task" maxlength="1200" placeholder="描述目标、限制和希望拿到的结果…"></textarea>
 <div class="row options">
@@ -317,6 +317,13 @@ function voiceUpdate(e){
 }
 function update(e){
   voiceUpdate(e)
+  if(e.canTake!==undefined || e.handoff!==undefined){
+    $('take').hidden=!(e.canTake||e.handoff)
+    $('take').disabled=false
+    $('take').dataset.mode=e.handoff?'resume':'takeover'
+    $('take').textContent=e.handoff?'交还并继续':'我来接管'
+  }
+  if(e.resuming){lock(true);start()}
   if(e.transcript!==undefined) $('task').value=e.transcript
   if(e.listening===false||e.done!==undefined){holding=false;listen(false)}
   if(e.log) log(e.log,e.count!==undefined)
@@ -341,6 +348,10 @@ $('go').onclick=()=>{
 $('sample').onclick=()=>{
   $('task').value=samples[example++%samples.length]
   $('task').focus()
+}
+$('take').onclick=()=>{
+  $('take').disabled=true
+  send($('take').dataset.mode)
 }
 $('stop').onclick=()=>send(live?'interrupt':'stop')
 $('wake').onclick=()=>send('wake')

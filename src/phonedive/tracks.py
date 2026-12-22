@@ -82,6 +82,7 @@ class Request:
     ticket: object = None
     dy: int = 0
     preview_op: str = ""
+    short_notes: bool = False
     base_response: object = None
 
     def increment(self, history, parent):
@@ -887,6 +888,7 @@ class Tracks:
             continuation=self.continuation if not speculative else None,
             progress=self.strategy.progress if self.strategy else "",
             ticket=self.pipeline.ticket(frame) if self.pipeline else None,
+            short_notes=bool(self.pipeline and self.pipeline.level >= 3),
         )
 
     def commit(self, frame, history):
@@ -1200,6 +1202,14 @@ class Tracks:
                 if self.veto():
                     return
                 latest = self.driver.latest()
+                if (
+                    self.pipeline.level >= 2
+                    and cmd[0] in "TB"
+                    and latest.window == nxt.window
+                    and not compatible(nxt, latest)
+                ):
+                    self.event("preview_filtered", seq=nxt.seq)
+                    return
                 if (
                     latest.seq > nxt.seq
                     and delta(grid(latest.image), grid(nxt.image)) > 0.006

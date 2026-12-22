@@ -225,3 +225,42 @@ class TurnTests(unittest.IsolatedAsyncioTestCase):
         self.assertFalse(self.c.focus_pending)
         self.c.task.cancel()
         await asyncio.gather(self.c.task, return_exceptions=True)
+
+    async def test_takeover_requires_explicit_ready_handback(self):
+        from phonedive.studio import Findings
+
+        f = Findings()
+        f.add(1, "第一项")
+        self.c.intent = ("原任务", "api", True, f)
+        self.c.active_tracks = Mock()
+        self.c.task = asyncio.create_task(asyncio.sleep(99))
+        await self.c.bridge("takeover")
+        self.c.active_tracks.inhibit.assert_called_once()
+        self.assertTrue(self.c.task.done())
+        self.c.ready = False
+        await self.c.bridge("resume")
+        self.c.execute.assert_not_called()
+        self.c.ready = True
+        await self.c.bridge("resume")
+        await self.c.task
+        self.c.execute.assert_awaited_once_with(
+            "原任务", "api", True, carry=("第一项",)
+        )
+        self.assertIsNone(self.c.paused)
+
+    async def test_spoken_revision_keeps_confirmed_notes_only(self):
+        from phonedive.studio import Findings
+
+        f = Findings()
+        f.add(1, "观察甲")
+        self.c.intent = ("原任务", "api", True, f)
+        self.c.active_tracks = Mock()
+        self.c.execute.side_effect = lambda *args: ("乙", "已完成")
+        self.s.last_query = "原任务"
+        self.s.pending = self.c.task = asyncio.create_task(asyncio.sleep(99))
+        await self.h("start", "")
+        await self.h("partial", "改成只看")
+        self.c.active_tracks.inhibit.assert_called_once()
+        await self.h("final", "改成只看评分")
+        await self.c.task
+        self.assertIn("观察甲", self.c.execute.await_args.args[0])

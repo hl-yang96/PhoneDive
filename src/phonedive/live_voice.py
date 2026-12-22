@@ -157,11 +157,15 @@ class LiveSession:
         self.last = time.monotonic()
         self.closed = False
         self.interrupt = asyncio.Event()
+        self.carry = ()
 
     def emit(self, **event):
         self.c.messages.put_nowait(event)
 
     async def cancel(self):
+        if self.c.task and not self.c.task.done():
+            self.c.event("stop_received", source="speech")
+            self.c.inhibit()
         for job in (self.c.task, self.early_job):
             if job:
                 if not job.done():
@@ -222,6 +226,7 @@ class LiveSession:
         if intent == "stop":
             await self.cancel()
             self.pending = None
+            self.carry = ()
             self.suppressed = True
             self.emit(
                 log="已取消后续动作",
@@ -236,7 +241,9 @@ class LiveSession:
             and not self.c.task.done()
             and intent == "request"
         ):
-            # Preserve the interrupted goal only as context for this correction.
+            # Retain task facts, never the in-flight proposal.
+            saved = self.c.checkpoint()
+            self.carry = saved[3] if saved else ()
             await self.cancel()
             self.interrupted = True
             self.emit(log="收到插话，已停止上一轮")
@@ -277,7 +284,18 @@ class LiveSession:
             self.emit(log="未提交，请用“帮我…”或“打开…”发出指令")
             return
         if self.interrupted and self.pending and FOLLOW.match(text):
-            self.history.append((self.last_query[:320], "上轮已中断，没有确认结果。"))
+            self.history.append(
+                (
+                    self.last_query[:320],
+                    "上轮已中断，没有确认结果。"
+                    + (
+                        "未核验摘录：" + json.dumps(self.carry, ensure_ascii=False)
+                        if self.carry
+                        else ""
+                    ),
+                )
+            )
+        self.carry = ()
         if self.closed or not self.c.ready or self.c.stop.is_set():
             self.closed = True
             return

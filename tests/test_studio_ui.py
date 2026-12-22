@@ -99,3 +99,14 @@ class StudioBrowserTests(unittest.TestCase):
         self.assertGreater(p.evaluate("$('screen').naturalWidth"), 0)
         self.assertEqual(p.evaluate("typeof window.bridge"), "undefined")
         self.assertFalse(set(requests) - {"data"})
+
+    def test_pause_and_resume(self):
+        p = self.page
+        p.evaluate("providers(true,false);lock(true);update({canTake:true})")
+        p.click("#take")
+        p.evaluate("update({handoff:true,done:'paused'})")
+        self.assertEqual(p.inner_text("#take"), "交还并继续")
+        p.click("#take")
+        p.evaluate("update({handoff:false,resuming:true})")
+        self.assertEqual(p.evaluate("calls"), [["takeover"], ["resume"]])
+        self.assertTrue(p.is_disabled("#go"))

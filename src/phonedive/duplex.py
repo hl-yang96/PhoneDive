@@ -547,6 +547,18 @@ async def stream(
             "\nReturn exactly ONE command for the latest observation. End immediately at its first ASCII semicolon. "
             "If blocked, the stop command must be the entire response. Never append a stop or a second command."
         )
+        if getattr(request, "short_notes", False) is True:
+            body["instructions"] += (
+                "\nFast navigation role. Emit the command or its pipe immediately. "
+                "The analyst sees the full image of each noted page. For evidence use "
+                "compact key=value fragments with exact identifiers, decisive values and "
+                "exceptions. Omit prose, repeated context, reasoning and arithmetic. "
+                "On long tables cite the relevant row keys so the analyst can extract the "
+                "remaining columns. Use the specific requested control, never its containing "
+                "row. Respect explicit browsing limits even if a hint suggests more. "
+                "If list and panel disagree, preserve both readings with source labels. "
+                "Never repeat an already verified setting to resolve a price discrepancy."
+            )
         request.prepare(body, task, history)
         if request.continuation:
             import contextlib
