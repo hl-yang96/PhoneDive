@@ -131,6 +131,31 @@ def label_hits(rows, word, size):
         yield round(500 * (l + r) / w), round(500 * (t + b) / h)
 
 
+def app_catalog(specs):
+    """Accept known packages or explicit, unambiguous package=label grants."""
+    result = {}
+    reserved = {compact(name): pkg for pkg, name in LABELS.items()}
+    for spec in specs:
+        pkg, sep, name = spec.partition("=")
+        if not sep:
+            name = LABELS.get(pkg, "")
+        label = compact(name)
+        if (
+            not re.fullmatch(r"[A-Za-z][A-Za-z0-9_]*(?:[.][A-Za-z][A-Za-z0-9_]*)+", pkg)
+            or not re.fullmatch(r"[一-龥A-Za-z0-9_·.+-]{1,48}", name)
+            or not label
+            or (pkg in LABELS and name != LABELS[pkg])
+            or (pkg in result and result[pkg] != name)
+            or reserved.get(label, pkg) != pkg
+        ):
+            raise ValueError(
+                "Use a known package or a unique package=label (no spaces)"
+            )
+        result[pkg] = name
+        reserved[label] = pkg
+    return result
+
+
 def launcher_apps(phone, allowed):
     """Keep installed, launchable members of the user-provided list only."""
     raw = phone.adb(
@@ -147,12 +172,10 @@ def launcher_apps(phone, allowed):
     packages = set(
         re.findall(r"(?m)^\s*([\w.]+)/[.\w$]+\s*$", raw.decode(errors="replace"))
     )
-    return tuple(
-        pkg for pkg in dict.fromkeys(allowed) if pkg in packages and pkg in LABELS
-    )
+    return tuple(pkg for pkg in dict.fromkeys(allowed) if pkg in packages)
 
 
-def launch_conflict(before, now):
+def launch_conflict(before, now, labels=()):
     if not meaningful_update(before, now):
         return False
     left, right = compact(before), compact(now)
@@ -165,7 +188,10 @@ def launch_conflict(before, now):
                 right[max(0, common - 1) :],
             )
         )
-        or any(label in right and label not in left for label in LABELS.values())
+        or any(
+            name in right and name not in left
+            for name in map(compact, (*LABELS.values(), *labels))
+        )
     )
 
 
@@ -448,6 +474,7 @@ class Request:
         self.notice_exits = 0
         self.inflight = None
         self.launching = None
+        self.launch_labels = ()
         self.revision = 0
         self.extent = ""
 
@@ -594,17 +621,19 @@ class Request:
         if self.revoked:
             return True
         if self.launching is not None:
-            return launch_conflict(self.launching, self.text)
+            return launch_conflict(self.launching, self.text, self.launch_labels)
         if self.inflight is None:
             return False
         source, op = self.inflight
         return stale_action(source, self.text, op)
 
     async def launch(self, dev):
-        apps = await asyncio.to_thread(launcher_apps, dev.p, self.args.app)
+        catalog = app_catalog(self.args.app)
+        apps = await asyncio.to_thread(launcher_apps, dev.p, catalog)
         if not apps:
             raise RuntimeError("no launchable apps")
-        names = {LABELS[p]: p for p in apps}
+        names = {catalog[p]: p for p in apps}
+        self.launch_labels = tuple(names)
         self.emit("launch_catalog", candidates=len(apps))
         prompt = (
             "阶段：安卓桌面。结合最新语音、桌面图、可启动列表选择应用。列表中可能有不在当前页的应用。"
@@ -635,7 +664,7 @@ class Request:
             package = names.get(match[1]) if match else None
             self.emit("propose", step=-1, line=raw[:80])
             reason = "await_target"
-            if package and not launch_conflict(heard, self.text):
+            if package and not launch_conflict(heard, self.text, self.launch_labels):
                 dev.apps = (dev.p.package, package)
                 self.launching = heard
                 dev.voice_launcher = True
@@ -646,7 +675,7 @@ class Request:
                     self.launching = None
                 if ok:
                     self.pkg = package
-                    self.record("已派发打开应用：" + LABELS[package])
+                    self.record("已派发打开应用：" + catalog[package])
                     return
                 reason = "launch_recheck"
             self.emit("launch_deferred", reason=reason)
@@ -1232,6 +1261,7 @@ async def run(args):
             "Basket mode requires a single supported supermarket host and a 1–12 item limit"
         )
 
+    app_catalog(args.app)  # Fail before recording or streaming audio.
     args.out.mkdir(mode=0o700)
     phone = Phone(args.serial, args.home)
     tool = vision_tool()
@@ -1280,7 +1310,13 @@ if __name__ == "__main__":
     )
     p.add_argument("--serial", required=True)
     p.add_argument("--home", required=True)
-    p.add_argument("--app", action="append", choices=LABELS, required=True)
+    p.add_argument(
+        "--app",
+        action="append",
+        required=True,
+        metavar="PACKAGE[=LABEL]",
+        help="Allow a launcher package, repeat to let the model choose. Supply a unique name for unknown packages.",
+    )
     p.add_argument("--out", type=Path, required=True)
     p.add_argument("--wav", type=Path, required=True)
     p.add_argument("--terra", action="store_true")

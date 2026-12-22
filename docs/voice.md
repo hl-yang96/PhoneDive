@@ -14,7 +14,7 @@ phonedive-studio --package com.douban.frodo --companion com.sankuai.movie
 先解锁设备、手动打开指定应用的公开页面，并允许终端或启动器访问 Mac 麦克风。首次等“正在听”再说话。
 
 - 点“说一句”说一句，检测到停顿自动提交，也可点“结束并执行”。按住 Ctrl + 空格说话时，松开才提交。系统输入法占用快捷键时用按钮。最长 60 秒，长停顿可能截断任务。
-- 双应用时可选“说完前允许切换 App”。在豆瓣榜单说“帮我打开猫眼，查一下明天晚上的电影”。同一目标在两条连续的变化转写中出现，才可提前请求切换。只有[明确支持的名称](../src/phonedive/voice.py)和启动时指定的包才有效。查询、输入和点击等待最终转写。停顿、同音字和改口仍可能导致误操作。Esc 立即取消后续任务，无法撤回已发出的触控。
+- 双应用时可选“说完前允许切换 App”。在豆瓣榜单说“帮我打开猫眼，查一下明天晚上的电影”。同一目标在两条连续的变化转写中出现，才在 API 模式下发起模型判断。模型必须确认同一目标才能提前切换。只有[明确支持的名称](../src/phonedive/voice.py)和启动时指定的包才有效。查询、输入和点击等待最终转写。停顿、同音字和改口仍可能导致误操作。Esc 立即取消后续任务，无法撤回已发出的触控。
 - 点“连续对话”，等“正在听”亮起。试着说“帮我打开猫眼，告诉我正在热映的第一部电影叫什么”，回答后说“再告诉我第二部电影叫什么”。右侧显示每轮任务与结果，最多保留八条，可展开复制。结果不播报。
 - 执行中说“停止”或点“打断本轮”，取消后续动作并继续监听。说“结束对话”、点击“结束对话”或按 Esc 关闭麦克风。空闲两分钟、音频断流、验证或任务异常会结束会话。已经发出的触控无法撤回。
 - 语音可直接触发任务，勿在有其他人说话、账号或交易页面使用。没有声纹认证。原始音频不写文件，识别后的文字与所需画面按普通任务发给模型。
@@ -72,17 +72,26 @@ PHONEDIVE_TEST_VOICE_WINDOW=1 python -m unittest discover -s tests -p test_voice
 
 ## Experimental single-request benchmark
 
-`python -m phonedive.speech_run` is a separate Mac benchmark entry point. It streams a single WAV in real time to Bailian, including silence. Two DeepSeek Flash clients handle Android control and concurrent planning. Set `DASHSCOPE_API_KEY` and `DEEPSEEK_API_KEY` privately. With `--terra`, planning uses the configured OpenAI API instead. Visual providers receive screenshots, recognized speech and selected screen text. Use only a device and account you control, with a non-sensitive home screen and the requested icon visible. There is no audio playback.
+`python -m phonedive.speech_run` is a separate Mac benchmark entry point. It streams a single WAV in real time to Bailian, including silence. Two DeepSeek Flash clients handle Android control and concurrent planning. Set `DASHSCOPE_API_KEY` and `DEEPSEEK_API_KEY` privately. With `--terra`, planning uses the configured OpenAI API instead. Visual providers receive screenshots, recognized speech and selected screen text. Use only a device and account you control, with a non-sensitive home screen. The selected icon can be on another launcher page. There is no audio playback.
 
 ```bash
 python -m phonedive.speech_run --serial "$SERIAL" --home "$LAUNCHER" \
-  --app com.sankuai.movie --wav request.wav --out "$PRIVATE_NEW_DIRECTORY"
+  --app com.sankuai.movie --app com.douban.frodo --wav request.wav --out "$PRIVATE_NEW_DIRECTORY"
 ```
+
+Repeat `--app` to grant a choice of apps. Use a [known package](../src/phonedive/voice.py) or supply your own installed app as `--app org.example.calendar=日历` with a unique short label without spaces. Confirm that the package belongs to the intended app. Avoid sensitive apps. The local launcher query filters these grants. The model sees the current screen and the names of allowed, launchable candidates. Other icons may still appear in the screenshot. It may choose an app from the request alone, or wait for clarification. Only a single authorized launch is available per request. The current speech benchmark has a 120-second timeout.
 
 The output contains private recordings and transcripts. Never check it into git. This is an experimental visual agent. The prompts include movie and shopping guidance, without fixed coordinates or a predefined product list. It is not a general safety boundary. Leave basket mode off for read-only trials. The optional Meituan supermarket adapter requires a single allowed app and an explicit `--cart N` cap. It can change a real basket. It checks the latest spoken request, search field, product label, button and confirmation toast. A toast does not establish final quantity or price. Basket state is not persisted across runs. Do not rerun on an uncleared basket. The adapter has only been tested on saved frames so far. No payment or checkout is supported.
 
 ### 单次语音任务的上下文
 
-从桌面开始，快轨追加每次决策用到的语音全文、可用画面、模型提议和后续执行回执。连续两次画面编码完全相同，后一次只追加沿用提示。旧图可核对事实，坐标必须在当前页面重新确认。W 表示等待，F 表示请求慢轨核验。两者都保留之前的消息。语音更新可以使旧动作和建议失效。
+从桌面开始，快轨追加每次决策用到的语音全文、可用画面、模型提议和后续执行回执。连续两次画面编码完全相同，后一次只追加沿用提示。旧图可核对事实，坐标必须在当前页面重新确认。W 表示等待，F 表示请求慢轨核验。两者都保留之前的消息。语音识别每次更新都会唤醒等待方，未发送的多次增量合并为最新全文。快轨在下一次决策读取，慢轨在下一次规划或终审读取。普通补充允许已在进行的只读浏览继续，明确停止、切换目标或购物写入仍需复核。
 
 慢轨沿用同一套系统提示，依次追加观察、提议和回执。规划、终审和继续查证通过消息末尾的模式切换。慢轨在推理期间新来的记录会跟随下一次更新。取消规划时，已经送出的证据留在历史中，不插入虚构的助手回复。只在同一任务内共享这些记录。详见[双轨历史边界](planning.md)。
+
+
+### 历史传输与本地复算
+
+`speech_run` 在本地保留追加的原始记录。向模型发送时，按图片数据 URL 长度分段控制请求大小。快轨未裁切部分超过 120 万字节时，保留最近三张、整批新图、操作规则、旧回执和切点前的语音。慢轨超过 160 万字节时保留最近五张与整批新图，老图使用后台重编码的原分辨率 JPEG。压缩失败、未就绪或体积未减小时沿用原图。跨段可能降低提示缓存命中率。设置 `PHONEDIVE_VOICE_HISTORY=append` 可对照全历史发送。
+
+用 `python bench/live/voice_latency.py --help` 查看本地日志统计方法。分别比较转写更新、模型请求、动作实际派发和最终交付。操作间隔可能包含等待语音或页面加载，不能单凭动作数量判定答对。

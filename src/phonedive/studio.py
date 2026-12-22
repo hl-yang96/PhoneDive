@@ -790,7 +790,9 @@ class Console:
             return False
         from .speech_run import launcher_apps
 
-        available = await asyncio.to_thread(launcher_apps, self.p, self.apps)
+        available = await asyncio.to_thread(
+            launcher_apps, self.p, [pkg for pkg in self.apps if pkg in APP_NAMES]
+        )
         if expected not in available:
             return False
         options = "、".join(f"A {i} {APP_NAMES[p]}" for i, p in enumerate(available))

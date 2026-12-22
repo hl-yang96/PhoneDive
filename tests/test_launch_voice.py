@@ -9,7 +9,7 @@ from unittest.mock import AsyncMock, Mock
 from PIL import Image
 
 from phonedive.duplex import Frame
-from phonedive.speech_run import Request, launcher_apps
+from phonedive.speech_run import Request, app_catalog, launcher_apps
 
 MOVIE = "com.sankuai.movie"
 TRIP = "ctrip.android.view"
@@ -27,6 +27,38 @@ class VoiceLaunchTests(unittest.IsolatedAsyncioTestCase):
         self.dev.act = AsyncMock(return_value=True)
         self.dev.audit = asyncio.Future()
         self.dev.audit.set_result([{"text": "猫眼", "bounds": (5, 60, 15, 70)}])
+
+    def test_catalog_rejects_overrides_collisions_and_commands(self):
+        for grants in (
+            [MOVIE + "=陌生"],
+            ["org.example=猫眼"],
+            ["org.example"],
+            ["x.a=Maps", "x.b=MAPS"],
+            ["org.example=bad\nW"],
+            ["org.example;foo=Map"],
+            ["org.example=..."],
+        ):
+            with self.subTest(grants=grants), self.assertRaises(ValueError):
+                app_catalog(grants)
+
+    async def test_user_supplied_name_must_be_installed_and_selected(self):
+        self.req.args.app = [MOVIE, "org.example=日历", "org.absent=读书"]
+        self.dev.p.adb.return_value += b"\n  org.example/.Main"
+        self.req.text = "看看今天几号"
+        self.req.propose.return_value = "A 日历"
+        await self.req.launch(self.dev)
+        prompt = self.req.propose.await_args.args[1]
+        self.assertIn("猫眼、日历", prompt)
+        self.assertNotIn("读书", prompt)
+        self.assertEqual(self.req.pkg, "org.example")
+        self.assertEqual(self.dev.apps[1], "org.example")
+        self.assertIn("日历", self.req.actions[-1])
+
+    def test_new_mixed_case_target_revokes_pending_launch(self):
+        self.req.launch_labels = ("Maps+Go",)
+        self.req.launching = "打开猫眼"
+        self.req.text = "打开猫眼，Maps Go"
+        self.assertTrue(self.req.dispatch_veto())
 
     def test_allowlist_intersection(self):
         self.assertEqual(
