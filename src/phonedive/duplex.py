@@ -736,6 +736,8 @@ async def run(
     deadline=None,
     visual_evidence=False,
     handoff_reviewer=None,
+    previous_pages=(),
+    remember_page=None,
 ):
     """Only the consumer can inject. Each generation owns a private bounded queue."""
     if tracks and (mode != "duplex" or not reviewer or hedge_after):
@@ -850,6 +852,14 @@ async def run(
                 tracks.budget = (steps - applied, 2 * steps + 1 - epoch, cutoff)
             await tracks.coalesce()
         origin = await driver.observe(mode == "base")
+        if previous_pages and reviewer and visual_evidence:
+            # Historical images belong to the reviewer only. Neither the actor
+            # nor a pending tap may inherit an old frame after an interruption.
+            if origin.window and all(f.window == origin.window for f in previous_pages):
+                for page in previous_pages[-6:]:
+                    retain_source(sources, source_types, page.image, "page")
+                event("spoken_history", frames=len(sources))
+            previous_pages = ()
         if pipeline:
             event("observation_audited", seq=origin.seq, epoch=epoch)
             if pipeline.frozen:
@@ -1710,6 +1720,8 @@ async def run(
                         if cmd in ("N", "P")
                         else "detail"
                     )
+                    if remember_page and visual_evidence and kind == "page":
+                        remember_page(origin)
                     if not retain_source(sources, source_types, origin.image, kind):
                         log("evidence_full")
                 if live and note and cmd[0] in "BNP":

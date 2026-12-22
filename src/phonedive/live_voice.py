@@ -150,6 +150,7 @@ class LiveSession:
         self.c = console
         self.mode, self.deep, self.early = mode, deep, early
         self.history = deque(maxlen=2)
+        self.pages = deque(maxlen=6)
         self.early_job = None
         self.pending = None
         self.opened = self.previous = None
@@ -186,8 +187,17 @@ class LiveSession:
             if candidate and OPEN.fullmatch(text) and self.c.p.package == candidate:
                 result, status = "已确认目标应用在前台。", "已完成"
             else:
+                pages = (
+                    tuple(self.pages)
+                    if self.interrupted and FOLLOW.match(text) and not candidate
+                    else ()
+                )
+                self.pages.clear()
                 result, status = await self.c.execute(
-                    submission(text, self.history), self.mode, self.deep
+                    submission(text, self.history),
+                    self.mode,
+                    self.deep,
+                    **({"previous_pages": pages} if pages else {}),
                 )
             if status in ("已完成", "部分完成"):
                 self.history.append((text[:320], result[:640]))
@@ -216,6 +226,8 @@ class LiveSession:
 
     async def _handle(self, kind, text):
         if kind == "start":
+            if not self.c.task or self.c.task.done():
+                self.pages.clear()
             self.previous = None
             self.interrupted = self.suppressed = False
             self.emit(hearing=True, partial="")
@@ -238,6 +250,7 @@ class LiveSession:
         if intent == "stop":
             await self.cancel()
             self.pending = None
+            self.pages.clear()
             self.carry = ()
             self.suppressed = True
             self.emit(
@@ -369,6 +382,7 @@ class LiveSession:
             reason = "语音输入已中断，请检查麦克风权限和模型"
         finally:
             self.c.voice_hold.clear()
+            self.pages.clear()
             self.history.clear()
             self.pending = None
             self.last_query = ""

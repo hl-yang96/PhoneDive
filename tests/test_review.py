@@ -10,8 +10,9 @@ from phonedive.review import check_answer
 
 class ReviewTest(unittest.IsolatedAsyncioTestCase):
     async def test_streamed_synthesis_never_delivers_a_partial_verdict(self):
-        import httpx
         import json
+
+        import httpx
 
         events = []
         attempts = []
@@ -228,6 +229,41 @@ class ReviewTest(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(reviewer.await_args.args[2], images[-count:])
             self.assertEqual(reviewer.await_args.args[0], [(op, "")])
 
+    async def test_spoken_pages_are_evidence_only_with_matching_window(self):
+        for window in ("app", "other"):
+            current = Frame(
+                11, time.monotonic(), Image.new("RGB", (100, 200), "white"), "app"
+            )
+            old = Frame(
+                3, time.monotonic(), Image.new("RGB", (100, 200), "black"), window
+            )
+            driver = AsyncMock()
+            driver.observe.return_value = current
+            driver.valid.return_value = True
+            driver.latest = Mock(return_value=current)
+
+            async def plan(im, h, b, expected=current.image):
+                self.assertIs(im, expected)
+                self.assertFalse(h)
+                yield "F done;"
+
+            reviewer = AsyncMock(return_value="OK")
+            await run(
+                driver,
+                plan,
+                "duplex",
+                3,
+                Mock(),
+                reviewer=reviewer,
+                visual_evidence=True,
+                previous_pages=(old,),
+            )
+            self.assertEqual(
+                reviewer.await_args.args[2],
+                ([old.image] if window == "app" else []) + [current.image],
+            )
+            driver.act.assert_not_called()
+
     async def test_final_text_cannot_dispatch(self):
         driver = AsyncMock()
         driver.observe.return_value = Frame(
@@ -427,7 +463,7 @@ class ReviewTest(unittest.IsolatedAsyncioTestCase):
             driver.act.return_value = True
             driver.latest = Mock(return_value=frames[-1])
 
-            async def plan(im, h, b):
+            async def plan(im, h, b, evidence=evidence):
                 yield "B|public fact;" if evidence and not h else "F ready;"
 
             closeout = AsyncMock(return_value="PARTIAL T 10 20;")

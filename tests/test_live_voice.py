@@ -175,6 +175,21 @@ class TurnTests(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(d.allow_dispatch())
         await self.s.cancel()
 
+    async def test_only_a_spoken_revision_inherits_the_last_six_pages(self):
+        for text, expected in [
+            ("改成只看评分", tuple(range(2, 8))),
+            ("帮我找别的电影", ()),
+        ]:
+            self.s.last_query = "原任务"
+            self.s.pending = self.c.task = asyncio.create_task(asyncio.sleep(99))
+            self.s.pages.extend(range(8))
+            await self.say(text)
+            await self.c.task
+            self.assertEqual(
+                self.c.execute.await_args.kwargs.get("previous_pages", ()), expected
+            )
+            self.assertFalse(self.s.pages)
+
     async def test_stop_during_execution(self):
         async def wait(*args):
             await asyncio.Event().wait()

@@ -842,7 +842,7 @@ class Console:
     def make_actor(self, key):
         return Continuation(key, self.event)
 
-    async def execute(self, query, mode, deep, *, carry=None):
+    async def execute(self, query, mode, deep, *, carry=None, previous_pages=()):
         self.version += 1
         self.count = 0
         self.messages.put_nowait(
@@ -862,6 +862,19 @@ class Console:
         dev.coalesce_fades = mode != "cli"
         dev.refresh_idle = True
         dev.page_backend = "adb"
+        # Limit visual carry to a single read-only list in this live session.
+        live_list = (
+            self.session is not None
+            and self.live
+            and not self.live.done()
+            and mode == "api"
+            and len(self.apps) == 1
+            and not dev.supervised_cart
+            and dev.scroll_only is True
+            and getattr(dev, "visual_evidence", False) is True
+        )
+        if previous_pages and live_list:
+            query += "\n已改口，只按最新范围核验。慢轨会核对同窗口前序列表图片。当前画面覆盖新范围末尾时先请求核验，若缺早期条目，向前翻查。"
         status = "已停止"
         result = "任务已取消"
         findings = Findings()
@@ -1129,6 +1142,10 @@ class Console:
                             collect=use_api,
                             tracks=tracks,
                             on_evidence=findings.add,
+                            previous_pages=previous_pages if live_list else (),
+                            remember_page=self.session.pages.append
+                            if live_list
+                            else None,
                             visual_evidence=getattr(dev, "visual_evidence", False)
                             is True,
                             closeout=closeout if use_api else None,
