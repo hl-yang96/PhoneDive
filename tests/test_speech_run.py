@@ -224,3 +224,34 @@ class ReplayTests(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(plus(image, 200, 200))
         pen.ellipse((207, 175, 221, 189), fill="#ff2020")
         self.assertFalse(plus(image, 200, 200))
+
+
+class ContinuousBrowseTests(unittest.TestCase):
+    def test_page_progress_is_not_a_repeated_tap(self):
+        r = Request(SimpleNamespace(cart=None), Mock())
+        dev = SimpleNamespace(stuck_pages=0)
+        for _ in range(8):
+            self.assertFalse(r.repeated_action("N", dev))
+        dev.stuck_pages = 1
+        self.assertFalse(r.repeated_action("N", dev))
+        self.assertTrue(r.repeated_action("N", dev))
+        dev.stuck_pages = 0
+        for expected in (False, False, True):
+            self.assertEqual(r.repeated_action("T 44 66", dev), expected)
+
+    def test_merged_control_needs_exact_local_read(self):
+        from unittest.mock import patch
+
+        from phonedive.speech_run import refine_label
+
+        f = SimpleNamespace(image=Image.new("RGB", (500, 1000)))
+        rows = [{"text": "选、Q", "bounds": (380, 350, 480, 374)}]
+        with patch("phonedive.speech_run.inspect_screen") as read:
+            read.return_value = [{"text": "筛选、", "bounds": (420, 132, 540, 192)}]
+            self.assertEqual(
+                refine_label("T 826 397 筛选", f, rows, None), "T 820 362 筛选"
+            )
+            read.return_value *= 2
+            self.assertFalse(refine_label("T 826 397 筛选", f, rows, None))
+            read.return_value = [{"text": "选", "bounds": (420, 132, 540, 192)}]
+            self.assertFalse(refine_label("T 826 397 筛选", f, rows, None))

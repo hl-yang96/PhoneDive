@@ -1,9 +1,9 @@
 import asyncio
 import copy
 import unittest
+from types import SimpleNamespace
 
 from PIL import Image
-from types import SimpleNamespace
 
 from phonedive.speech_run import image_block, text_block
 from phonedive.visual_memory import VisualMemory
