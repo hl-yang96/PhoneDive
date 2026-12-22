@@ -10,6 +10,7 @@ from phonedive.speech_run import (
     exit_notice,
     labeled_target,
     meaningful_update,
+    navigation_anchors,
     public_notice,
     stale_action,
     touch,
@@ -75,6 +76,23 @@ class ReplayTests(unittest.IsolatedAsyncioTestCase):
         await r.plan(True)
         self.assertEqual(str(r.planner_history[:-2]), prefix)
         self.assertIn("截止到01月01日01:15", str(r.planner_history[-2]))
+
+    def test_mixed_label_anchors_respect_visibility_and_masking(self):
+        im = Image.new("RGB", (500, 1000))
+        rows = [
+            {"text": word, "bounds": (30, y, 70, y + 20)}
+            for word, y in [
+                ("IMAX厅", 600),
+                ("22:40", 500),
+                ("12345678901", 450),
+                ("VIP", 1),
+            ]
+        ]
+        self.assertEqual(
+            navigation_anchors(im, rows), (("IMAX厅", 100, 610), ("22:40", 100, 510))
+        )
+        im.info["phonedive_hidden"] = True
+        self.assertFalse(navigation_anchors(im, rows))
 
     def test_anchor(self):
         rows = [{"text": "近场", "bounds": [90, 200, 110, 220]}]
