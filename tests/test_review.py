@@ -30,13 +30,17 @@ class ReviewTest(unittest.IsolatedAsyncioTestCase):
         from phonedive.review import InvalidFormat, checked_synthesis
 
         calls = []
+        draft_started = asyncio.Event()
 
         async def request(client, data, synthesize, event, **kw):
             calls.append((synthesize, data.copy()))
             if synthesize:
+                draft_started.set()
                 return "FINAL withheld"
             if len([r for r, _ in calls if not r]) == 1:
-                await asyncio.sleep(0)
+                # Both image encoders run on worker threads. Exercise the case
+                # where the draft is available before the independent veto.
+                await asyncio.wait_for(draft_started.wait(), 2)
                 raise InvalidFormat()
             return "STOP"
 

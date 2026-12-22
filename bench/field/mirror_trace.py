@@ -5,7 +5,6 @@ import csv
 import errno
 import json
 import os
-import pty
 import re
 import selectors
 import signal
@@ -99,6 +98,9 @@ def monitor(n=0):
 
 
 def run(out, cmd, seconds):
+    # Parsing saved traces is portable. Only live capture needs a POSIX PTY.
+    import pty
+
     os.umask(0o077)
     out.mkdir(mode=0o700, exist_ok=False)
     stopping = False

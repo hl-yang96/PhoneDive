@@ -26,7 +26,7 @@ def texture(n=1):
 def move(f, dy):
     return Frame(
         f.seq + 1,
-        time.monotonic(),
+        f.stamp + 1 / 30,
         Image.fromarray(np.roll(np.asarray(f.image), dy, axis=0)),
         f.window,
     )
@@ -60,7 +60,8 @@ class Matching(unittest.TestCase):
 
 class PipelineTests(unittest.IsolatedAsyncioTestCase):
     async def asyncSetUp(self):
-        self.f = texture()
+        # Adjacent calls to the monotonic clock can tie on Windows.
+        self.f = replace(texture(), stamp=time.monotonic() - 0.05)
         self.g = texture(2)
         self.current = self.f
         self.events = []
@@ -86,20 +87,25 @@ class PipelineTests(unittest.IsolatedAsyncioTestCase):
             None, "m", "request", self.driver, self.log, slow=False, parallel=2
         )
         self.addAsyncCleanup(self.tr.close)
-        await asyncio.sleep(0.01)
+        await asyncio.wait_for(self.tr.pipeline.changed.wait(), 1)
+        self.assertIs(self.tr.pipeline.frame, self.f)
+        self.motion_seen = asyncio.Event()
 
     def log(self, k, **kw):
         self.events.append(k)
+        if k == "motion_seen":
+            self.motion_seen.set()
 
     async def test_decoder_pause_does_not_select_mid_drag(self):
         self.driver.page_brake = float("inf")
         sample = asyncio.create_task(self.tr.pipeline.sample(self.f, "N"))
         self.current = replace(self.g, stamp=time.monotonic())
+        await asyncio.wait_for(self.motion_seen.wait(), 1)
         await asyncio.sleep(0.115)
         self.assertIn("motion_seen", self.events)
         self.assertNotIn("frame_selected", self.events)
         self.driver.page_brake = time.monotonic()
-        await asyncio.sleep(0.09)
+        await asyncio.sleep(0.12)
         self.current = replace(self.g, seq=3, stamp=time.monotonic())
         result = await asyncio.wait_for(sample, 0.5)
         self.assertEqual(result.seq, 3)
@@ -240,7 +246,7 @@ class PipelineTests(unittest.IsolatedAsyncioTestCase):
         source = replace(f, image=im)
         noisy = im.copy()
         noisy.paste((120, 120, 145), (51, 90, 54, 93))
-        dest = Frame(4, time.monotonic(), noisy, f.window)
+        dest = Frame(4, f.stamp + 1 / 30, noisy, f.window)
         self.assertTrue(minor_chroma(source, dest))
         self.tr.turn = self.tr.request(source, [])
         self.tr.turn.color_only = True
@@ -255,7 +261,7 @@ class PipelineTests(unittest.IsolatedAsyncioTestCase):
         f = texture()
         im = f.image.copy()
         im.paste(f.image.crop((0, 240, 300, 241)), (0, 241))
-        g = Frame(5, time.monotonic(), im, f.window)
+        g = Frame(5, f.stamp + 1 / 30, im, f.window)
         self.assertTrue(raster_jitter(f, g))
         self.assertFalse(raster_jitter(f, move(f, -12)))
         im.paste("black", (100, 110, 230, 180))
