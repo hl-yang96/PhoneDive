@@ -112,6 +112,7 @@ async def trial(args):
                 escalate=args.escalate,
                 navigation_limit=args.navigation_limit,
                 previous_image=args.previous_image,
+                pages_only=args.pages_only,
             )
 
     packages(args.package)
@@ -143,7 +144,13 @@ async def trial(args):
             runner.timeout = 145
             runner.steps = 18
             runner.overlap_review = args.overlap_review
-            runner.driver_class = Driver
+
+            class ScopedDriver(Driver):
+                def __init__(self, *params, **kw):
+                    super().__init__(*params, **kw)
+                    self.scroll_only = args.pages_only
+
+            runner.driver_class = ScopedDriver
             if not runner.api:
                 raise ValueError("OpenAI credentials required for review")
             start = time.monotonic()
@@ -159,6 +166,7 @@ async def trial(args):
                 overlap_review=args.overlap_review,
                 planner=MODEL,
                 previous_image=args.previous_image,
+                pages_only=args.pages_only,
                 task_hash=hashlib.sha256(task.encode()).hexdigest(),
                 provider="api",
             )
@@ -173,6 +181,11 @@ def main():
         "--parallel",
         action="store_true",
         help="Use the stage 3 observer and serial executor",
+    )
+    parser.add_argument(
+        "--pages-only",
+        action="store_true",
+        help="Constrain the task to reading a single scrollable list. Block taps and navigation locally.",
     )
     parser.add_argument("--serial", required=True)
     parser.add_argument("--package", required=True)

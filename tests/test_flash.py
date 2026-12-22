@@ -335,3 +335,36 @@ class FlashTests(unittest.IsolatedAsyncioTestCase):
         for text in ("联系人", "证件要求", "去支付"):
             with self.assertRaises(RuntimeError):
                 Driver.public_rows([{"text": text}])
+
+    async def test_page_mode_rejects_detail_tap_even_after_valid_stream_end(self):
+        import json
+
+        def respond(request):
+            payload = json.loads(request.content)
+            self.assertIn("禁止点击", payload["messages"][0]["content"])
+            self.assertNotIn("点其条目", str(payload))
+            return httpx.Response(
+                200,
+                text='data: {"choices":[{"delta":{"content":"T 501 500;"},"finish_reason":"stop"}]}\n\n',
+            )
+
+        actor = Flash(
+            "https://dashscope.aliyuncs.com",
+            "test",
+            "qwen3.8-flash",
+            lambda *a, **k: None,
+            pages_only=True,
+        )
+        await actor.close()
+        req = SimpleNamespace(
+            serial=1,
+            task_prefix="Task: 公共列表",
+            app="example",
+            frame=SimpleNamespace(image=SimpleNamespace(size=(576, 1280))),
+        )
+        async with httpx.AsyncClient(
+            transport=httpx.MockTransport(respond)
+        ) as actor.client:
+            body = {"input": [{"content": [{"type": "input_text", "text": "public"}]}]}
+            with self.assertRaisesRegex(ValueError, "invalid command"):
+                await anext(actor.tokens(body, req, []))
