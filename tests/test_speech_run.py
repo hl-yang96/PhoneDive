@@ -249,7 +249,7 @@ class ContinuousBrowseTests(unittest.TestCase):
         with patch("phonedive.speech_run.inspect_screen") as read:
             read.return_value = [{"text": "筛选、", "bounds": (420, 132, 540, 192)}]
             self.assertEqual(
-                refine_label("T 826 397 筛选", f, rows, None), "T 820 362 筛选"
+                refine_label("T 826 397 筛选", f, rows, None), "T 820 360 筛选"
             )
             read.return_value *= 2
             self.assertFalse(refine_label("T 826 397 筛选", f, rows, None))

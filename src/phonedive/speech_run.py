@@ -235,7 +235,7 @@ def refine_label(line, frame, rows, tool):
         l, t, r, b = row["bounds"]
         if (
             abs((l + r) * 500 / w - x) < 85
-            and abs((t + b) * 500 / h - y) < 45
+            and abs((t + b) * 500 / h - y) < 72
             and set(parts[3]).intersection(row["text"])
             and not RISK.search(row["text"])
         ):
@@ -245,7 +245,10 @@ def refine_label(line, frame, rows, tool):
     l, t, r, b = boxes[0]
     left = max(0, round((r + l) / 2 - w / 4))
     left = min(left, w // 2)
-    top = max(0, round((t + b) / 2 - h * 0.054))
+    # Small one-pixel changes in the detector's baseline must not shift
+    # the resampling grid on consecutive observations of the same toolbar.
+    baseline = round((t + b) / 8) * 4
+    top = max(0, round(baseline - h * 0.054))
     patch = frame.image.crop((left, top, left + w // 2, min(h, top + round(h / 10))))
     hits = []
     from PIL import Image
@@ -254,7 +257,7 @@ def refine_label(line, frame, rows, tool):
         patch.resize((3 * patch.width, 3 * patch.height), Image.Resampling.BICUBIC),
         tool,
     ):
-        word = "".join(item["text"].split()).strip("、.・,。·，丶-")
+        word = "".join(item["text"].split()).strip("、.．・,。·，丶-")
         if word != parts[3]:
             continue
         a, c, d, e = item["bounds"]
@@ -264,7 +267,7 @@ def refine_label(line, frame, rows, tool):
         )
         if (
             abs(tx - x) < 85
-            and abs(ty - y) < 45
+            and abs(ty - y) < 72
             and l <= tx * w / 1000 <= r
             and t <= ty * h / 1000 <= b
         ):
@@ -874,6 +877,7 @@ class Request:
             ms=round((time.monotonic() - start) * 1000),
             changed=bool(changed),
         )
+        return changed is not None
 
     async def loop(self, dev):
         changed_at = -10
@@ -1102,7 +1106,10 @@ class Request:
                 if self.cart:
                     await asyncio.sleep(0.24)
                 else:
-                    await self.transition(dev, f)
+                    if not await self.transition(dev, f):
+                        self.record(
+                            "触摸后暂未观察到变化。若页面确实未变且不是加载中，请核对按钮中心或改用其他入口，不要一直等待。"
+                        )
             elif ok and op not in ("G", "I"):
                 await dev.settle(after=f.seq)
         if not self.done:
