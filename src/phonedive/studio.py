@@ -173,9 +173,20 @@ def public_window(window):
     )
 
 
+def sparse_launch_screen(frame, rows):
+    """A footer logo can give a blank launch screen a successful OCR read."""
+    if len(rows) > 3 or any("bounds" not in row for row in rows):
+        return False
+    if any(r["bounds"][1] < frame.image.height * 0.88 for r in rows):
+        return False
+    low, high = grid(frame.image).crop((0, 25, 144, 250)).getextrema()
+    return high - low <= 12
+
+
 def loading_app(frame, rows):
     return (
         not rows
+        or sparse_launch_screen(frame, rows)
         or placeholders(frame.image)
         or re.search("launchad|lauchad|startupad", frame.window, re.IGNORECASE)
         or any("跳过" in row["text"] for row in rows)

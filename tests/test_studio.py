@@ -300,6 +300,26 @@ class StudioTest(unittest.IsolatedAsyncioTestCase):
 
 
 class GalleryTest(unittest.IsolatedAsyncioTestCase):
+    def test_launch_logo_above_footer_is_not_a_ready_app(self):
+        from PIL import Image, ImageDraw
+
+        frame = studio.Frame(
+            1, 0, Image.new("RGB", (576, 1280), "white"), "app/SplashActivity"
+        )
+        footer = [{"text": "Logo", "bounds": (280, 1186, 362, 1208)}]
+        self.assertTrue(studio.loading_app(frame, footer))
+        ImageDraw.Draw(frame.image).rectangle((110, 290, 320, 350), fill="black")
+        self.assertFalse(studio.loading_app(frame, footer))
+        self.assertTrue(studio.loading_app(frame, footer + [{"text": "跳过 5"}]))
+
+    def test_system_app_consent_pauses_like_other_permissions(self):
+        phone = studio.Phone("test", "example.app")
+        phone.adb = Mock(
+            return_value=b"mCurrentFocus=Window{1 u0 com.miui.securitycenter/com.miui.permcenter.permissions.SystemAppPermissionDialogActivity}"
+        )
+        with self.assertRaises(studio.PermissionOverlay):
+            phone.check()
+
     async def test_launch_waits_through_ad_and_keeps_verification_veto(self):
         import time
         from unittest.mock import patch

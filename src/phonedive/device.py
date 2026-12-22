@@ -161,7 +161,11 @@ class Phone:
         if len(hits) != 1:
             raise RuntimeError("ambiguous window, locked or overlay")
         component = hits[0].split()[-1]
-        if component.endswith(".GrantPermissionsActivity") and "/" in component:
+        if (
+            component.endswith(".GrantPermissionsActivity") and "/" in component
+        ) or component.startswith(
+            "com.miui.securitycenter/com.miui.permcenter.permissions.SystemAppPermission"
+        ):
             raise PermissionOverlay()
         if component.split("/")[0] != self.package or "/" not in component:
             raise RuntimeError("unexpected app or overlay")
