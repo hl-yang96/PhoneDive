@@ -81,6 +81,17 @@ class StudioBrowserTests(unittest.TestCase):
             p.set_viewport_size({"width": width, "height": 730})
             self.assertTrue(p.evaluate("document.body.scrollWidth<=innerWidth"))
 
+    def test_early_single_app_requires_visible_opt_in(self):
+        p = self.page
+        p.evaluate("providers(true,false);enableVoice(1,true)")
+        self.assertFalse(p.is_visible("#earlyBox"))
+        p.evaluate("enableVoice(1,true,true)")
+        self.assertTrue(p.is_visible("#earlyBox"))
+        self.assertFalse(p.is_checked("#early"))
+        p.check("#early")
+        p.click("#live")
+        self.assertEqual(p.evaluate("calls.at(-1)"), ["live", "api", True, True])
+
     def test_offline_replay(self):
         import runpy
 

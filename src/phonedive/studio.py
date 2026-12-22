@@ -842,7 +842,9 @@ class Console:
     def make_actor(self, key):
         return Continuation(key, self.event)
 
-    async def execute(self, query, mode, deep, *, carry=None, previous_pages=()):
+    async def execute(
+        self, query, mode, deep, *, carry=None, previous_pages=(), speech_actor=None
+    ):
         self.version += 1
         self.count = 0
         self.messages.put_nowait(
@@ -930,7 +932,7 @@ class Console:
             if pipelined and os.getenv("PHONEDIVE_API_SESSION", "1") == "1":
                 engine = os.getenv("PHONEDIVE_ENGINE", "twin")
                 if engine != "classic":
-                    warm.append(self.make_actor(key))
+                    warm.append(speech_actor or self.make_actor(key))
                 if (
                     engine in ("twin", "strategy", "parallel")
                     and not standalone
@@ -1082,6 +1084,24 @@ class Console:
                 final_model = slow.model if slow else MODEL
 
                 async def review(h, answer, images, *, overlap=False):
+                    readout = (
+                        self.session is not None
+                        and self.live is not None
+                        and not self.live.done()
+                        and mode == "api"
+                        and bool(slow)
+                        and speech_actor is not None
+                        and len(query.split("\n", 1)[0]) <= 100
+                        and not re.search(
+                            "比较|对比|规划|预算|计算|分析|推荐|最优|性价比|安排|路线|条件",
+                            query,
+                        )
+                        and not previous_pages
+                        and not dev.supervised_cart
+                        and len(images) <= 6
+                        and len(h) <= 8
+                        and os.getenv("PHONEDIVE_LIVE_READOUT") == "1"
+                    )
                     return await checked_synthesis(
                         slow_client,
                         final_model,
@@ -1090,6 +1110,7 @@ class Console:
                         answer,
                         images,
                         overlap=overlap,
+                        readout=readout,
                         parallel_audit=bool(
                             tracks and tracks.pipeline and tracks.pipeline.level >= 3
                         ),
@@ -1381,7 +1402,12 @@ class Console:
         from .voice import MODEL as ASR
 
         if all((CACHE / ASR / name).is_file() for name in FILES):
-            await page.evaluate("n=>enableVoice(n,true)", len(self.apps))
+            from .live_voice import delta_enabled
+
+            await page.evaluate(
+                "([n,d])=>enableVoice(n,true,d)",
+                [len(self.apps), self.api and delta_enabled()],
+            )
         await page.bring_to_front()
         tasks = [
             asyncio.create_task(coro())

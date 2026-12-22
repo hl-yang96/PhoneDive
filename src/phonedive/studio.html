@@ -261,9 +261,13 @@ function lock(value){
   $('stop').disabled=!busy
   $('stop').textContent=live?'打断本轮':'停止任务'
 }
-function enableVoice(n,continuous=false){
+function enableVoice(n,continuous=false,delta=false){
   $('speech').hidden=false
-  $('earlyBox').hidden=n<2
+  $('earlyBox').hidden=n<2&&!delta
+  if(delta){
+    $('earlyBox').lastChild.textContent='允许提前打开或点开'
+    $('earlyBox').title='连续对话使用 API 时，可能在说完前发送识别片段和画面，并提前点开一个明确的只读入口。'
+  }
   $('live').hidden=!continuous
 }
 function listen(on){

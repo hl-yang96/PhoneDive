@@ -263,69 +263,32 @@ class Flash:
                     + (
                         "\n若请求的末条还未完整出现，继续翻页。只返回以下之一：N; P; W; !; X blocked; 。不许复述任何文字、标点说明或理由。"
                         if self.pages_only
-                        else "\n只给一个动作，遵守用户限定的操作范围。不要打开用户禁止的详情。"
+                        else "\n只给一个动作，遵守用户限定的操作范围。只要列表名字、评分、距离等列表字段时，先翻页读完所需条目，暂无评分照实报告，别逐条打开详情。不要打开用户禁止的详情。"
                     ),
                 }
             )
-        payload = {
-            "model": self.model,
-            "stream": True,
-            "stream_options": {"include_usage": True},
-            **(
-                {"thinking": {"type": "disabled"}}
-                if self.deepseek
-                else {"enable_thinking": False}
-            ),
-            "max_tokens": 350,
-            "messages": [
-                {"role": "system", "content": rule},
-                {"role": "user", "content": user},
-            ],
-        }
-        parts = []
-        finished = False
-        self.event("flash_request", request=request.serial)
-        async with self.client.stream("POST", self.url, json=payload) as r:
-            r.raise_for_status()
-            async for line in r.aiter_lines():
-                if not line.startswith("data:"):
-                    continue
-                data = line[5:].strip()
-                if data == "[DONE]":
-                    break
-                chunk = json.loads(data)
-                if "error" in chunk:
-                    raise RuntimeError("provider error")
-                for choice in chunk.get("choices", []):
-                    if finished or choice.get("index", 0) != 0:
-                        raise ValueError("unexpected choice")
-                    t = choice["delta"].get("content")
-                    if t:
-                        if not parts:
-                            self.event("flash_first_delta", request=request.serial)
-                        parts.append(t)
-                    reason = choice.get("finish_reason")
-                    if reason:
-                        if reason != "stop":
-                            raise ValueError("incomplete stream")
-                        finished = True
-                if bill := chunk.get("usage"):
-                    self.event(
-                        "flash_usage",
-                        request=request.serial,
-                        tokens=bill["prompt_tokens"],
-                        output=bill["completion_tokens"],
-                        cached=bill.get(
-                            "prompt_cache_hit_tokens",
-                            (bill.get("prompt_tokens_details") or {}).get(
-                                "cached_tokens"
-                            ),
-                        ),
-                        model=self.model,
-                    )
-        if not finished:
-            raise ConnectionError("stream lost without completion")
-        text = "".join(parts).strip()
+        messages = [
+            {"role": "system", "content": rule},
+            {"role": "user", "content": user},
+        ]
+        if self.voice_history:
+            # Keep the spoken prefix intact. The confirmed task and normal
+            # controller replace all provisional limits from this point on.
+            messages = [
+                *self.voice_history,
+                {
+                    "role": "user",
+                    "content": [
+                        {
+                            "type": "text",
+                            "text": "语音已结束。仅执行下面完整任务，以当前画面为准。\n"
+                            + rule,
+                        },
+                        *user,
+                    ],
+                },
+            ]
+        text = await self.complete_messages(messages, request.serial)
         if text.count(";") != 1 or not text.endswith(";"):
             self.event(
                 "flash_delimiter", count=text.count(";"), trailing=text.endswith(";")
@@ -343,3 +306,64 @@ class Flash:
             raise ValueError("invalid command")
         self.event("catalog_proposal", request=request.serial, op=action[0])
         yield action
+
+    voice_history = ()
+
+    async def complete_messages(self, messages, serial):
+        payload = {
+            "model": self.model,
+            "stream": True,
+            "stream_options": {"include_usage": True},
+            **(
+                {"thinking": {"type": "disabled"}}
+                if self.deepseek
+                else {"enable_thinking": False}
+            ),
+            "max_tokens": 350,
+            "messages": messages,
+        }
+        parts = []
+        finished = False
+        self.event("flash_request", request=serial)
+        async with self.client.stream("POST", self.url, json=payload) as r:
+            r.raise_for_status()
+            async for line in r.aiter_lines():
+                if not line.startswith("data:"):
+                    continue
+                data = line[5:].strip()
+                if data == "[DONE]":
+                    break
+                chunk = json.loads(data)
+                if "error" in chunk:
+                    raise RuntimeError("provider error")
+                for choice in chunk.get("choices", []):
+                    if finished or choice.get("index", 0) != 0:
+                        raise ValueError("unexpected choice")
+                    t = choice["delta"].get("content")
+                    if t:
+                        if not parts:
+                            self.event("flash_first_delta", request=serial)
+                        parts.append(t)
+                    reason = choice.get("finish_reason")
+                    if reason:
+                        if reason != "stop":
+                            raise ValueError("incomplete stream")
+                        finished = True
+                if bill := chunk.get("usage"):
+                    self.event(
+                        "flash_usage",
+                        request=serial,
+                        tokens=bill["prompt_tokens"],
+                        output=bill["completion_tokens"],
+                        cached=bill.get(
+                            "prompt_cache_hit_tokens",
+                            (bill.get("prompt_tokens_details") or {}).get(
+                                "cached_tokens"
+                            ),
+                        ),
+                        model=self.model,
+                    )
+        if not finished:
+            raise ConnectionError("stream lost without completion")
+        text = "".join(parts).strip()
+        return text

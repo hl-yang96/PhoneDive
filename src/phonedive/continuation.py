@@ -211,7 +211,10 @@ class Continuation(_Socket):
                 parent = self.parent = None
             if parent and parent.response_id:
                 packet["previous_response_id"] = parent.response_id
-                packet["input"] = request.increment(history, parent)
+                # A provisional voice cursor has no committed task or journal.
+                # Append the entire first confirmed user message to it once.
+                if not getattr(parent, "speech_only", False):
+                    packet["input"] = request.increment(history, parent)
             await self.send(packet, "actor", request.serial)
             tail = ""
             while True:

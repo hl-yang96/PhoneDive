@@ -4,6 +4,7 @@ import asyncio
 import contextlib
 import json
 import math
+import os
 import re
 import threading
 import time
@@ -143,6 +144,15 @@ def submission(text, history):
     )
 
 
+def delta_enabled():
+    return (
+        os.getenv("PHONEDIVE_VOICE_DELTA") == "1"
+        and os.getenv("PHONEDIVE_PIPELINE") == "1"
+        and os.getenv("PHONEDIVE_API_SESSION", "1") == "1"
+        and os.getenv("PHONEDIVE_ENGINE", "twin") != "classic"
+    )
+
+
 class LiveSession:
     """Listening survives a turn. One cancellable job owns the phone."""
 
@@ -151,6 +161,7 @@ class LiveSession:
         self.mode, self.deep, self.early = mode, deep, early
         self.history = deque(maxlen=2)
         self.pages = deque(maxlen=6)
+        self.delta = None
         self.early_job = None
         self.pending = None
         self.opened = self.previous = None
@@ -165,6 +176,9 @@ class LiveSession:
         self.c.messages.put_nowait(event)
 
     async def cancel(self):
+        if self.delta:
+            await self.delta.finish()
+            self.delta = None
         if self.c.task and not self.c.task.done():
             self.c.event("stop_received", source="speech")
             self.c.inhibit()
@@ -176,7 +190,7 @@ class LiveSession:
         self.early_job = None
         self.opened = None
 
-    async def job(self, text, launch, candidate):
+    async def job(self, text, launch, candidate, delta=None):
         try:
             if launch:
                 await launch
@@ -193,10 +207,19 @@ class LiveSession:
                     else ()
                 )
                 self.pages.clear()
+                query = submission(text, self.history)
+                options = {}
+                if delta:
+                    actor, entry = delta
+                    if actor:
+                        options["speech_actor"] = actor
+                    if entry:
+                        query += f"\n执行记录（非新要求）：已点击一次「{entry}」入口。以最新画面核验结果，勿重复点击。"
                 result, status = await self.c.execute(
-                    submission(text, self.history),
+                    query,
                     self.mode,
                     self.deep,
+                    **options,
                     **({"previous_pages": pages} if pages else {}),
                 )
             if status in ("已完成", "部分完成"):
@@ -223,9 +246,15 @@ class LiveSession:
         finally:
             if kind == "final":
                 self.c.voice_hold.clear()
+                if self.delta:
+                    await self.delta.finish()
+                    self.delta = None
 
     async def _handle(self, kind, text):
         if kind == "start":
+            if self.delta:
+                await self.delta.finish()
+                self.delta = None
             if not self.c.task or self.c.task.done():
                 self.pages.clear()
             self.previous = None
@@ -236,6 +265,8 @@ class LiveSession:
             if kind == "final":
                 self.emit(hearing=False, partial="", status="可以说下一句了")
             return
+        if self.delta and kind == "partial":
+            self.delta.update(text)
         if kind == "partial" and "�" in text:
             return
         self.emit(partial=text, hearing=kind != "final")
@@ -284,6 +315,7 @@ class LiveSession:
                 and candidate
                 and candidate == self.previous
                 and not self.opened
+                and not self.delta
                 and candidate != self.c.p.package
                 and self.c.ready
                 and not (self.c.task and not self.c.task.done())
@@ -294,6 +326,22 @@ class LiveSession:
                 )
                 self.interrupted = True
                 self.emit(log="提前打开已授权应用，等待完整指令")
+            if (
+                self.early
+                and self.mode == "api"
+                and self.c.api
+                and delta_enabled()
+                and not self.opened
+                and not candidate
+                and not self.delta
+                and not (self.c.task and not self.c.task.done())
+                and intent == "request"
+            ):
+                from .voice_delta import LEAD, LiveDelta
+
+                if LEAD.match(text):
+                    self.delta = LiveDelta(self)
+                    self.delta.update(text)
             self.previous = candidate
             return
         if (
@@ -332,8 +380,23 @@ class LiveSession:
         self.emit(
             turnStart=self.number, utterance=text, partial="", status="已提交语音任务"
         )
+        delta = None
+        if self.delta:
+            worker = self.delta
+            actor = await worker.finish(text if not candidate else "")
+            self.delta = None
+            if worker.blocked:
+                self.closed = True
+                self.emit(
+                    turnResult="提前浏览遇到保护提示，已停手。",
+                    turnStatus="已停止",
+                    turn=self.number,
+                    utterance=text,
+                )
+                return
+            delta = (actor, worker.entry)
         self.pending = self.c.task = asyncio.create_task(
-            self.job(text, launch, candidate)
+            self.job(text, launch, candidate, delta)
         )
 
     async def run(self):

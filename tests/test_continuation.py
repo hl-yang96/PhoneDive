@@ -91,6 +91,25 @@ class TestContinuation(unittest.IsolatedAsyncioTestCase):
     def packet(self):
         return json.loads(self.socket.send.call_args.args[0])
 
+    async def test_speech_parent_receives_confirmed_task_then_normal_increments(self):
+        from phonedive.voice_delta import SpeechPrefix
+
+        self.socket.recv.side_effect = [
+            part for rid in ("a", "b", "c", "d") for part in (DELTA, completed(rid))
+        ]
+        prefix = SpeechPrefix(self.session)
+        frame = Frame(1, 0, Image.new("RGB", (24, 48)), "app/view")
+        await prefix.propose("帮我点开电影标题", frame, False, -1)
+        await prefix.propose("帮我点开电影标题的详情", frame, False, -2)
+        self.assertEqual(self.packet()["previous_response_id"], "a")
+        self.assertEqual(len(self.packet()["input"][0]["content"]), 1)
+        await self.turn(3)
+        self.assertIn("Task: goal", str(self.packet()["input"]))
+        self.assertEqual(self.packet()["previous_response_id"], "b")
+        await self.turn(4)
+        self.assertNotIn("Task: goal", str(self.packet()["input"]))
+        self.assertEqual(self.packet()["previous_response_id"], "c")
+
     async def test_incremental_parent_and_dedup(self):
         self.socket.recv.side_effect = [
             DELTA,
