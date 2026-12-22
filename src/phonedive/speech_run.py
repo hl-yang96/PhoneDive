@@ -551,7 +551,7 @@ class Request:
     async def plan(self, final=False):
         mode = "规划"
         if final:
-            mode = "终审。"
+            mode = "终审。回答时逐字核对名称与图中标题，勿缩写。若姓名显示省略号，点全部或更多核实全名。"
             if self.audit_count >= 3:
                 mode += "已到最后一轮，必须给出已证实的部分结果，不再要求继续。"
             elif not self.cart:
