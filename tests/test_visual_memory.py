@@ -150,6 +150,48 @@ class Windows(unittest.IsolatedAsyncioTestCase):
         self.assertIs(h[3]["content"][-1], images[1])
         await r.memory.close()
 
+    async def test_batch_references_only_pending_verbatim_speech_prefixes(self):
+        from unittest.mock import AsyncMock, Mock, patch
+
+        from phonedive.speech_run import Request
+
+        with patch.dict("os.environ", PHONEDIVE_VOICE_HISTORY="batch"):
+            r = Request(SimpleNamespace(cart=0, terra=False), Mock())
+            for cart, terra in [(1, False), (0, True)]:
+                other = Request(SimpleNamespace(cart=cart, terra=terra), Mock())
+                self.assertFalse(other.batch_voice)
+                self.assertFalse(other.freeze_planner)
+        r.fast = r.slow = SimpleNamespace(complete_messages=AsyncMock(return_value="W"))
+        frame = turns(1)[1]["content"][-1]
+        r.text = "查看周一"
+        await r.propose(0, "test", frame)
+        r.text = "查看周二"
+        await r.propose(1, "test", frame)
+        r.record("已派发：T 1 2 标题")
+        r.evidence.append(text_block("任务开始于 OCR，价格 19.90"))
+        original = copy.deepcopy(r.evidence)
+        actor = copy.deepcopy(r.actor_history)
+        r.text += "晚上"
+        await r.plan()
+        self.assertEqual(r.actor_history, actor)
+        self.assertEqual(r.evidence, original)
+        self.assertEqual(r.speech_refs, {})
+        wire = r.slow.complete_messages.await_args.args[0]
+        first = copy.deepcopy(wire)
+        self.assertIn("查看周一", str(wire))
+        self.assertEqual(str(wire).count("查看周二"), 1)
+        self.assertIn("查看周二晚上", str(wire))
+        self.assertIn("已派发：T 1 2 标题", str(wire))
+        self.assertIn("任务开始于 OCR，价格 19.90", str(wire))
+        self.assertIn("沿用上图", str(wire))
+        r.text = "改为周五"
+        r.done = True
+        await r.plan(True)
+        second = r.slow.complete_messages.await_args.args[0]
+        self.assertEqual(second[: len(first)], first)
+        self.assertIn("改为周五", str(second[-1]))
+        await r.memory.close()
+
     async def test_webp_encodes_only_masked_image_and_never_resizes(self):
         import base64
         import io

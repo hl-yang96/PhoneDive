@@ -950,10 +950,12 @@ class Request:
         self.planned = self.reported = 0
         history = os.environ.get("PHONEDIVE_VOICE_HISTORY", "archive")
         webp = (
-            history == "webp"
+            history in ("webp", "batch")
             and not self.args.cart
             and not getattr(self.args, "terra", False)
         )
+        self.batch_voice = webp and history == "batch"
+        self.speech_refs = {}
         self.memory = VisualMemory(history != "append", webp=webp)
         self.working_set = history == "anchors"
         self.freeze_planner = webp or (history == "prefix" and not self.args.cart)
@@ -1020,17 +1022,42 @@ class Request:
         self.actions.append(receipt)
         self.evidence.append(text_block("执行回执：" + receipt))
 
+    def planner_events(self, end):
+        """Shorten only pending snapshots covered verbatim by the batch transcript.
+
+        ASR revisions that remove an earlier request are evidence of why an
+        action was attempted. Keep those verbatim. Never parse speech or OCR
+        as a control marker and never rewrite a previous planner message.
+        """
+        blocks = self.evidence[self.planned : end]
+        if not self.batch_voice:
+            return blocks
+        count = 0
+        for i, block in enumerate(blocks):
+            ref = self.speech_refs.pop(id(block), None)
+            if ref is None:
+                continue
+            heard, caption = ref
+            if self.text.startswith(heard):
+                blocks[i] = text_block(caption)
+                count += 1
+        self.emit("planner_speech_refs", count=count)
+        return blocks
+
     async def propose(self, step, info, image):
         # Snapshots never alias a mutable message list. Both tracks see the
         # observation before the proposal, even if the slow request starts now.
         repeat = self.last_image == image
         self.last_image = image
-        observation = text_block(
-            self.prompt(
-                ("桌面" if step < 0 else f"应用内第{step}步")
-                + ("，未见实质变化，沿用上图。" if repeat else "，下图为当前画面。")
-            )
+        caption = ("桌面" if step < 0 else f"应用内第{step}步") + (
+            "，未见实质变化，沿用上图。" if repeat else "，下图为当前画面。"
         )
+        observation = text_block(self.prompt(caption))
+        if self.batch_voice:
+            self.speech_refs[id(observation)] = (
+                self.text,
+                f"{time.strftime('%H:%M:%S')} {caption}当时听到本批语音的前{len(self.text)}字。",
+            )
         fresh = [] if repeat else [image]
         if fresh:
             self.memory.stage(image)
@@ -1296,7 +1323,7 @@ class Request:
                 mode += "不满足最新条件且仍可查时，返回+具体下一步。"
         end = len(self.evidence)
         content = [
-            *self.evidence[self.planned : end],
+            *self.planner_events(end),
             text_block(
                 self.prompt(
                     (self.cart.facts() if self.cart else "") + "\n本轮模式：" + mode
