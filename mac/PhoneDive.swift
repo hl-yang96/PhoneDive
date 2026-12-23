@@ -342,6 +342,7 @@ let pale = Color(white: 0.65)
 let card = Color.white.opacity(0.05)
 struct Studio: View {
   @ObservedObject var s: Session
+  @State private var expandedResult = false
   static let stamp: DateFormatter = {
     let f = DateFormatter()
     f.dateFormat = "HH:mm:ss"
@@ -384,7 +385,7 @@ struct Studio: View {
   }
   var resultHeight: CGFloat {
     let lines = s.answer.count / 20 + s.answer.filter { $0 == "\n" }.count
-    return CGFloat(min(155, 44 + lines * 24))
+    return CGFloat(min(s.running ? 98 : 188, 44 + lines * 24))
   }
   var resultText: Text {
     if var formatted = try? AttributedString(markdown: s.answer,
@@ -396,16 +397,23 @@ struct Studio: View {
   }
   var answer: some View {
     VStack(alignment: .leading, spacing: 10) {
-      Label(
-        s.question ? "需要你确认" : (s.running ? "上次结果" : "最终结果"),
-        systemImage: s.question ? "questionmark.circle" : "checkmark.circle.fill"
-      ).font(.headline).foregroundStyle(s.question ? .orange : mint)
+      HStack {
+        Label(
+          s.question ? "需要你确认" : (s.running ? "上次结果" : "最终结果"),
+          systemImage: s.question ? "questionmark.circle" : "checkmark.circle.fill"
+        ).font(.headline).foregroundStyle(s.question ? .orange : mint)
+        Spacer()
+        Button(expandedResult ? "收起" : "展开全文") { expandedResult.toggle() }
+          .font(.callout).buttonStyle(.plain).foregroundStyle(pale)
+      }
       ScrollView {
         resultText.font(.system(size: 15)).lineSpacing(5).frame(
           maxWidth: .infinity, alignment: .leading
         ).textSelection(.enabled)
       }
-      .frame(height: resultHeight)
+      .id(s.answer)
+      .frame(height: expandedResult ? nil : resultHeight)
+      .frame(maxHeight: expandedResult ? .infinity : nil)
     }.padding(16).background(
       (s.question ? Color.orange : mint).opacity(0.08), in: RoundedRectangle(cornerRadius: 15))
   }
@@ -508,8 +516,10 @@ struct Studio: View {
               .frame(maxHeight: 78)
           }.font(.callout).tint(mint)
         }
-        Divider()
-        timeline.frame(maxHeight: .infinity)
+        if !expandedResult || s.answer.isEmpty {
+          Divider()
+          timeline.frame(maxHeight: .infinity)
+        }
         if s.lastContext > 0 {
           HStack(spacing: 12) {
             Text(String(format: "快轨 %.1fk", Double(s.lastContext) / 1000))
@@ -523,6 +533,8 @@ struct Studio: View {
         }
         if s.direct { Text(s.videoActive ? "正在向 GPT-Live 共享手机画面 · 点 × 停止" : "发送文字或开启语音即共享手机画面给 GPT-Live").font(.caption).foregroundStyle(pale) }
         composer
+      }.onChange(of: s.running) { _, active in
+        if active { expandedResult = false }
       }.frame(minWidth: 338, idealWidth: 390, maxWidth: .infinity).padding(24)
     }.background(Color(red: 0.078, green: 0.089, blue: 0.103)).preferredColorScheme(.dark)
       .frame(minWidth: 735, minHeight: 620).onAppear { s.start() }
