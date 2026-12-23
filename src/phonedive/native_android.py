@@ -1,0 +1,230 @@
+"""Observe the current Android window and execute a single visual proposal."""
+
+import asyncio
+import re
+import time
+from dataclasses import dataclass
+
+from .agent import protect, shield_suggestions
+from .app_inventory import inventory
+from .duplex import Frame
+from .motion_guard import skip_control
+from .native_touch import Touch, on_target, point
+from .speech_run import image_block, navigation_anchors
+from .vision import inspect_screen, vision_tool
+
+
+class Handoff(Exception):
+    """Human verification or a private form is in the foreground."""
+
+
+@dataclass
+class Observation:
+    frame: Frame
+    rows: list
+    label: str
+    anchors: tuple
+    image: dict
+
+
+class Android:
+    def __init__(self, phone, video):
+        self.p = phone
+        self.v = video
+        self.touch = Touch(video)
+        self.names = {}
+        self.apps = ""
+        self.tool = None
+        self.human_until = 0
+        self.audit = None
+
+    def load(self):
+        self.tool = vision_tool()
+        self.names = inventory(self.p)
+        self.apps = "、".join(sorted(self.names.values()))
+
+    def window(self):
+        raw = (
+            self.p._focus_pipe.read()
+            if self.p._focus_pipe
+            else self.p.adb("shell", "dumpsys", "window", "displays")
+        )
+        windows = re.findall(rb"mCurrentFocus=Window\{([^}]+)", raw)
+        return windows[0].decode(errors="replace") if len(windows) == 1 else ""
+
+    async def capture(self):
+        win = await asyncio.to_thread(self.window)
+        if not win:
+            return None
+        frame = self.v.latest()
+        if not frame:
+            return None
+        return Frame(*frame, win)
+
+    def inspect(self, frame):
+        rows = inspect_screen(frame.image, self.tool)
+        if rows:
+            try:
+                protect(rows, "F")
+            except RuntimeError as exc:
+                raise Handoff("请先在手机上处理验证或敏感页面，随后继续说话。") from exc
+        shield_suggestions(frame.image, rows)
+        return rows
+
+    async def observe(self):
+        if self.touch.human or time.monotonic() < self.human_until or not self.tool:
+            return
+        f = await self.capture()
+        if not f:
+            return
+        package = f.window.split()[-1].split("/")[0]
+        if package in {
+            "com.android.systemui",
+            "com.google.android.permissioncontroller",
+            "com.android.permissioncontroller",
+            "com.miui.securitycenter",
+        }:
+            raise Handoff("请在手机上解锁或处理系统提示，然后继续。")
+        if (
+            self.audit
+            and self.audit.frame.window == f.window
+            and self.audit.frame.seq == f.seq
+        ):
+            return self.audit
+        rows = await asyncio.to_thread(self.inspect, f)
+        anchors = navigation_anchors(f.image, rows)
+        pic = await asyncio.to_thread(image_block, f, rows)
+        self.audit = Observation(
+            f, rows, self.names.get(package, package), anchors, pic
+        )
+        return self.audit
+
+    def mouse(self, cmd):
+        self.human_until = time.monotonic() + 0.35
+        if cmd["kind"] == "key":
+            self.touch.interrupt()
+            self.touch.key(cmd["code"])
+            return
+        size = self.v.latest()[2].size
+        if list(size) != cmd["size"]:
+            self.touch.interrupt()
+            return
+        self.touch.mouse(cmd["phase"], size, point(size, cmd["x"], cmd["y"]))
+
+    async def act(self, shot, line, fresh, sent):
+        old = shot.frame
+        size = old.image.size
+        if not line or "\n" in line:
+            return "格式错误，请只给一个动作"
+        op, _, rest = line.partition(" ")
+        pos = end = None
+        label = {
+            "B": "返回",
+            "H": "回到桌面",
+            "R": "最近任务",
+            "N": "向下浏览",
+            "P": "向上浏览",
+            "S": "滑动",
+            "I": "输入文字",
+            "K": "跳过广告",
+        }.get(op)
+        stale = "画面或操作目标已变化，未执行，请看新图。"
+        if op in ("T", "D", "L", "S"):
+            parts = rest.split()
+            try:
+                pos = point(size, int(parts[0]), int(parts[1]))
+                if op == "S":
+                    end = point(size, int(parts[2]), int(parts[3]))
+                else:
+                    label = (
+                        {"T": "点击", "L": "长按", "D": "双击"}[op]
+                        + " "
+                        + " ".join(parts[2:])[:36]
+                    )
+            except (IndexError, ValueError):
+                return "坐标无效，请重新定位"
+        elif op == "K":
+            skip = skip_control(old, shot.rows)
+            if not skip:
+                return "未找到明确的跳过按钮，重新观察"
+            (l, t, r, b), _ = skip
+            pos = ((l + r) // 2, (t + b) // 2)
+        elif op == "A":
+            packages = [pkg for pkg, name in self.names.items() if name == rest]
+            if len(packages) != 1:
+                return "启动名称不可用，请查看桌面或用列表原名"
+            package = packages[0]
+            label = "打开 " + rest
+        elif op == "I":
+            if not rest or not re.fullmatch(r"[^\r\n\x00]{1,256}", rest):
+                return "输入无效"
+            ime = await asyncio.to_thread(
+                self.p.adb, "shell", "dumpsys", "input_method"
+            )
+            if b"mInputShown=true" not in ime:
+                return "先点击搜索输入框"
+        elif op in ("N", "P"):
+            pos, end = point(size, 500, 747), point(size, 500, 264)
+            if op == "P":
+                pos, end = end, pos
+        elif op not in ("H", "B", "R"):
+            return "不支持的动作，请按协议给出一个动作"
+        if op in ("T", "D", "L", "K"):
+            try:
+                protect(shot.rows, f"T {pos[0]} {pos[1]}")
+            except RuntimeError:
+                return "需要接管 · 请确认并亲自操作该控件，之后继续说话。"
+        current = await self.capture()
+        if not current or not fresh() or self.touch.human:
+            return stale
+        target = pos if op in ("T", "D", "L", "K") else None
+        if not on_target(old, current, target):
+            if (
+                target is None
+                or not skip_control(old, shot.rows)
+                or old.window != current.window
+            ):
+                return stale
+            rows = await asyncio.to_thread(self.inspect, current)
+            if not on_target(old, current, target, prior=shot.rows, rows=rows):
+                return stale
+            last = await self.capture()
+            if not last or not on_target(current, last, target):
+                return stale
+        if not fresh() or self.touch.human:
+            return stale
+        if op == "A":
+            # package came from the on-device launcher inventory, never model text.
+            sent(label)
+            await asyncio.to_thread(
+                self.p.adb,
+                "shell",
+                "am",
+                "start",
+                "-a",
+                "android.intent.action.MAIN",
+                "-c",
+                "android.intent.category.LAUNCHER",
+                "-f",
+                "0x10200000",
+                "-p",
+                package,
+            )
+        elif op == "I":
+            await asyncio.to_thread(self.v.clipboard, rest)
+            current = await self.capture()
+            if not current or not fresh() or not on_target(old, current):
+                return stale
+            sent(label)
+            self.v.edit_shortcut("paste")
+        elif op in ("B", "H", "R"):
+            sent(label)
+            self.touch.key({"B": 4, "H": 3, "R": 187}[op])
+        else:
+            sent(label)
+            ok = await self.touch.gesture(
+                size, pos, end, hold=0.58 if op == "L" else 0, double=op == "D"
+            )
+            if not ok:
+                return "用户已接手"
+        return "已派发 " + label + "，请依据画面核实结果"

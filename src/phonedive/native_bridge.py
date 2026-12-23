@@ -1,0 +1,218 @@
+"""Local stdin/stdout link to the macOS application. No listening sockets."""
+
+import asyncio
+import base64
+import contextlib
+import io
+import json
+import os
+import signal
+import subprocess
+import sys
+from pathlib import Path
+
+from .device import Phone, select, server
+from .native_android import Android
+from .native_session import Conversation
+from .video import Video
+
+
+@contextlib.contextmanager
+def shared(serial):
+    helper = os.environ.get("PHONEDIVE_LEASE")
+    if not helper:
+        yield
+        return
+    args = [
+        "--device",
+        serial,
+        "--owner",
+        os.environ["PHONEDIVE_OWNER"],
+        "--task",
+        f"native-{os.getpid()}",
+    ]
+    lease = json.loads(subprocess.check_output([helper, "acquire", *args]))["lease"]
+    try:
+        yield
+    finally:
+        subprocess.run(
+            [helper, "release", *args, "--lease", lease],
+            stdout=subprocess.DEVNULL,
+            check=True,
+        )
+
+
+def emit(kind, **fields):
+    print(
+        json.dumps(
+            dict(kind=kind, **fields), ensure_ascii=False, separators=(",", ":")
+        ),
+        flush=True,
+    )
+
+
+def preview(image):
+    buf = io.BytesIO()
+    image.save(buf, "JPEG", quality=84)
+    return base64.b64encode(buf.getvalue()).decode()
+
+
+class Bridge:
+    def __init__(self):
+        self.device = self.conversation = self.voice = None
+        self.mic = False
+        self.stop = asyncio.Event()
+        self.key = os.environ.pop("DEEPSEEK_API_KEY", "")
+        self.audio_key = os.environ.pop("DASHSCOPE_API_KEY", "")
+        self.ready = False
+
+    async def command(self, msg):
+        kind = msg["kind"]
+        if kind == "close":
+            self.stop.set()
+            return
+        if kind == "setup":
+            self.key = msg.get("key") or self.key
+            self.ready = True
+            return
+        c = self.conversation
+        if kind == "end":
+            self.mic = False
+            if self.voice:
+                self.voice.cancel()
+            if c:
+                c.pause()
+                self.device.touch.interrupt()
+            emit("mic", on=False)
+            return
+        if not c:
+            emit("error", text="正在连接手机")
+            return
+        if kind == "speak":
+            if not self.audio_key or not c.client:
+                emit("error", text="请先配置语音和模型密钥")
+                return
+            self.mic = True
+            emit("mic", on=True)
+            self.begin_listening()
+        if kind == "text":
+            c.update(msg["text"], True, typed=True)
+        if kind in ("mouse", "key"):
+            if kind == "key" or msg.get("phase") == "down":
+                c.takeover("鼠标" if kind == "mouse" else "导航")
+            self.device.mouse(msg)
+
+    def begin_listening(self):
+        if self.voice and not self.voice.done():
+            return
+
+        def source():
+            from .cloud_voice import BailianVoice
+
+            return BailianVoice(key=self.audio_key)
+
+        self.voice = asyncio.create_task(self.conversation.listen(source))
+
+    async def commands(self):
+        loop = asyncio.get_running_loop()
+        reader = asyncio.StreamReader()
+        transport, _ = await loop.connect_read_pipe(
+            lambda: asyncio.StreamReaderProtocol(reader), sys.stdin
+        )
+        try:
+            while line := await reader.readline():
+                try:
+                    await self.command(json.loads(line))
+                except Exception:  # noqa: BLE001 - keep independent session channels alive
+                    emit("error", text="控制暂时不可用，请检查连接")
+        finally:
+            transport.close()
+            self.stop.set()
+
+    async def connected(self, phone, v):
+        d = Android(phone, v)
+        self.device = d
+        c = Conversation(d, emit, self.key)
+        self.conversation = c
+        actor = asyncio.create_task(c.run())
+        prepare = asyncio.create_task(asyncio.to_thread(d.load))
+        seq = -1
+        try:
+            emit("connected", text="Android", configured=bool(self.key))
+            if self.mic:
+                self.begin_listening()
+            while not self.stop.is_set():
+                if v.error:
+                    raise ConnectionError()
+                if prepare and prepare.done():
+                    prepare.result()
+                    prepare = None
+                    emit("catalog", count=len(d.names))
+                frame = v.latest()
+                if frame and seq != frame[0]:
+                    seq = frame[0]
+                    pic = frame[2]
+                    emit(
+                        "frame",
+                        width=pic.width,
+                        height=pic.height,
+                        image=await asyncio.to_thread(preview, pic),
+                    )
+                await asyncio.sleep(0.032)
+        finally:
+            self.conversation = self.device = None
+            with contextlib.suppress(OSError):
+                d.touch.interrupt()
+            jobs = [j for j in (actor, self.voice, prepare) if j]
+            for j in jobs:
+                j.cancel()
+            await asyncio.gather(*jobs, return_exceptions=True)
+            await c.close()
+
+    async def run(self):
+        commands = asyncio.create_task(self.commands())
+        try:
+            while not self.stop.is_set():
+                if not self.ready:
+                    await asyncio.sleep(0.04)
+                    continue
+                try:
+                    serial = await asyncio.to_thread(
+                        select, os.getenv("PHONEDIVE_SERIAL")
+                    )
+                    p = Phone(serial, "")
+                    with shared(serial), p.lease():
+                        v = Video(
+                            serial, server(), size=1280, control=True, stay_awake=True
+                        )
+                        await asyncio.to_thread(v.__enter__)
+                        try:
+                            await self.connected(p, v)
+                        finally:
+                            await asyncio.to_thread(v.close)
+                except Exception as exc:  # noqa: BLE001 - isolate device or model failure from the session
+                    emit(
+                        "disconnected",
+                        text="等待安卓设备 · 自动重连",
+                        reason=type(exc).__name__,
+                    )
+                    await asyncio.sleep(1)
+        finally:
+            commands.cancel()
+            await asyncio.gather(commands, return_exceptions=True)
+
+
+async def main():
+    bridge = Bridge()
+    if not bridge.audio_key:
+        path = Path.home() / ".bailian/config.json"
+        with contextlib.suppress(OSError, ValueError, KeyError):
+            bridge.audio_key = json.loads(path.read_text())["api_key"]
+    loop = asyncio.get_running_loop()
+    for sig in (signal.SIGTERM, signal.SIGINT):
+        loop.add_signal_handler(sig, bridge.stop.set)
+    await bridge.run()
+
+
+if __name__ == "__main__":
+    asyncio.run(main())

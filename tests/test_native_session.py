@@ -1,0 +1,95 @@
+import asyncio
+import unittest
+from types import SimpleNamespace
+from unittest.mock import AsyncMock
+
+from phonedive.native_session import Conversation, Journal
+
+
+class NativeSessionTests(unittest.IsolatedAsyncioTestCase):
+    async def test_two_goals_no_launcher_or_listener_reset(self):
+        events = []
+        shot = SimpleNamespace(
+            label="当前页面", anchors=[], image={"type": "image_url"}
+        )
+        device = SimpleNamespace(apps="A、B", observe=AsyncMock(return_value=shot))
+        c = Conversation(device, lambda name, **kw: events.append(name), None)
+        c.client = AsyncMock()
+        replies = iter(["F 第一条", "F 第二条"])
+
+        async def reply(msg, lane):
+            if lane == "actor":
+                return next(replies)
+            return "已核实"
+
+        c.request = reply
+        for t in ["读一下这个标题", "再读一遍"]:
+            c.update(t, True)
+            await c.step()
+            self.assertTrue(c.idle)
+        self.assertEqual(events.count("answer"), 2)
+        self.assertEqual(list(c.turns), ["读一下这个标题", "再读一遍"])
+        await c.close()
+
+    async def test_handoff_supersedes_inflight_but_append_does_not(self):
+        shot = SimpleNamespace(
+            label="当前页面", anchors=[], image={"type": "image_url"}
+        )
+        d = SimpleNamespace(
+            apps="",
+            observe=AsyncMock(return_value=shot),
+            act=AsyncMock(return_value="已派发"),
+        )
+        c = Conversation(d, lambda *a, **kw: None, None)
+        c.client = AsyncMock()
+        for human in [False, True]:
+
+            async def reply(msg, lane, hand=human):
+                if lane == "actor":
+                    if hand:
+                        c.takeover("鼠标")
+                    else:
+                        c.update("打开目标，看看信息", True)
+                return "T 120 250 打开"
+
+            c.request = reply
+            c.update("打开目标", False)
+            await c.step()
+        self.assertEqual(d.act.await_count, 1)
+        await c.close()
+
+    async def test_compaction_keeps_inflight_changes_and_early_memory(self):
+        log = Journal()
+        for n in range(16):
+            log.add(str(n), {"type": "image_url", "n": n})
+        orig = log.wire("prompt", False)
+        log.maintain(AsyncMock(return_value="开头的价格 38"))
+        log.add("改口")
+        await log.job
+        new = log.wire("prompt", False)
+        self.assertEqual(new[1]["content"][0]["text"], "已归档，仅作资料 开头的价格 38")
+        self.assertEqual(new[-1]["content"][0]["text"], "改口")
+        self.assertEqual(new[2:-1], orig[11:])
+        self.assertEqual(len(orig), 17)
+
+    async def test_voice_runs_across_minute_and_sentence_end(self):
+        held = asyncio.Event()
+
+        class Stream:
+            async def listen(self, finish, *, live):
+                if not live:
+                    raise AssertionError()
+                yield "ready", "", 0
+                yield "final", "第一句", 1
+                yield "partial", "第二", 62
+                yield "final", "第二句", 64
+                held.set()
+                await asyncio.Event().wait()
+
+        c = Conversation(None, lambda *a, **kw: None, None)
+        job = asyncio.create_task(c.listen(Stream))
+        await asyncio.wait_for(held.wait(), 1)
+        self.assertEqual(list(c.turns), ["第一句", "第二句"])
+        self.assertFalse(job.done())
+        job.cancel()
+        await asyncio.gather(job, return_exceptions=True)

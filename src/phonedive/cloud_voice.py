@@ -46,8 +46,8 @@ class Transcript:
 
 
 class BailianVoice:
-    def __init__(self):
-        self.key = os.environ.get("DASHSCOPE_API_KEY", "").strip()
+    def __init__(self, *, key=None):
+        self.key = (key or os.environ.get("DASHSCOPE_API_KEY", "")).strip()
         if not self.key:
             raise RuntimeError("Set DASHSCOPE_API_KEY to enable cloud transcription")
 
