@@ -260,6 +260,67 @@ class TouchTests(unittest.IsolatedAsyncioTestCase):
             )
             self.assertEqual(send.called, expected)
 
+    async def test_local_icon_or_title_requires_same_label_page_and_final_pixels(self):
+        from unittest.mock import AsyncMock
+        from phonedive.native_android import Android, Observation
+        from phonedive.native_touch import static_control
+
+        base = Image.new("RGB", (500, 1000), "white")
+        ImageDraw.Draw(base).rectangle((236, 469, 262, 523), fill="blue")
+        prior = [
+            {"text": "示例标题", "bounds": (205, 500, 295, 524)},
+            {"text": "其他栏目", "bounds": (15, 130, 85, 165)},
+            {"text": "更多选项", "bounds": (410, 740, 488, 780)},
+        ]
+        changed = base.copy()
+        ImageDraw.Draw(changed).rectangle((30, 350, 140, 620), fill="black")
+        replacement = changed.copy()
+        ImageDraw.Draw(replacement).rectangle((223, 486, 270, 525), fill="red")
+        old = Frame(1, 1, base, "app/page")
+        mid = Frame(2, 2, changed, old.window)
+        self.assertFalse(static_control(old, mid, (250, 512), prior))
+        for y, rows, end, window, expected in [
+            (490, prior, changed, old.window, True),
+            (512, prior, changed, old.window, True),
+            (476, prior, changed, old.window, False),
+            (490, prior[:1], changed, old.window, False),
+            (
+                490,
+                prior + [dict(prior[0], bounds=(10, 800, 95, 825))],
+                changed,
+                old.window,
+                False,
+            ),
+            (
+                490,
+                [dict(prior[0], text="替换标题"), *prior[1:]],
+                changed,
+                old.window,
+                False,
+            ),
+            (512, prior, replacement, old.window, False),
+            (490, prior, changed, "app/other", False),
+        ]:
+            with self.subTest(y=y, count=len(rows), window=window, expected=expected):
+                d = Android(None, None)
+                d.capture = AsyncMock(side_effect=[mid, Frame(3, 3, end, window)])
+                d.inspect = Mock(return_value=rows)
+                d.touch = Mock(human=False, gesture=AsyncMock(return_value=True))
+                sent = Mock()
+                await d.act(
+                    Observation(old, prior, "app", (), {}, pixels=base.size),
+                    f"T 250 {y} 示例标题",
+                    lambda: True,
+                    sent,
+                )
+                self.assertEqual(sent.called, expected)
+                if expected:
+                    self.assertEqual(
+                        sent.call_args.kwargs["gesture"]["start"], (250, y)
+                    )
+                else:
+                    d.touch.gesture.assert_not_awaited()
+
 
 class SearchInputTests(unittest.IsolatedAsyncioTestCase):
     IME = b"""  mInputShown=false

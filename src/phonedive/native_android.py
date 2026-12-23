@@ -532,7 +532,9 @@ class Android:
                 return reject("window")
         elif op not in ("A", "H", "R") and not on_target(old, current, target):
             back = op == "B" and not shot.private
-            fixed = op == "T" and static_control(old, current, target, shot.rows)
+            fixed = op == "T" and static_control(
+                old, current, target, shot.rows, local=True
+            )
             if (
                 not back
                 and not fixed
@@ -548,7 +550,9 @@ class Android:
             elif fixed:
                 if not stable_navigation(
                     old, current, shot.rows, rows
-                ) or not static_control(old, current, target, rows, prior=shot.rows):
+                ) or not static_control(
+                    old, current, target, rows, prior=shot.rows, local=True
+                ):
                     return reject("page")
                 if reason := self.check_touch(rows, pos):
                     return reason
@@ -558,8 +562,8 @@ class Android:
             if fixed:
                 if (
                     not last
-                    or not static_control(current, last, target, rows)
-                    or not static_control(old, last, target, shot.rows)
+                    or not static_control(current, last, target, rows, local=True)
+                    or not static_control(old, last, target, shot.rows, local=True)
                 ):
                     return reject("recheck")
             elif not last or not on_target(current, last, target):

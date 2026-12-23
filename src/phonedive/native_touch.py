@@ -34,7 +34,72 @@ def on_target(before, after, pos=None, *, prior=(), rows=()):
     )
 
 
-def static_control(before, after, pos, labels, *, prior=None):
+def _isolated_label(before, after, pos, labels, prior):
+    """Local alternative for a unique title or icon just above its caption.
+
+    The caller separately checks page identity, risks and a fresh frame.
+    Never move the model's chosen point to the recognized text.
+    """
+    from PIL import ImageChops
+
+    w, h = before.size
+    x, y = pos
+
+    def candidate(rows):
+        found = []
+        for item in rows:
+            if not item.get("bounds"):
+                continue
+            l, t, r, b = item["bounds"]
+            if l < x < r and t - (b - t) * 0.6 < y < b:
+                found.append((item["text"].strip(), l, t, r, b))
+        if len(found) != 1:
+            return
+        name, l, t, r, b = found[0]
+        if (
+            not re.search(r"[a-zA-Z一-鿿]{2}", name)
+            or not (0 < l < r < w and 0 < t < b < h)
+            or r - l > 0.52 * w
+            or b - t > 0.06 * h
+            or sum(row["text"].strip() == name for row in rows) != 1
+        ):
+            return
+        return found[0]
+
+    cur = candidate(labels)
+    if cur is None:
+        return False
+    name, l, t, r, b = cur
+    if prior is not None:
+        prev = candidate(prior)
+        if (
+            not prev
+            or prev[0] != name
+            or any(abs(i - j) > 3 for i, j in zip(cur[1:], prev[1:]))
+        ):
+            return False
+    margin = max(4, round((b - t) / 2))
+    radius = max(20, round(min(w, h) / 16))
+    region = (
+        max(0, min(x - radius, l - margin)),
+        max(0, min(y - radius, t - margin)),
+        min(w, max(x + radius, r + margin)),
+        min(h, max(y + radius, b + margin)),
+    )
+    # A blank patch next to a caption isn't evidence of an icon.
+    patch = before.crop(
+        (max(0, x - 14), max(0, y - 14), min(w, x + 15), min(h, y + 15))
+    )
+    if not any(hi - lo >= 40 for lo, hi in patch.convert("RGB").getextrema()):
+        return False
+    # Require pixel stability across the full title and the actual tap.
+    diff = ImageChops.difference(
+        before.crop(region).convert("RGB"), after.crop(region).convert("RGB")
+    )
+    return all(hi < 24 for _, hi in diff.reduce(3).getextrema())
+
+
+def static_control(before, after, pos, labels, *, prior=None, local=False):
     """Require a stable panel and an identifiable label at the touch point."""
     if (
         not pos
@@ -60,17 +125,20 @@ def static_control(before, after, pos, labels, *, prior=None):
         }
 
     names = at_point(labels)
-    if not names or (prior is not None and not names.intersection(at_point(prior))):
-        return False
+    same = names and (prior is None or names.intersection(at_point(prior)))
     # A tab above a moving list needs the same protection as a labeled
     # button in the middle. Keep the whole row and adjacent controls stable.
     # The caller verifies the page anchors before dispatch.
     radius = max(1, round(h * 0.07))
     top = max(0, y - radius)
     area = (0, top, w, min(h, y + radius + 1))
-    return (
-        compare(before.image.crop(area), after.image.crop(area), (x, y - top)) is None
-    )
+    if (
+        same
+        and compare(before.image.crop(area), after.image.crop(area), (x, y - top))
+        is None
+    ):
+        return True
+    return local and _isolated_label(before.image, after.image, pos, labels, prior)
 
 
 def stable_navigation(before, after, prior, rows):
