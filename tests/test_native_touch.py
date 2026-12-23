@@ -480,7 +480,7 @@ class RowTests(unittest.IsolatedAsyncioTestCase):
         draw.rectangle((0, 0, 400, 220), fill="red")
         draw.rectangle((0, 520, 400, 800), fill="green")
         cur = Frame(2, 2, now, "app")
-        rows = [dict(text="查询", bounds=(176, 386, 224, 414))]
+        rows = [{"text": "查询", "bounds": (176, 386, 224, 414)}]
         pos = (200, 400)
         self.assertFalse(on_target(old, cur, pos))
         self.assertTrue(static_control(old, cur, pos, rows, prior=rows))

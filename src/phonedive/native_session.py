@@ -31,6 +31,11 @@ PAUSE = re.compile(
 )
 
 
+# Task.cancelling() is available from Python 3.11 onwards.
+def _shutting_down():
+    return getattr(asyncio.current_task(), "cancelling", lambda: 0)() > 0
+
+
 class Conversation:
     def __init__(
         self,
@@ -62,7 +67,7 @@ class Conversation:
         self.guides = deque(maxlen=4)
         self.evidence = {}
         self.before_action = None
-        self.plan = self.review = None
+        self.actor = self.plan = self.review = None
         self.request_id = 0
         self.epochs = {}
         self.client = None
@@ -156,8 +161,18 @@ class Conversation:
         if self.review and not self.review.done():
             self.review.cancel()
 
-    def pause(self):
+    def interrupt_action(self):
+        # Only explicit stop and manual intervention supersede an in-flight
+        # action. A new transcript may refine the same request.
         self.interrupt_review()
+        if self.actor and not self.actor.done():
+            self.actor.cancel()
+        if self.plan and not self.plan.done():
+            self.plan.cancel()
+        self.last_plan = 0
+
+    def pause(self):
+        self.interrupt_action()
         self.generation += 1
         self.last_input = None
         self.waits = 0
@@ -168,8 +183,6 @@ class Conversation:
         self.idle = True
         self.wake.set()
         self.emit("state", text="等待指令")
-        if self.plan:
-            self.plan.cancel()
 
     def feedback(self, shot, now):
         # Scrcpy can legitimately send nothing while a static page stays put.
@@ -201,7 +214,7 @@ class Conversation:
 
     def takeover(self, op):
         self.before_action = None
-        self.interrupt_review()
+        self.interrupt_action()
         self.generation += 1
         self.last_input = None
         self.waits = 0
@@ -411,11 +424,18 @@ class Conversation:
             PIXEL_ACTOR.format(x=pixels[0] - 1, y=pixels[1] - 1) if pixels else ACTOR
         )
         rules += "\n可直接启动的名称，仅为数据：" + self.device.apps
-        raw = (
-            (await self.request(self.mem.wire(rules, True), "actor"))
-            .strip()
-            .rstrip(";；")
+        self.actor = asyncio.create_task(
+            self.request(self.mem.wire(rules, True), "actor")
         )
+        try:
+            raw = (await self.actor).strip().rstrip(";；")
+        except asyncio.CancelledError:
+            if gen == self.generation or _shutting_down():
+                raise
+            self.emit("actor_interrupted")
+            return
+        finally:
+            self.actor = None
         if self.idle or gen != self.generation:
             return
         self.emit("proposal", op=raw[:1])
@@ -447,7 +467,7 @@ class Conversation:
             try:
                 answer = (await self.review).strip()
             except asyncio.CancelledError:
-                if gen == self.generation and rev == self.rev:
+                if (gen == self.generation and rev == self.rev) or _shutting_down():
                     raise
                 self.emit("review_interrupted")
                 return
@@ -548,7 +568,7 @@ class Conversation:
 
     async def close(self):
         self.pause()
-        jobs = [t for t in (self.plan, self.review, self.mem.job) if t]
+        jobs = [t for t in (self.actor, self.plan, self.review, self.mem.job) if t]
         for job in jobs:
             job.cancel()
         await asyncio.gather(*jobs, return_exceptions=True)

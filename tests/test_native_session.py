@@ -577,3 +577,62 @@ class NativeSessionTests(unittest.IsolatedAsyncioTestCase):
         device.act.assert_not_called()
         self.assertFalse(c.idle)
         await c.close()
+
+    async def test_stop_and_manual_takeover_release_stalled_actor_but_speech_does_not(
+        self,
+    ):
+        for mode in ("stop", "takeover"):
+            started, stopped, answered = (
+                asyncio.Event(),
+                asyncio.Event(),
+                asyncio.Event(),
+            )
+            d = SimpleNamespace(
+                apps="",
+                observe=AsyncMock(
+                    return_value=SimpleNamespace(label="app", anchors=[], image={})
+                ),
+                act=AsyncMock(),
+            )
+
+            def emit(kind, answered=answered, **kw):
+                if kind == "answer":
+                    answered.set()
+
+            c = Conversation(d, emit, None)
+            c.client = AsyncMock()
+
+            async def request(messages, lane, started=started, stopped=stopped):
+                if lane == "actor":
+                    if started.is_set():
+                        return "F"
+                    started.set()
+                    try:
+                        await asyncio.Event().wait()
+                    finally:
+                        stopped.set()
+                if lane == "review":
+                    return "=已核实"
+                return "查看当前页"
+
+            c.request = request
+            c.update("查看", False)
+            job = asyncio.create_task(c.run())
+            try:
+                await asyncio.wait_for(started.wait(), 1)
+                c.update("查看这个页面", True)
+                await asyncio.sleep(0)
+                self.assertFalse(stopped.is_set())
+                if mode == "stop":
+                    c.pause()
+                    c.update("现在继续", True)
+                else:
+                    c.takeover("鼠标")
+                await asyncio.wait_for(answered.wait(), 1)
+                self.assertTrue(stopped.is_set())
+                self.assertFalse(job.done())
+                d.act.assert_not_awaited()
+            finally:
+                job.cancel()
+                await asyncio.gather(job, return_exceptions=True)
+                await c.close()
