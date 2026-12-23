@@ -77,7 +77,8 @@ class TouchTests(unittest.IsolatedAsyncioTestCase):
         rows = [{"text": "订单填写"}, {"text": "驾驶员信息"}]
         with patch("phonedive.native_android.inspect_screen", return_value=rows):
             shot = await d.observe()
-            self.assertIsNone(shot.image)
+            self.assertTrue(shot.private)
+            self.assertNotIn("驾驶员", str(shot.image))
             self.assertFalse(shot.rows)
             send = Mock()
             await d.act(shot, "T 140 250 选择", lambda: True, send)

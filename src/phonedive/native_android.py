@@ -52,6 +52,19 @@ def thumbnail(im):
     return im.resize((72, 160)).convert("L").crop((0, 8, 72, 154))
 
 
+def private_screen():
+    """A synthetic placeholder contains no pixels, text or coordinates from the form."""
+    from PIL import Image
+
+    im = Image.new("RGB", (96, 152), "#202634")
+    from PIL import ImageDraw
+
+    draw = ImageDraw.Draw(im)
+    draw.text((10, 60), "PRIVATE FORM", fill="white")
+    draw.text((10, 82), "B / H / R / A", fill="white")
+    return image_block(Frame(0, 0, im, ""), [])
+
+
 class Android:
     def __init__(self, phone, video):
         self.p = phone
@@ -136,7 +149,9 @@ class Android:
             return self.audit
         rows = await asyncio.to_thread(self.inspect, f)
         if rows is None:
-            return Observation(f, [], self.names.get(package, package), (), None, True)
+            return Observation(
+                f, [], self.names.get(package, package), (), private_screen(), True
+            )
         anchors = navigation_anchors(f.image, rows)
         pic = await asyncio.to_thread(image_block, f, rows)
         self.audit = Observation(
