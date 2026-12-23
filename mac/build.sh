@@ -1,0 +1,19 @@
+#!/bin/bash
+# Build a native app around the active Python environment, without embedding credentials.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+app="${1:-$PWD/build/PhoneDive.app}"
+mkdir -p "$app/Contents/"{MacOS,Resources}
+python="${PYTHON:-$(command -v python3)}"
+"$python" - "$app" "$(command -v adb)" <<'PY'
+import os,sys,plistlib,pathlib
+folder=pathlib.Path(sys.argv[1])/'Contents'
+with (folder/'Info.plist').open('wb') as f:
+ plistlib.dump(dict(CFBundleExecutable='PhoneDive',CFBundleIdentifier='org.phonedive.mac',CFBundleName='PhoneDive',CFBundlePackageType='APPL',CFBundleVersion='2',CFBundleShortVersionString='0.4',LSMinimumSystemVersion='14.0',NSHighResolutionCapable=True,NSMicrophoneUsageDescription='开启语音后调用麦克风，将语音交给百炼实时转写。点叉可停止。'),f)
+env={k:v for k,v in os.environ.items() if k in {'PHONEDIVE_OWNER','PHONEDIVE_LEASE','PHONEDIVE_HOME','PHONEDIVE_SERIAL'}}
+env.update(PYTHONPATH=str(pathlib.Path.cwd()/'src'),PHONEDIVE_AUDIT_PIPE='1',PATH=str(pathlib.Path(sys.argv[2]).parent)+':/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin')
+with (folder/'Resources/runtime.plist').open('wb') as f:
+ plistlib.dump(dict(python=sys.executable,environment=env),f)
+PY
+swiftc -swift-version 5 -parse-as-library -target "$(uname -m)-apple-macos14.0" mac/PhoneDive.swift -o "$app/Contents/MacOS/PhoneDive"
+codesign --force --sign - "$app"
