@@ -131,6 +131,20 @@ def thumbnail(im):
     return im.resize((72, 160)).convert("L").crop((0, 8, 72, 154))
 
 
+def broad_motion(before, after):
+    """A moving sheet changes many rows, unlike a local carousel or clock."""
+    import numpy as np
+
+    if before.size != after.size:
+        return True
+    a = np.asarray(thumbnail(before), dtype=np.int16)
+    b = np.asarray(thumbnail(after), dtype=np.int16)
+    changed = np.abs(a - b) >= 24
+    return bool(
+        changed.mean() >= 0.06 and (changed.mean(axis=1) > 0.03).mean() >= 1 / 3
+    )
+
+
 def sparse_loading(image):
     """Bounded scheduling hint only. Dense content and real controls win."""
     from .readiness import placeholders
@@ -250,7 +264,16 @@ class Android:
         deadline, self.loading_until = self.loading_until, 0
         return await self.prepare(f, refresh=True, deadline=deadline)
 
-    async def prepare(self, f, *, refresh, deadline=0):
+    def moving_sheet(self, frame):
+        latest = self.v.latest()
+        return bool(
+            latest
+            and latest[0] > frame.seq
+            and latest[1] > frame.stamp
+            and broad_motion(frame.image, latest[2])
+        )
+
+    async def prepare(self, f, *, refresh, deadline=0, final=False):
         # A second capture after Vision can itself be a loading frame.
         # Reuse the original dispatch deadline, including on that path.
         while deadline > time.monotonic() and sparse_loading(f.image):
@@ -288,15 +311,23 @@ class Android:
             return Observation(
                 f, [], self.names.get(package, package), (), private_screen(), True
             )
-        # A substantial page replacement during the local audit makes a
-        # cloud decision on those pixels stale. Retry once, even on video.
-        if refresh and self.advanced(f, 0.12):
+        # A replacement can still be mid-transition when its audit finishes.
+        # Only re-sample a second time for broad motion within the original
+        # post-action deadline. Never loop on a video or bypass the new audit.
+        if (refresh and self.advanced(f, 0.12)) or (
+            not refresh
+            and not final
+            and time.monotonic() < deadline
+            and self.moving_sheet(f)
+        ):
             if self.touch.human or time.monotonic() < self.human_until:
                 return
             fresh = await self.capture()
             if not fresh:
                 return
-            return await self.prepare(fresh, refresh=False, deadline=deadline)
+            return await self.prepare(
+                fresh, refresh=False, deadline=deadline, final=not refresh
+            )
         anchors = navigation_anchors(f.image, rows)
         # Reduce bytes only on the cloud copy. Keep phone pixels and local checks intact.
         quality = 55 if os.environ.get("PHONEDIVE_LIGHT_JPEG") == "1" else 89

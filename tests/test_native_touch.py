@@ -475,6 +475,39 @@ class RowTests(unittest.IsolatedAsyncioTestCase):
             await d.observe()
         d.inspect.assert_called_once()
 
+    async def test_replacement_after_a_second_sheet_move_is_checked_and_bounded(self):
+        from unittest.mock import AsyncMock
+        from phonedive.native_android import Android, Handoff, broad_motion
+
+        page = Image.new("RGB", (360, 800), "white")
+        for y in range(80, 730, 32):
+            ImageDraw.Draw(page).rectangle((30, y, 240, y + 8), fill="black")
+        banner = page.copy()
+        ImageDraw.Draw(banner).rectangle((0, 160, 360, 280), fill="blue")
+        self.assertFalse(broad_motion(page, banner))
+        moved = page.copy()
+        moved.paste(page, (0, 12))
+        self.assertTrue(broad_motion(page, moved))
+        for active, blocked in [(True, False), (True, True), (False, False)]:
+            d = Android(None, Mock())
+            d.tool = "test"
+            frames = [
+                Frame(1, 1, banner, "app"),
+                Frame(2, 2, page, "app"),
+                Frame(3, 3, moved, "app"),
+            ]
+            d.v.latest.return_value = (3, 3, moved)
+            d.capture = AsyncMock(side_effect=frames)
+            d.inspect = Mock(side_effect=[[], [], Handoff("权限") if blocked else []])
+            d.loading_until = float("inf") if active else 0
+            if blocked:
+                with self.assertRaises(Handoff):
+                    await d.observe()
+                self.assertIsNone(d.audit)
+            else:
+                self.assertIs((await d.observe()).frame, frames[2 if active else 1])
+            self.assertEqual(d.inspect.call_count, 3 if active else 2)
+
     async def test_sparse_skeleton_wait_is_bounded_and_skippable(self):
         import time
         from unittest.mock import AsyncMock, patch
@@ -582,6 +615,7 @@ class RowTests(unittest.IsolatedAsyncioTestCase):
             d.inspect = Mock(return_value=[])
             d.capture = AsyncMock(side_effect=frames)
             d.advanced = Mock(return_value=True)
+            d.v.latest.return_value = (2, 2, ready)
             d.loading_until = time.monotonic() + (0.5 if active else -1)
             shot = await d.observe()
             self.assertIs(shot.frame, frames[2 if active else 1])
