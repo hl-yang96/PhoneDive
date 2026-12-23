@@ -697,3 +697,70 @@ class RowTests(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(static_control(old, now, (103, 120), rows, prior=rows))
         ImageDraw.Draw(b).rectangle((80, 106, 138, 139), fill="red")
         self.assertFalse(static_control(old, now, (103, 120), rows, prior=rows))
+
+    async def test_icon_strip_accepts_content_load_only_at_original_icon(self):
+        from unittest.mock import AsyncMock
+
+        from phonedive.native_android import Android, Handoff, Observation
+        from phonedive.native_touch import static_control
+
+        base = Image.new("RGB", (576, 1280), "white")
+        draw = ImageDraw.Draw(base)
+        labels = [
+            {"text": name, "bounds": (x - 22, 1192, x + 22, 1208)}
+            for x, name in [(56, "首页"), (172, "图书馆"), (286, "小组"), (402, "市集")]
+        ]
+        for row in labels:
+            x = row["bounds"][0] + 22
+            draw.ellipse((x - 14, 1156, x + 14, 1184), outline="blue", width=3)
+            draw.rectangle(row["bounds"], fill="black")
+        labels.extend(
+            [
+                {"text": "新闻中心", "bounds": (40, 190, 140, 220)},
+                {"text": "近期活动", "bounds": (428, 280, 510, 310)},
+                {"text": "事件说明", "bounds": (50, 815, 185, 850)},
+            ]
+        )
+        now = base.copy()
+        ImageDraw.Draw(now).rectangle((0, 870, 575, 1142), fill="gray")
+        old = Frame(1, 1, base, "app/page")
+        cur = Frame(2, 2, now, old.window)
+        final = now.copy()
+        ImageDraw.Draw(final).rectangle((155, 1157, 190, 1180), fill="red")
+        self.assertFalse(static_control(old, cur, (172, 1170), labels))
+        self.assertFalse(
+            static_control(
+                old,
+                cur,
+                (183, 1170),
+                labels,
+                local=True,
+                prior=[
+                    dict(row, text="不同") if row is labels[0] else row
+                    for row in labels
+                ],
+            )
+        )
+        for current, last, expected in [
+            (labels, now, True),
+            (labels, final, False),
+            (labels[2:], now, False),
+            (labels + [dict(labels[1], bounds=(80, 850, 120, 870))], now, False),
+            ([dict(labels[0], text="新栏目"), *labels[1:]], now, False),
+            (labels[:4], now, False),
+        ]:
+            device = Android(None, None)
+            device.touch = Mock(human=False, gesture=AsyncMock(return_value=True))
+            device.capture = AsyncMock(side_effect=[cur, Frame(3, 3, last, old.window)])
+            device.inspect = Mock(return_value=current)
+            send = Mock()
+            shot = Observation(old, labels, "app", (), {}, pixels=base.size)
+            await device.act(shot, "T 172 1170 图书馆", lambda: True, send)
+            self.assertEqual(send.called, expected)
+            if expected:
+                self.assertEqual(send.call_args.kwargs["gesture"]["start"], (172, 1170))
+        device.capture = AsyncMock(return_value=cur)
+        device.inspect = Mock(side_effect=Handoff("权限"))
+        with self.assertRaises(Handoff):
+            await device.act(shot, "T 172 1170 图书馆", lambda: True, send)
+        send.assert_not_called()
