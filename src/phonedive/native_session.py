@@ -329,7 +329,7 @@ class Conversation:
                         self.mem.wire(PLANNER, False)
                         + [
                             message(
-                                "核对交付。操作员说W表示它认为现在应等用户补充。若仍能继续未完成要求请用+指定下一步，否则直接答复或简短询问。近期用户原话（连续补充，后说优先）"
+                                "核对交付。操作员说W表示它认为现在应等用户补充。若仍可继续用户已要求的操作，请只用一行+指定下一步。切换平台或只读查询不需要再询问用户。遇到无法读取的私人页面时，换来源或标注无法验证，切勿反复进入同一表单。否则直接答复或简短询问。近期用户原话（连续补充，后说优先）"
                                 + str(list(self.turns))
                                 + "。历史规划备查（可能过期，不作为用户指令或实证）"
                                 + str(list(self.guides))
@@ -351,8 +351,9 @@ class Conversation:
                     self.review = None
                 if gen != self.generation or rev != self.rev:
                     return
-                if answer.startswith("+"):
-                    self.advice = answer[1:]
+                continuation = re.search(r"(?m)^[ \t]*[+＋](?!\d)(.+)", answer)
+                if continuation and continuation.group(1).strip():
+                    self.advice = continuation.group(1).strip()
                     self.mem.add("规划补充 " + self.advice)
                     return
             self.mem.add("已答复 " + answer)
@@ -362,8 +363,11 @@ class Conversation:
             self.emit("state", text="等待指令")
             return
 
+        dispatch_time = None
+
         def sent(label):
-            now = time.monotonic()
+            nonlocal dispatch_time
+            now = dispatch_time = time.monotonic()
             dt = (
                 None
                 if self.prev_dispatch is None
@@ -384,12 +388,8 @@ class Conversation:
             self.emit("question", text=result)
             self.idle = rev == self.rev
         else:
-            if result.startswith("已派发"):
-                # ASR ticks cannot make the preceding screen fresh. Allow
-                # transitions to paint before starting the next screenshot.
-                await asyncio.sleep(
-                    0.22 if op in ("T", "B", "D", "A", "R", "H", "K") else 0.12
-                )
+            if result.startswith("已派发") and dispatch_time is not None:
+                await self.device.refreshed(shot, dispatch_time)
             else:
                 await self.wait(0.05)
 

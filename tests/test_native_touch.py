@@ -87,3 +87,20 @@ class TouchTests(unittest.IsolatedAsyncioTestCase):
             rows.append({"text": "安全验证"})
             with self.assertRaises(Handoff):
                 await d.observe()
+
+    async def test_refresh_tracks_a_new_frame_not_asr_ticks(self):
+        from unittest.mock import patch
+
+        from phonedive.native_android import Android, Observation
+
+        a = Image.new("RGB", (100, 200), "white")
+        b = Image.new("RGB", (100, 200), "black")
+        v = Mock()
+        v.latest.side_effect = [(1, 0, a), (2, 0, b), (3, 0, b)]
+        d = Android(None, v)
+        shot = Observation(Frame(1, 0, a, "app"), [], "app", (), {})
+        with patch(
+            "phonedive.native_android.time", Mock(monotonic=Mock(return_value=0.2))
+        ):
+            await d.refreshed(shot, 0)
+        self.assertEqual(v.latest.call_count, 3)

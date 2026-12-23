@@ -171,7 +171,7 @@ class NativeSessionTests(unittest.IsolatedAsyncioTestCase):
 
         async def reply(msg, lane):
             if lane == "review":
-                return "+核对第二项"
+                return "已核对第一项。\n\n+核对第二项"
             return "W"
 
         c.request = reply

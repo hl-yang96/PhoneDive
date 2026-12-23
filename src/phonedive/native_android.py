@@ -39,6 +39,19 @@ def permission_prompt(rows):
     ) or ("拒绝" in labels and "允许" in labels)
 
 
+def screen_delta(a, b):
+    from PIL import ImageChops
+
+    if a.size != b.size:
+        return 1.0
+    counts = ImageChops.difference(a, b).histogram()
+    return sum(counts[24:]) / (a.width * a.height)
+
+
+def thumbnail(im):
+    return im.resize((72, 160)).convert("L").crop((0, 8, 72, 154))
+
+
 class Android:
     def __init__(self, phone, video):
         self.p = phone
@@ -143,6 +156,27 @@ class Android:
             return
         self.touch.mouse(cmd["phase"], size, point(size, cmd["x"], cmd["y"]))
 
+    async def refreshed(self, shot, dispatched):
+        """Sample on the display clock. Speech arriving in between stays queued."""
+        old = thumbnail(shot.frame.image)
+        prev = old
+        while True:
+            now = time.monotonic()
+            if now >= dispatched + 0.48 or self.touch.human:
+                return
+            await asyncio.sleep(min(0.06, dispatched + 0.48 - now))
+            frame = self.v.latest()
+            if not frame:
+                continue
+            current = thumbnail(frame[2])
+            if (
+                time.monotonic() - dispatched >= 0.12
+                and screen_delta(old, current) >= 0.03
+                and screen_delta(prev, current) < 0.03
+            ):
+                return
+            prev = current
+
     async def act(self, shot, line, fresh, sent):
         old = shot.frame
         size = old.image.size
@@ -236,6 +270,8 @@ class Android:
             ):
                 return stale
             rows = await asyncio.to_thread(self.inspect, current)
+            if rows is None:
+                return stale
             if not on_target(old, current, target, prior=shot.rows, rows=rows):
                 return stale
             last = await self.capture()
