@@ -1,5 +1,5 @@
 import unittest
-from unittest.mock import AsyncMock
+from unittest.mock import AsyncMock, patch
 
 from phonedive.astra import AstraSession
 from phonedive.native_session import message
@@ -15,7 +15,10 @@ class AstraTransportTest(unittest.IsolatedAsyncioTestCase):
         self.c.complete_messages = AsyncMock(return_value="fallback")
 
     async def send(self, history, serial, lane="actor"):
-        link = self.c.links[lane]
+        channel = (
+            "planner" if lane == "review" and "planner" not in self.c.busy else lane
+        )
+        link = self.c.links[channel]
         link.receive.side_effect = [
             {"type": "response.output_text.delta", "delta": "W"},
             {
@@ -44,7 +47,11 @@ class AstraTransportTest(unittest.IsolatedAsyncioTestCase):
         first = await self.send(self.initial, 1)
         self.assertNotIn("previous_response_id", first)
         self.assertFalse(first["store"])
-        second = await self.send(self.initial + [message("next")], 2)
+        from phonedive.gpt_live import convert
+
+        with patch("phonedive.gpt_live.convert", wraps=convert) as encode:
+            second = await self.send(self.initial + [message("next")], 2)
+            encode.assert_called_once_with([self.initial[0], message("next")])
         self.assertEqual(second["previous_response_id"], "1")
         self.assertEqual(len(second["input"]), 1)
         third = await self.send([self.initial[0], message("new history")], 3)
@@ -83,7 +90,6 @@ class AstraTransportTest(unittest.IsolatedAsyncioTestCase):
 
     async def test_review_borrows_idle_planner_only_for_matching_history(self):
         await self.send(self.initial + [message("plan")], 1, "planner")
-        self.c.links["review"] = self.planner
         history = [
             {"role": "system", "content": "review"},
             *self.initial[1:],
@@ -94,8 +100,8 @@ class AstraTransportTest(unittest.IsolatedAsyncioTestCase):
         self.assertIn("review", body["instructions"])
         self.assertEqual(len(body["input"]), 1)
         self.assertNotIn("planner", self.c.parents)
-        self.c.links.pop("review")
         self.c.busy.add("planner")
+        self.c.busy.add("review")
         result = await self.c.complete_lane(history, 3, "review", 100)
         self.assertEqual(result, "fallback")
         self.c.complete_messages.assert_awaited_once()
@@ -109,12 +115,30 @@ class AstraTransportTest(unittest.IsolatedAsyncioTestCase):
             c.mem.wire(SHARED_PLANNER, False) + [message(PLAN_STEP)], 1, "planner"
         )
         c.mem.add("当前观察")
-        self.c.links["review"] = self.planner
         check = await self.send(c.review_messages("F"), 2, "review")
         self.assertEqual(check["instructions"], plan["instructions"])
         self.assertEqual(check["previous_response_id"], "1")
         self.assertEqual(check["input"][0]["content"][0]["text"], "当前观察")
         self.assertIn("最终核对请求", check["input"][-1]["content"][0]["text"])
         self.assertNotIn("planner", self.c.parents)
-        self.c.links.pop("review")
         await c.close()
+
+    async def test_busy_planner_uses_independent_socket_without_losing_parent(self):
+        await self.send(self.initial + [message("plan")], 1, "planner")
+        parent = self.c.parents["planner"]
+        self.c.busy.add("planner")
+        review = self.c.links["review"] = AsyncMock()
+        history = self.initial + [message("verify")]
+        body = await self.send(history, 2, "review")
+        expected = self.c.body(history, 350)
+        expected.pop("stream")
+        self.assertEqual(body, dict(expected, type="response.create"))
+        self.assertEqual(self.c.parents["planner"], parent)
+        self.assertNotIn("review", self.c.parents)
+        self.assertEqual(self.c.busy, {"planner"})
+        review.receive.side_effect = OSError()
+        self.assertEqual(
+            await self.c.complete_lane(history, 3, "review", 350), "fallback"
+        )
+        self.c.complete_messages.assert_awaited_once_with(history, 3, max_tokens=350)
+        self.assertEqual(self.c.parents["planner"], parent)

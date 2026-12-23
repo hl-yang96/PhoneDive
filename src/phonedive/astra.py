@@ -5,7 +5,7 @@ import asyncio
 from websockets.exceptions import WebSocketException
 
 from .continuation import _Socket
-from .gpt_live import LiveController, convert
+from .gpt_live import LiveController
 
 
 class AstraSession(LiveController):
@@ -17,7 +17,9 @@ class AstraSession(LiveController):
 
     def __init__(self, key, emit, *, engine="astra", fast=False):
         super().__init__(key, emit, engine=engine, fast=fast)
-        self.links = {name: _Socket(key, emit) for name in ("actor", "planner")}
+        self.links = {
+            name: _Socket(key, emit) for name in ("actor", "planner", "review")
+        }
         self.parents = {}
         self.busy = set()
 
@@ -27,6 +29,10 @@ class AstraSession(LiveController):
 
     async def complete_lane(self, messages, serial, lane, max_tokens):
         channel = "planner" if lane == "review" else lane
+        if lane == "review" and channel in self.busy:
+            # The planner can still be decoding. Start a full, independent
+            # verification with the exact HTTP input on its own warm socket.
+            channel = "review"
         if channel not in self.links or channel in self.busy:
             return await self.complete_messages(messages, serial, max_tokens=max_tokens)
         self.busy.add(channel)
@@ -43,13 +49,12 @@ class AstraSession(LiveController):
             # The final instruction is repeated on every plan, outside the journal.
             instructions += "\n" + snapshot[-1]["content"][0]["text"]
             snapshot = snapshot[:-1]
-        instructions += (
-            "\n历史助手输出只代表当时的提议，是否执行以操作回执和最新图为准。"
-        )
+        if channel != "review":
+            instructions += (
+                "\n历史助手输出只代表当时的提议，是否执行以操作回执和最新图为准。"
+            )
         previous = self.parents.get(channel)
-        body = self.body([messages[0], *snapshot], max_tokens)
-        body.pop("stream")
-        body.update(type="response.create", instructions=instructions)
+        offset = 0
         if previous:
             parent, rules, prefix = previous
             if (
@@ -57,10 +62,12 @@ class AstraSession(LiveController):
                 and len(snapshot) > len(prefix)
                 and snapshot[: len(prefix)] == prefix
             ):
-                body.update(
-                    previous_response_id=parent,
-                    input=convert([messages[0], *snapshot[len(prefix) :]]),
-                )
+                offset = len(prefix)
+        body = self.body([messages[0], *snapshot[offset:]], max_tokens)
+        body.pop("stream")
+        body.update(type="response.create", instructions=instructions)
+        if offset:
+            body["previous_response_id"] = parent
         parts = []
         try:
             await link.send(body, lane, serial)
