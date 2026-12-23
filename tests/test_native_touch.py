@@ -515,12 +515,41 @@ class RowTests(unittest.IsolatedAsyncioTestCase):
             Frame(i, i, pic, "app") for i, pic in enumerate((blank, blank, ready))
         ]
         d.capture = AsyncMock(side_effect=frames)
-        d.prepare = AsyncMock(return_value="done")
-        d.advanced = Mock(return_value=True)
+        d.inspect = Mock(return_value=[])
+        d.advanced = Mock(side_effect=[True, True, False])
         d.loading_until = time.monotonic() + 0.5
-        self.assertEqual(await d.observe(), "done")
-        d.prepare.assert_awaited_once_with(frames[-1], refresh=True)
+        self.assertIs((await d.observe()).frame, frames[-1])
+        d.inspect.assert_called_once_with(frames[-1])
         self.assertEqual(d.loading_until, 0)
+
+    async def test_replacement_skeleton_does_not_skip_original_deadline(self):
+        import time
+        from unittest.mock import AsyncMock
+
+        from phonedive.native_android import Android, sparse_loading
+
+        first = Image.new("RGB", (144, 288), "blue")
+        skeleton = Image.new("RGB", first.size, "white")
+        draw = ImageDraw.Draw(skeleton)
+        draw.rectangle((10, 26, 110, 37), fill="black")
+        for y in range(90, 237, 16):
+            draw.rectangle((12, y, 105, y + 4), fill=(234, 234, 234))
+        self.assertTrue(sparse_loading(skeleton))
+        ready = skeleton.copy()
+        ImageDraw.Draw(ready).rectangle((55, 124, 98, 126), fill="black")
+        self.assertFalse(sparse_loading(ready))
+        frames = [Frame(i, i, p, "app") for i, p in enumerate((first, skeleton, ready))]
+        for active in (True, False):
+            d = Android(None, Mock())
+            d.tool = "test"
+            d.inspect = Mock(return_value=[])
+            d.capture = AsyncMock(side_effect=frames)
+            d.advanced = Mock(return_value=True)
+            d.loading_until = time.monotonic() + (0.5 if active else -1)
+            shot = await d.observe()
+            self.assertIs(shot.frame, frames[2 if active else 1])
+            self.assertEqual(d.inspect.call_count, 2)
+            self.assertEqual(d.loading_until, 0)
 
     def test_stable_tab_above_repainting_list(self):
         from phonedive.native_touch import static_control

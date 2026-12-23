@@ -143,7 +143,10 @@ def sparse_loading(image):
         return True
     sample = reduced.crop((0, 24, 144, 264))
     if sum(sample.histogram()[:164]) > sample.width * sample.height * 0.0025:
-        return False
+        # A populated header may sit above a skeleton. Require a light
+        # body with no glyphs and a positive bar-pattern match.
+        if reduced.crop((5, 89, 139, 251)).getextrema()[0] < 185:
+            return False
     return placeholders(image)
 
 
@@ -243,6 +246,11 @@ class Android:
         if not f:
             return
         deadline, self.loading_until = self.loading_until, 0
+        return await self.prepare(f, refresh=True, deadline=deadline)
+
+    async def prepare(self, f, *, refresh, deadline=0):
+        # A second capture after Vision can itself be a loading frame.
+        # Reuse the original dispatch deadline, including on that path.
         while deadline > time.monotonic() and sparse_loading(f.image):
             # A transition may pass through multiple blank/loading layouts.
             # Share one deadline across them. Re-acquire focus after each.
@@ -259,9 +267,6 @@ class Android:
                 f = newer
                 break
             f = newer
-        return await self.prepare(f, refresh=True)
-
-    async def prepare(self, f, *, refresh):
         package = f.window.split()[-1].split("/")[0]
         if package in {
             "com.android.systemui",
@@ -289,7 +294,7 @@ class Android:
             fresh = await self.capture()
             if not fresh:
                 return
-            return await self.prepare(fresh, refresh=False)
+            return await self.prepare(fresh, refresh=False, deadline=deadline)
         anchors = navigation_anchors(f.image, rows)
         # Reduce bytes only on the cloud copy. Keep phone pixels and local checks intact.
         quality = 55 if os.environ.get("PHONEDIVE_LIGHT_JPEG") == "1" else 89
