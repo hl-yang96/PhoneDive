@@ -1,5 +1,6 @@
 import AVFoundation
 import AppKit
+import Security
 import SwiftUI
 
 struct Line: Identifiable {
@@ -24,6 +25,9 @@ final class Mirror: NSView {
   }
   required init?(coder: NSCoder) { fatalError() }
   override var isFlipped: Bool { true }
+  override var intrinsicContentSize: NSSize {
+    NSSize(width: NSView.noIntrinsicMetric, height: NSView.noIntrinsicMetric)
+  }
   override func layout() {
     super.layout()
     screen.frame = bounds
@@ -110,6 +114,7 @@ final class Session: ObservableObject {
   @Published var hasScreen = false
   @Published var configured = true
   @Published var actionCount = 0
+  @Published var running = false
   var process = Process()
   let mirror = Mirror()
   private let inputPipe = Pipe()
@@ -153,7 +158,21 @@ final class Session: ObservableObject {
     let key =
       (try? String(contentsOf: pathKey, encoding: .utf8))?.trimmingCharacters(
         in: .whitespacesAndNewlines) ?? ""
-    send(["kind": "setup", "key": key])
+    var saved: CFTypeRef?
+    let query: [String: Any] = [
+      kSecClass as String: kSecClassGenericPassword,
+      kSecAttrService as String: "org.phonedive.mac",
+      kSecAttrAccount as String: "DEEPSEEK_API_KEY",
+      kSecReturnData as String: true,
+    ]
+    var token = key
+    if token.isEmpty && process.environment?["DEEPSEEK_API_KEY"] == nil
+      && SecItemCopyMatching(query as CFDictionary, &saved) == errSecSuccess,
+      let bytes = saved as? Data
+    {
+      token = String(data: bytes, encoding: .utf8) ?? ""
+    }
+    send(["kind": "setup", "key": token])
     let out = outputPipe.fileHandleForReading
     DispatchQueue.global(qos: .userInitiated).async { [weak self] in
       var buf = Data()
@@ -212,8 +231,14 @@ final class Session: ObservableObject {
       state = value
       mirror.screen.image = nil
       device = "等待连接"
-    case "state", "error": state = value
+    case "state", "error":
+      state = value
+      running = m["kind"] as? String == "state" && !["等待指令", "等待补充"].contains(value)
     case "asr":
+      if question {
+        answer = ""
+        question = false
+      }
       transcript = value
       notes = ""
       state = "已收到"
@@ -225,6 +250,7 @@ final class Session: ObservableObject {
     case "answer", "question":
       answer = value
       question = m["kind"] as? String == "question"
+      running = false
       notes = ""
     case "dispatch", "manual":
       let hand = m["kind"] as? String == "manual"
@@ -297,10 +323,14 @@ struct Studio: View {
       }
     }.padding(.horizontal, 22).padding(.vertical, 17)
   }
+  var resultHeight: CGFloat {
+    let lines = s.answer.count / 20 + s.answer.filter { $0 == "\n" }.count
+    return CGFloat(min(155, 44 + lines * 24))
+  }
   var answer: some View {
     VStack(alignment: .leading, spacing: 10) {
       Label(
-        s.question ? "需要你确认" : "回答",
+        s.question ? "需要你确认" : (s.running ? "上次回答" : "回答"),
         systemImage: s.question ? "questionmark.circle" : "checkmark.circle.fill"
       ).font(.headline).foregroundStyle(s.question ? .orange : mint)
       ScrollView {
@@ -308,7 +338,7 @@ struct Studio: View {
           maxWidth: .infinity, alignment: .leading
         ).textSelection(.enabled)
       }
-      .frame(maxHeight: 155)
+      .frame(height: resultHeight)
     }.padding(16).background(
       (s.question ? Color.orange : mint).opacity(0.08), in: RoundedRectangle(cornerRadius: 15))
   }
@@ -353,6 +383,14 @@ struct Studio: View {
       TextField(s.mic ? "随时说话，也可以打字" : "告诉我想做什么", text: $s.input).textFieldStyle(.plain).onSubmit {
         s.submit()
       }.font(.system(size: 15))
+      if s.running && !s.mic {
+        Button {
+          s.send(["kind": "end"])
+        } label: {
+          Image(systemName: "xmark.circle.fill").font(.title2)
+        }
+        .buttonStyle(.plain).help("停止操作")
+      }
       if !s.input.isEmpty {
         Button {
           s.submit()
