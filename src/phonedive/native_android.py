@@ -5,7 +5,7 @@ import re
 import time
 from dataclasses import dataclass
 
-from .agent import protect, shield_suggestions
+from .agent import PRIVATE_FORM, protect, shield_suggestions
 from .app_inventory import inventory
 from .duplex import Frame
 from .motion_guard import skip_control
@@ -24,7 +24,8 @@ class Observation:
     rows: list
     label: str
     anchors: tuple
-    image: dict
+    image: dict | None
+    private: bool = False
 
 
 def permission_prompt(rows):
@@ -78,6 +79,22 @@ class Android:
             raise Handoff("手机正在询问权限，请你选择。处理后可直接继续说话。")
         if rows:
             try:
+                # Preserve verification checks even when the same page contains
+                # a private field. No field values or pixels leave this process.
+                private = any(
+                    PRIVATE_FORM.search("".join(r["text"].split())) for r in rows
+                )
+                if private:
+                    if any(
+                        re.search(
+                            r"拖动滑块|安全验证|访问受限|操作频繁|请完成验证|登录/注册|验证码|captcha|verifyyouridentity",
+                            "".join(r["text"].split()),
+                            re.IGNORECASE,
+                        )
+                        for r in rows
+                    ):
+                        raise Handoff("请在手机上完成验证后继续。")
+                    return None
                 protect(rows, "F")
             except RuntimeError as exc:
                 raise Handoff("请先在手机上处理验证或敏感页面，随后继续说话。") from exc
@@ -105,6 +122,8 @@ class Android:
         ):
             return self.audit
         rows = await asyncio.to_thread(self.inspect, f)
+        if rows is None:
+            return Observation(f, [], self.names.get(package, package), (), None, True)
         anchors = navigation_anchors(f.image, rows)
         pic = await asyncio.to_thread(image_block, f, rows)
         self.audit = Observation(
@@ -130,6 +149,8 @@ class Android:
         if not line or "\n" in line:
             return "格式错误，请只给一个动作"
         op, _, rest = line.partition(" ")
+        if shot.private and op not in ("B", "H", "R", "A"):
+            return "当前页面含私人表单，仅可离开页面或询问用户"
         pos = end = None
         label = {
             "B": "返回",

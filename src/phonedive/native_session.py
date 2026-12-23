@@ -281,7 +281,9 @@ class Conversation:
             f"规划参考 {self.advice}。"
         )
         repeat = self.last_image == shot.image
-        if repeat:
+        if getattr(shot, "private", False):
+            prompt += "当前为私人表单，未提供图，之前图均已失效。若与用户请求无关，可用B返回或H/R/A离开，不得操作表单。"
+        elif repeat:
             prompt += "画面未变，仍看最近一张图。"
         self.mem.add(prompt, None if repeat else shot.image)
         self.last_image = shot.image

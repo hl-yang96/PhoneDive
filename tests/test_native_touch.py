@@ -62,3 +62,28 @@ class TouchTests(unittest.IsolatedAsyncioTestCase):
         )
         self.assertTrue(permission_prompt(labels("拒绝", "允许")))
         self.assertFalse(permission_prompt(labels("通知中心", "搜索", "消息")))
+
+    async def test_private_form_can_be_left_without_exporting_it(self):
+        from unittest.mock import AsyncMock, patch
+
+        from phonedive.native_android import Android, Handoff
+
+        d = Android(None, None)
+        d.tool = "test"
+        d.capture = AsyncMock(
+            return_value=Frame(1, 1, Image.new("RGB", (200, 400)), "app/.Page")
+        )
+        d.touch = Mock(human=False)
+        rows = [{"text": "订单填写"}, {"text": "驾驶员信息"}]
+        with patch("phonedive.native_android.inspect_screen", return_value=rows):
+            shot = await d.observe()
+            self.assertIsNone(shot.image)
+            self.assertFalse(shot.rows)
+            send = Mock()
+            await d.act(shot, "T 140 250 选择", lambda: True, send)
+            send.assert_not_called()
+            await d.act(shot, "B", lambda: True, send)
+            send.assert_called_once_with("返回")
+            rows.append({"text": "安全验证"})
+            with self.assertRaises(Handoff):
+                await d.observe()
