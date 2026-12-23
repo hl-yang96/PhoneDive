@@ -180,7 +180,7 @@ class Bridge:
             self.stop.set()
 
     async def connected(self, phone, v):
-        d = Android(phone, v)
+        d = Android(phone, v, edge=720 if self.engine == "terra" else None)
         self.device = d
         if self.direct:
             from .live_direct import Direct

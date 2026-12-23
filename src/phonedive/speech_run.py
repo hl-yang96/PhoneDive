@@ -569,14 +569,18 @@ def private_label(text):
     return bool(re.search(r"家园|小区|号楼|单元|栋|街道|收货|\d{7}", text))
 
 
-def image_block(frame, rows, *, memory=None, quality=89):
-    from PIL import ImageDraw
+def image_block(frame, rows, *, memory=None, quality=89, size=None):
+    from PIL import Image, ImageDraw
 
     im = frame.image.copy()
     pen = ImageDraw.Draw(im)
     for row in rows:
         if private_label(row["text"]):
             pen.rectangle(tuple(row["bounds"]), fill="white")
+    if size and size != im.size:
+        # Apply all source-coordinate redactions before resampling.
+        im = model_image(im).resize(size, Image.Resampling.LANCZOS)
+        im.info.clear()
     original = {
         "type": "image_url",
         "image_url": {"url": _image(im, optimize=True, quality=quality)["image_url"]},

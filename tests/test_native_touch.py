@@ -319,3 +319,56 @@ class RowTests(unittest.IsolatedAsyncioTestCase):
         await d.act(shot, "J 1", lambda: True, sent)
         sent.assert_called_once()
         self.assertEqual(d.touch.gesture.await_args.args[1], (180, 70))
+
+    async def test_native_pixels_and_row_references_share_one_frame(self):
+        from unittest.mock import AsyncMock
+
+        from phonedive.native_android import Android, Observation, model_size
+
+        self.assertEqual(model_size((1280, 576), 720), (720, 324))
+        frame = Frame(1, 1, Image.new("RGB", (576, 1280)), "app/main")
+        shot = Observation(
+            frame,
+            [{"text": "暗战", "bounds": (100, 1020, 400, 1190)}],
+            "app",
+            (),
+            {},
+            wide_rows=((1, "搜索", 500, 100),),
+            pixels=(324, 720),
+        )
+        d = Android(None, None)
+        d.capture = AsyncMock(return_value=frame)
+        d.touch = SimpleNamespace(human=False, gesture=AsyncMock(return_value=True))
+        sent = Mock()
+        for raw in ("T 324 30 名称", "S 0 0 323 720", "T -1 5 名称"):
+            await d.act(shot, raw, lambda: True, sent)
+        sent.assert_not_called()
+        for raw, pos, end in [
+            ("T 130 632 暗战", (231, 1124), None),
+            ("S 0 0 323 719", (0, 0), (575, 1279)),
+            ("J 1", (288, 128), None),
+        ]:
+            await d.act(shot, raw, lambda: True, sent)
+            self.assertEqual(d.touch.gesture.await_args.args[1:], (pos, end))
+
+    def test_downsampling_is_after_redaction_and_keeps_source(self):
+        import base64
+        import io
+
+        from phonedive.speech_run import image_block
+
+        image = Image.new("RGB", (576, 1280), "black")
+        image.info["phonedive_hidden"] = [(0.7, 0.9)]
+        data = image_block(
+            Frame(1, 1, image, "app"),
+            [{"text": "123456789", "bounds": (0, 0, 320, 320)}],
+            size=(324, 720),
+        )
+        with Image.open(
+            io.BytesIO(base64.b64decode(data["image_url"]["url"].split(",")[1]))
+        ) as decoded:
+            self.assertEqual(decoded.size, (324, 720))
+            self.assertGreater(decoded.getpixel((100, 100))[0], 245)
+            self.assertGreater(decoded.getpixel((100, 580))[0], 245)
+            self.assertLess(decoded.getpixel((100, 360))[0], 10)
+        self.assertEqual(image.getpixel((100, 100)), (0, 0, 0))

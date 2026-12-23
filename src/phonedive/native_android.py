@@ -28,6 +28,20 @@ class Observation:
     image: dict | None
     private: bool = False
     wide_rows: tuple = ()
+    pixels: tuple | None = None
+
+
+def model_size(size, edge):
+    scale = min(1, edge / max(size))
+    return tuple(max(2, round(n * scale)) for n in size)
+
+
+def model_point(size, x, y, pixels):
+    if pixels is None:
+        return point(size, x, y)
+    if not (0 <= x < pixels[0] and 0 <= y < pixels[1]):
+        raise ValueError("outside model image")
+    return tuple(round(v * (n - 1) / (m - 1)) for v, n, m in zip((x, y), size, pixels))
 
 
 def wide_rows(image, rows):
@@ -131,7 +145,8 @@ def private_screen():
 
 
 class Android:
-    def __init__(self, phone, video):
+    def __init__(self, phone, video, *, edge=None):
+        self.edge = edge
         self.p = phone
         self.v = video
         self.touch = Touch(video)
@@ -220,7 +235,12 @@ class Android:
         anchors = navigation_anchors(f.image, rows)
         # Reduce bytes only on the cloud copy. Keep phone pixels and local checks intact.
         quality = 55 if os.environ.get("PHONEDIVE_LIGHT_JPEG") == "1" else 89
-        pic = await asyncio.to_thread(image_block, f, rows, quality=quality)
+        pixels = model_size(f.image.size, self.edge) if self.edge else None
+        if pixels:
+            anchors = tuple((word, *point(pixels, x, y)) for word, x, y in anchors)
+        pic = await asyncio.to_thread(
+            image_block, f, rows, quality=quality, size=pixels
+        )
         self.audit = Observation(
             f,
             rows,
@@ -228,6 +248,7 @@ class Android:
             anchors,
             pic,
             wide_rows=wide_rows(f.image, rows),
+            pixels=pixels,
         )
         return self.audit
 
@@ -271,6 +292,7 @@ class Android:
         if not line or "\n" in line:
             return "格式错误，请只给一个动作"
         op, _, rest = line.partition(" ")
+        pixels = getattr(shot, "pixels", None)
         if op == "J":
             if (
                 shot.private
@@ -281,6 +303,7 @@ class Android:
                 return "当前画面无此编号，请看最新屏幕"
             idx, _, x, y = shot.wide_rows[int(rest) - 1]
             # Only the model selects the row. All regular checks apply to taps.
+            pixels = None  # local row references always use the 1000-grid
             op, rest = "T", f"{x} {y} 顶部区域{idx}"
         if shot.private and op not in ("B", "H", "R", "A"):
             return "当前页面含私人表单，仅可离开页面或询问用户"
@@ -299,9 +322,9 @@ class Android:
         if op in ("T", "D", "L", "S"):
             parts = rest.split()
             try:
-                pos = point(size, int(parts[0]), int(parts[1]))
+                pos = model_point(size, int(parts[0]), int(parts[1]), pixels)
                 if op == "S":
-                    end = point(size, int(parts[2]), int(parts[3]))
+                    end = model_point(size, int(parts[2]), int(parts[3]), pixels)
                 else:
                     label = (
                         {"T": "点击", "L": "长按", "D": "双击"}[op]
