@@ -4,13 +4,20 @@
 
 ## 公开完整演示
 
-[README 动图](../../docs/media/ctrip-live.gif) 展示同次实测从桌面启动到车次、两家酒店及最终答复的完整过程，**85.93 秒，1× 原速，未加速，静音**。来源是原生界面事件回放的全部 **[0.0, 85.9333) 秒**，原视频 1,289 帧 / 15 fps。动图按真实时间取样，保留操作、等待及首尾停留，不把抽帧当加速。
+[README 动图](../../docs/media/ctrip-live.gif)与[完整静音 MP4](../../docs/media/ctrip-live.mp4)是同版 macOS 展示，分别为 **88.930 秒 / 88.933333 秒**。原生事件回放的全部 **[0.0, 85.9333) 秒**按 **1× 原速、未加速**保留，片尾另加 **3.000 秒**相同末帧静止。源片1,289帧/15fps；成片视频1,334帧/15fps。GIF按原时间取样，不把抽帧当加速。
 
-**81.3823 秒**是原声开始到最终答复的任务计时。完整回放另包含约 0.23 秒的开头及约 4.32 秒的结尾，两种时长不能混用。原生界面与操作动效由同次事件重绘，手机区域来自实录，不是现场桌面全屏录制。原声文件与原始视频文件保留本地，公开动图为静音。
+**81.3823 秒**仍是原声开始到最终答复的任务计时。原始85.9333秒回放本来另含约0.23秒开头及约4.32秒结尾；新增3秒不计入任务耗时。展示制作没有重跑真机，也没有改变首动、操作间隔或缓存统计。
 
-本次录像来自测试机。按完整账号、手机号、证件号、私人精确住址、可用订单凭据和私信的范围核查，未发现需要新增遮挡的内容。桌面图标、通知角标、普通历史选择、路线、日期、推荐和积分会员信息均按原片正常显示，没有大块遮挡或“已遮挡”提示语。源录屏已置白的上下系统栏原样保留，不做恢复。仅添加简约的 1× 标注顶栏，没有新增底栏。下方的首动与操作间隔仍按原始事件计算，不从动图估测。
+手机区域来自同次实录，PhoneDive界面按同次事件重绘。macOS桌面、菜单栏、Dock与菜单时钟为后制展示，不是现场桌面全屏录制；现有转写加亮和动作动效只是视觉提示，不向手机发送操作。通州补充出现后才强调对应转写和选站，未添加解释字幕或虚构点击。保存原声只曾按实时注入ASR，公开GIF静音，公开MP4 **没有音轨**；原声与个人原始素材不公开。
 
-动图为 900 × 877，共 431 帧，7,287,133 字节，名义 5 fps，累计帧时长 85.930 秒。末尾仍按源时间停留，GIF 的 10 毫秒精度与 85.9333 秒源片相差约 3.3 毫秒。SHA-256：`5b71d817e08cf33cbaa98028a9cf09bad3e5ca7cfe9525efe4325b85a172f137`。
+桌面参考 [Apple macOS Ventura Light 壁纸（512 Pixels来源）](https://media.512pixels.net/downloads/macos-wallpapers-6k/13-Ventura-Light.jpg)，系统/App图标取自本机macOS资源，PhoneDive标识沿用项目画面。仅在合成演示中展示，不分发独立壁纸或图标；第三方页面、图像与标识保留各自权利归属，不能将其当作项目MIT代码素材。
+
+| 公开文件 | 尺寸 / 帧数 | 实测时长 | 大小 |
+|---|---|---:|---:|
+| GIF | 1280 × 800 / 645帧；源时间约7.5fps取样 | 88.930秒 | 6,343,906字节 |
+| 静音MP4 | 2304 × 1440 / 1334帧；15fps | 88.933333秒 | 8,082,131字节 |
+
+GIF SHA-256：`36353252a9825c583050d36a48561e2141729df277d3f4b99f3bf1bce2f2ee8b`。MP4 SHA-256：`4d3c8b80144536a082d1cbaa8c5ff10d7762a126e0e006eaa4484c6afd635fb8`。GIF的10毫秒时间精度与视频相差约3.3毫秒；末帧延迟3.060秒包含最后一个源取样间隔及新增停留，不是额外3.060秒。
 
 ## 公开了什么
 
@@ -57,3 +64,5 @@ PY
 ```
 
 **English:** One saved human recording streamed in real time through ASR and the real Android controller, not a live microphone test. The clock starts with speech playback; first-action latency starts with the first actionable transcript. Dispatch intervals include speech, loading and retries. The JSON omits all content, media, coordinates and identifiers. It reproduces the reported timing and token calculations, not an independent correctness audit. The measured revision predates the later takeover fixes; no fresh device run is implied.
+
+The public macOS presentation keeps the 85.93 s source timeline and adds a 3 s final hold. Desktop chrome and action highlights are composited for display; they do not send phone input. Public media is silent.

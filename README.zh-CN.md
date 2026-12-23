@@ -4,9 +4,9 @@
 
 [English](README.md) · [开始试用](#连接手机试用) · [原生窗口与配置](docs/native.md)
 
-![PhoneDive 携程测试机完整原生回放，85.93秒，1×原速未加速，静音](docs/media/ctrip-live.gif)
+![携程完整回放的macOS展示版，88.93秒，1×原速，静音](docs/media/ctrip-live.gif)
 
-完整演示 · **85.93 秒** · **1× 原速，未加速** · 静音 · 原生界面事件回放。81.38 秒为原声开始至最终答复，整段另含首尾停留。[来源与指标](bench/live/native-ctrip.md)。
+完整演示 · **88.93 秒** · **1× 原速，未加速** · 静音 · [MP4](docs/media/ctrip-live.mp4)。85.93秒原始回放，另加3秒末尾静止。macOS桌面与动作动效为后制展示，动效不执行手机操作。[来源与指标](bench/live/native-ctrip.md)。
 
 ## 从打开携程，到车次和两家酒店
 
