@@ -183,6 +183,24 @@ class NativeSessionTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(c.advice, "核对第二项")
         await c.close()
 
+    async def test_window_closed_during_shutdown_still_closes_client(self):
+        from unittest.mock import patch
+
+        from phonedive.native_bridge import Bridge
+
+        with patch.dict("os.environ", {}, clear=True):
+            bridge = Bridge()
+        c = Conversation(None, bridge.publish, None)
+        c.client = AsyncMock()
+        with patch(
+            "phonedive.native_bridge.emit", side_effect=BrokenPipeError
+        ) as output:
+            await c.close()
+            bridge.publish("disconnected")
+            output.assert_called_once()
+        self.assertTrue(bridge.stop.is_set())
+        c.client.close.assert_awaited_once()
+
     async def test_late_key_keeps_the_already_connected_conversation(self):
         from unittest.mock import Mock, patch
 

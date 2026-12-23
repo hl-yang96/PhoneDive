@@ -76,6 +76,16 @@ class Bridge:
                 self.audio_key = self.key
         self.ready = False
 
+    def publish(self, kind, **fields):
+        if self.stop.is_set():
+            return
+        try:
+            emit(kind, **fields)
+        except BrokenPipeError:
+            # The window may already be gone. Finish closing voice, model
+            # connections and the phone lease without attempting a reconnect.
+            self.stop.set()
+
     async def command(self, msg):
         kind = msg["kind"]
         if kind == "setup":
@@ -83,7 +93,7 @@ class Bridge:
                 self.key = msg.get("key") or self.key
             if self.key and self.conversation:
                 self.conversation.configure(self.key)
-                emit("configured")
+                self.publish("configured")
             self.ready = True
             return
         c = self.conversation
@@ -97,7 +107,7 @@ class Bridge:
             if kind == "close":
                 self.stop.set()
                 return
-            emit("mic", on=False)
+            self.publish("mic", on=False)
             # A queued speak must see a finished listener. Otherwise it can
             # report a hot microphone while the only reader is shutting down.
             if self.voice:
@@ -105,11 +115,11 @@ class Bridge:
                 self.voice = None
             return
         if not c:
-            emit("error", text="正在连接手机")
+            self.publish("error", text="正在连接手机")
             return
         if kind == "speak":
             if not self.audio_key or not c.client:
-                emit("error", text="请先配置语音和模型密钥")
+                self.publish("error", text="请先配置语音和模型密钥")
                 return
             if self.direct and not self.mic and self.voice:
                 c.pause()
@@ -117,7 +127,7 @@ class Bridge:
                 await asyncio.gather(self.voice, return_exceptions=True)
                 self.voice = None
             self.mic = True
-            emit("mic", on=True)
+            self.publish("mic", on=True)
             self.begin_listening()
         if kind == "text":
             if self.direct:
@@ -143,7 +153,7 @@ class Bridge:
             if self.gpt_live:
                 from .gpt_live import LiveVoice
 
-                return LiveVoice(self.key, emit)
+                return LiveVoice(self.key, self.publish)
             from .cloud_voice import BailianVoice
 
             return BailianVoice(key=self.audio_key)
@@ -152,16 +162,18 @@ class Bridge:
 
     async def run_direct(self, c):
         while not self.stop.is_set():
-            emit("video", on=True)
+            self.publish("video", on=True)
             try:
                 await c.stream(voice=self.mic)
             except Exception as exc:  # noqa: BLE001 - reconnect only while the user is listening
-                emit("error", text="Live 视频连接中断", reason=type(exc).__name__)
+                self.publish(
+                    "error", text="Live 视频连接中断", reason=type(exc).__name__
+                )
             finally:
-                emit("video", on=False)
+                self.publish("video", on=False)
             if not self.mic:
                 return
-            emit("listening", text="重新连接 Live 视频")
+            self.publish("listening", text="重新连接 Live 视频")
             await asyncio.sleep(1)
 
     async def commands(self):
@@ -175,7 +187,7 @@ class Bridge:
                 try:
                     await self.command(json.loads(line))
                 except Exception:  # noqa: BLE001 - keep independent session channels alive
-                    emit("error", text="控制暂时不可用，请检查连接")
+                    self.publish("error", text="控制暂时不可用，请检查连接")
         finally:
             transport.close()
             self.stop.set()
@@ -186,11 +198,11 @@ class Bridge:
         if self.direct:
             from .live_direct import Direct
 
-            c = Direct(d, emit, self.key)
+            c = Direct(d, self.publish, self.key)
         else:
             c = Conversation(
                 d,
-                emit,
+                self.publish,
                 self.key,
                 gpt_live=self.gpt_live,
                 engine=self.engine,
@@ -203,7 +215,7 @@ class Bridge:
         prepare = asyncio.create_task(asyncio.to_thread(d.load))
         seq = -1
         try:
-            emit("connected", text="Android", configured=bool(self.key))
+            self.publish("connected", text="Android", configured=bool(self.key))
             if self.mic:
                 self.begin_listening()
             while not self.stop.is_set():
@@ -212,12 +224,12 @@ class Bridge:
                 if prepare and prepare.done():
                     prepare.result()
                     prepare = None
-                    emit("catalog", count=len(d.names))
+                    self.publish("catalog", count=len(d.names))
                 frame = v.latest()
                 if frame and seq != frame[0]:
                     seq = frame[0]
                     pic = frame[2]
-                    emit(
+                    self.publish(
                         "frame",
                         width=pic.width,
                         height=pic.height,
@@ -257,7 +269,9 @@ class Bridge:
                         finally:
                             await asyncio.to_thread(v.close)
                 except Exception as exc:  # noqa: BLE001 - isolate device or model failure from the session
-                    emit(
+                    if self.stop.is_set():
+                        break
+                    self.publish(
                         "disconnected",
                         text="等待安卓设备 · 自动重连",
                         reason=type(exc).__name__,
