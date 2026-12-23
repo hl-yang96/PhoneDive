@@ -62,15 +62,12 @@ def static_control(before, after, pos, labels, *, prior=None):
     names = at_point(labels)
     if not names or (prior is not None and not names.intersection(at_point(prior))):
         return False
-    if abs(y - h / 2) <= 0.17 * h:
-        # Two independent loading areas may surround a stationary form.
-        # The caller also checks page identity and re-reads the target label.
-        radius = round(h * 0.07)
-        top = y - radius
-        area = (0, top, w, y + radius + 1)
-    else:
-        top = 0 if y < h / 2 else h // 2
-        area = (0, top, w, top + h // 2)
+    # A tab above a moving list needs the same protection as a labeled
+    # button in the middle. Keep the whole row and adjacent controls stable.
+    # The caller verifies the page anchors before dispatch.
+    radius = max(1, round(h * 0.07))
+    top = max(0, y - radius)
+    area = (0, top, w, min(h, y + radius + 1))
     return (
         compare(before.image.crop(area), after.image.crop(area), (x, y - top)) is None
     )

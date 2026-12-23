@@ -138,8 +138,8 @@ def sparse_loading(image):
 
     reduced = grid(image)
     # Some transitions paint a solid white surface before even a skeleton
-    # exists. Include the header and footer so an empty editor is not blank.
-    if reduced.getextrema()[0] >= 240:
+    # exists. Exclude system bars but keep the app header and editor.
+    if reduced.crop((0, 14, 144, 271)).getextrema()[0] >= 240:
         return True
     sample = reduced.crop((0, 24, 144, 264))
     if sum(sample.histogram()[:164]) > sample.width * sample.height * 0.0025:
@@ -243,18 +243,22 @@ class Android:
         if not f:
             return
         deadline, self.loading_until = self.loading_until, 0
-        if deadline > time.monotonic() and sparse_loading(f.image):
-            # The display can settle on a skeleton. Sample the video only,
-            # then acquire focus and inspect the replacement from scratch.
+        while deadline > time.monotonic() and sparse_loading(f.image):
+            # A transition may pass through multiple blank/loading layouts.
+            # Share one deadline across them. Re-acquire focus after each.
             while time.monotonic() < deadline:
                 if self.touch.human or time.monotonic() < self.human_until:
                     return
                 if self.advanced(f):
                     break
                 await asyncio.sleep(0.04)
-            f = await self.capture()
-            if not f:
+            newer = await self.capture()
+            if not newer or self.touch.human or time.monotonic() < self.human_until:
                 return
+            if newer.seq <= f.seq:
+                f = newer
+                break
+            f = newer
         return await self.prepare(f, refresh=True)
 
     async def prepare(self, f, *, refresh):

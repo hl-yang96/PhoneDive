@@ -447,7 +447,7 @@ class RowTests(unittest.IsolatedAsyncioTestCase):
         im = Image.new("RGB", (144, 288), "white")
         self.assertTrue(sparse_loading(im))
         editor = im.copy()
-        ImageDraw.Draw(editor).rectangle((10, 6, 65, 16), fill="black")
+        ImageDraw.Draw(editor).rectangle((10, 15, 65, 20), fill="black")
         self.assertFalse(sparse_loading(editor))
         for y in range(32, 256, 16):
             ImageDraw.Draw(im).rectangle((12, y, 105, y + 4), fill=(234, 234, 234))
@@ -496,3 +496,41 @@ class RowTests(unittest.IsolatedAsyncioTestCase):
         self.assertFalse(static_control(old, Frame(2, 2, now, "other"), pos, rows))
         draw.rectangle((40, 330, 140, 365), fill="black")
         self.assertFalse(static_control(old, cur, pos, rows))
+
+    async def test_loading_can_transition_twice_within_one_deadline(self):
+        import time
+        from unittest.mock import AsyncMock
+
+        from phonedive.native_android import Android, sparse_loading
+
+        blank = Image.new("RGB", (144, 288), "white")
+        draw = ImageDraw.Draw(blank)
+        draw.rectangle((0, 0, 143, 12), fill="black")
+        draw.rectangle((0, 273, 143, 287), fill="black")
+        self.assertTrue(sparse_loading(blank))
+        d = Android(None, Mock())
+        d.tool = "test"
+        ready = Image.new("RGB", blank.size, "blue")
+        frames = [
+            Frame(i, i, pic, "app") for i, pic in enumerate((blank, blank, ready))
+        ]
+        d.capture = AsyncMock(side_effect=frames)
+        d.prepare = AsyncMock(return_value="done")
+        d.advanced = Mock(return_value=True)
+        d.loading_until = time.monotonic() + 0.5
+        self.assertEqual(await d.observe(), "done")
+        d.prepare.assert_awaited_once_with(frames[-1], refresh=True)
+        self.assertEqual(d.loading_until, 0)
+
+    def test_stable_tab_above_repainting_list(self):
+        from phonedive.native_touch import static_control
+
+        a = Image.new("RGB", (400, 800), "white")
+        ImageDraw.Draw(a).rectangle((91, 111, 118, 130), fill="blue")
+        b = a.copy()
+        ImageDraw.Draw(b).rectangle((0, 240, 399, 620), fill="gray")
+        rows = [{"text": "分类", "bounds": (91, 111, 118, 130)}]
+        old, now = Frame(1, 1, a, "app"), Frame(2, 2, b, "app")
+        self.assertTrue(static_control(old, now, (103, 120), rows, prior=rows))
+        ImageDraw.Draw(b).rectangle((80, 106, 138, 139), fill="red")
+        self.assertFalse(static_control(old, now, (103, 120), rows, prior=rows))
