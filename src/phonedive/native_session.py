@@ -89,6 +89,13 @@ class Conversation:
         self.actor_request = None
 
     def configure(self, key):
+        if self.engine == "codex":
+            if not self.client:
+                from .codex_native import CodexController
+
+                self.client = CodexController(self.provider, planner_suffix=PLAN_STEP)
+                self.delta = False
+            return
         if self.client or not key:
             return
         if self.delta:
@@ -114,7 +121,7 @@ class Conversation:
         elif event == "actor_tail_done":
             self.draining.discard(fields["request"])
             self.epochs.pop(fields["request"], None)
-        if event in ("openai_usage", "flash_usage"):
+        if event in ("openai_usage", "flash_usage", "codex_usage"):
             epoch = self.epochs.get(fields.get("request"))
             self.mem.usage(epoch, fields.get("tokens"))
         self.emit(event, **fields)
@@ -131,6 +138,8 @@ class Conversation:
             self.epochs[seq] = self.mem.epoch
         budget = {"review": 1400, "planner": 700, "memory": 700}.get(lane, 350)
         try:
+            if self.engine == "codex":
+                return await self.client.complete_lane(messages, seq, lane, budget)
             if self.delta:
                 return await self.client.complete_lane(messages, seq, lane, budget)
             return await self.client.complete_messages(messages, seq, max_tokens=budget)
@@ -369,6 +378,12 @@ class Conversation:
                 await self.step()
             except Exception as exc:  # noqa: BLE001 - isolate device or model failure from the session
                 from .native_android import Handoff
+                from .codex_native import CodexError
+
+                if self.engine == "codex" and isinstance(exc, CodexError):
+                    self.emit("error", text=str(exc), reason=exc.code, code=exc.code)
+                    self.idle = True
+                    continue
 
                 if isinstance(exc, Handoff):
                     if generation != self.generation:
