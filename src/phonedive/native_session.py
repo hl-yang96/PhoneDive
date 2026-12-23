@@ -86,6 +86,7 @@ class Conversation:
         self.last_action = "尚无动作"
         self.voice_open = False
         self.pending_handoff = None
+        self.actor_request = None
 
     def configure(self, key):
         if self.client or not key:
@@ -121,6 +122,8 @@ class Conversation:
     async def request(self, messages, lane):
         self.request_id += 1
         seq = self.request_id
+        if lane == "actor":
+            self.actor_request = seq
         self.emit(
             "send", request=seq, lane=lane, revision=self.rev, epoch=self.mem.epoch
         )
@@ -460,13 +463,14 @@ class Conversation:
             self.actor = None
         if self.idle or gen != self.generation:
             return
+        actor_request = self.actor_request
         op = raw.split(" ", 1)[0]
         if "\n" in raw and not re.match(r"^[A-Z](?:\s|$)", raw):
             # Prose is not an action. Discard it, and ask the independent
             # reviewer to decide from evidence (including whether to continue).
             self.emit("prose_review")
             op = raw = "F"
-        self.emit("proposal", op=raw[:1])
+        self.emit("proposal", op=raw[:1], request=actor_request)
         # Some models echo the completion gloss without the space. This
         # requests verification only, never an executable gesture or a stop.
         if re.fullmatch(r"F[：:，。]?交规划核对[。]?", raw):
@@ -557,7 +561,15 @@ class Conversation:
                 else round(now - self.prev_dispatch, 3)
             )
             self.prev_dispatch = now
-            self.emit("dispatch", text=label, op=op, revision=rev, gap=dt, **display)
+            self.emit(
+                "dispatch",
+                text=label,
+                op=op,
+                revision=rev,
+                gap=dt,
+                request=actor_request,
+                **display,
+            )
             self.waits = 0
             self.last_input = None
             frame = getattr(shot, "frame", None)
@@ -580,6 +592,7 @@ class Conversation:
         self.mem.add("执行回执 " + result)
         self.emit(
             "receipt",
+            request=actor_request,
             applied=result.startswith("已派发"),
             op=op,
             rejection=getattr(self.device, "last_rejection", None),

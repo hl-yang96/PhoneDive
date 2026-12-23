@@ -14,6 +14,8 @@ def ms(samples):
 def inference(rows):
     sends = {e["request"]: e for e in rows if e["kind"] == "send"}
     first = {}
+    proposed = {}
+    dispatched = {}
     usage = {}
     for e in rows:
         key = e.get("request")
@@ -21,6 +23,10 @@ def inference(rows):
             continue
         if e["kind"] in ("openai_first_delta", "flash_first_delta"):
             first.setdefault(key, e["t"])
+        if e["kind"] == "proposal":
+            proposed.setdefault(key, e["t"])
+        if e["kind"] == "dispatch":
+            dispatched.setdefault(key, e["t"])
         if e["kind"] in ("openai_usage", "flash_usage"):
             usage[key] = e
 
@@ -36,9 +42,17 @@ def inference(rows):
             if usage[k].get("cached") is not None and usage[k].get("tokens")
         ]
         total = sum(e["tokens"] for e in known)
+        decisions = [proposed[k] - sends[k]["t"] for k in keys if k in proposed]
+        overlap = [usage[k]["t"] - dispatched[k] for k in done if k in dispatched]
+        early = [dt for dt in overlap if dt > 0]
         return {
             "sent": len(keys),
             "reported": len(done),
+            "proposal_n": len(decisions),
+            "proposal_ms": ms(decisions),
+            "dispatch_with_usage_n": len(overlap),
+            "dispatch_before_usage_n": len(early),
+            "dispatch_before_usage_ms": ms(early),
             "first_n": len(deltas),
             "first_ms": ms(deltas),
             "full_ms": ms([usage[k]["t"] - sends[k]["t"] for k in done]),
@@ -76,7 +90,14 @@ def profile(rows):
             None,
         )
         if stop is not None:
+            late = [
+                e
+                for e in events[stop + 1 :]
+                if e["kind"] in ("openai_usage", "flash_usage")
+            ]
             events = events[: stop + 1]
+        else:
+            late = []
         actions = [e["t"] for e in events if e["kind"] == "dispatch"]
         speech = [e["t"] for e in events if e["kind"] == "asr"]
         gaps = [b - a for a, b in pairwise(actions)]
@@ -98,7 +119,7 @@ def profile(rows):
                 "last_to_reply_ms": ms([events[-1]["t"] - actions[-1]])
                 if actions and stop is not None
                 else None,
-                "inference": inference(events),
+                "inference": inference(events + late),
             }
         )
     return cases

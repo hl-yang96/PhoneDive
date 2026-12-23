@@ -262,6 +262,7 @@ class TouchTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_local_icon_or_title_requires_same_label_page_and_final_pixels(self):
         from unittest.mock import AsyncMock
+
         from phonedive.native_android import Android, Observation
         from phonedive.native_touch import static_control
 
@@ -538,6 +539,7 @@ class RowTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_replacement_after_a_second_sheet_move_is_checked_and_bounded(self):
         from unittest.mock import AsyncMock
+
         from phonedive.native_android import Android, Handoff, broad_motion
 
         page = Image.new("RGB", (360, 800), "white")

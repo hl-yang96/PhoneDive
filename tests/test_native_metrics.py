@@ -32,6 +32,31 @@ class NativeMetrics(unittest.TestCase):
         self.assertIsNone(b["elapsed_ms"])
         self.assertNotIn("sensitive", json.dumps(a))
 
+    def test_overlap_is_joined_by_request_including_late_receipts(self):
+        case = profile(
+            [
+                {"t": 0, "kind": "start"},
+                {"t": 0.1, "kind": "send", "lane": "actor", "request": 2},
+                {"t": 0.2, "kind": "send", "lane": "planner", "request": 3},
+                {"t": 0.35, "kind": "proposal", "request": 2},
+                {"t": 0.4, "kind": "dispatch", "request": 2},
+                {"t": 0.5, "kind": "audio_end"},
+                {"t": 0.51, "kind": "answer"},
+                {"t": 0.6, "kind": "openai_usage", "request": 2},
+                {"t": 0.7, "kind": "send", "lane": "actor", "request": 4},
+                {"t": 0.8, "kind": "dispatch", "request": 4},
+                {"t": 0.9, "kind": "openai_usage", "request": 4},
+            ]
+        )[0]
+        actor = case["inference"]["actor"]
+        self.assertEqual(case["elapsed_ms"], 510)
+        self.assertEqual(case["dispatches"], 1)
+        self.assertEqual(actor["proposal_ms"], 250)
+        self.assertEqual(actor["dispatch_before_usage_n"], 1)
+        self.assertEqual(actor["dispatch_before_usage_ms"], 200)
+        self.assertEqual(actor["reported"], 1)
+        self.assertIsNone(case["inference"]["planner"]["proposal_ms"])
+
     def test_parallel_usage_and_missing_receipts(self):
         data = profile(
             [
