@@ -17,11 +17,13 @@ API_ENGINES = ("terra", "astra", "sol", "gpt-live", "live-video")
 
 
 def config_dir():
-    return Path(os.getenv("PHONEDIVE_CONFIG_DIR", str(Path.home() / ".config/phonedive")))
+    explicit = os.getenv("PHONEDIVE_CONFIG_DIR")
+    return Path(explicit) if explicit else Path.home() / ".config/phonedive"
 
 
 def settings_path():
-    return Path(os.getenv("PHONEDIVE_SETTINGS", str(config_dir() / "native.json")))
+    explicit = os.getenv("PHONEDIVE_SETTINGS")
+    return Path(explicit) if explicit else config_dir() / "native.json"
 
 
 def load_settings():

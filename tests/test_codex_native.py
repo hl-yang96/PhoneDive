@@ -5,7 +5,7 @@ import unittest
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, Mock, patch
 
-from phonedive.codex_native import CodexController, CodexError, find_codex, select_model, visual_input
+from phonedive.codex_native import CodexController, CodexError, _bounded, find_codex, select_model, visual_input
 from phonedive.native_memory import message
 from phonedive.native_session import Conversation, PLAN_STEP
 
@@ -107,6 +107,31 @@ class SelectionTests(unittest.TestCase):
 
 
 class NativeCodexTests(unittest.IsolatedAsyncioTestCase):
+    async def test_completed_rpc_and_same_turn_cancel_preserve_cancellation(self):
+        future = asyncio.get_running_loop().create_future()
+        task = asyncio.create_task(_bounded(future, 1))
+        await asyncio.sleep(0)
+        future.set_result("must not become a successful answer")
+        task.cancel()
+        with self.assertRaises(asyncio.CancelledError):
+            await task
+
+    async def test_queue_result_and_same_turn_cancel_reap_the_waiter(self):
+        queue = asyncio.Queue()
+        task = asyncio.create_task(_bounded(queue.get(), 1))
+        await asyncio.sleep(0)
+        queue.put_nowait("must not become a successful answer")
+        task.cancel()
+        with self.assertRaises(asyncio.CancelledError):
+            await task
+        self.assertFalse(queue._getters)
+
+    async def test_bounded_timeout_reaps_the_pending_future(self):
+        future = asyncio.get_running_loop().create_future()
+        with self.assertRaises(asyncio.TimeoutError):
+            await _bounded(future, .001)
+        self.assertTrue(future.cancelled())
+
     async def setup_controller(self, **kwargs):
         server = FakeServer(**kwargs)
         events = []

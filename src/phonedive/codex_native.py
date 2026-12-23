@@ -16,6 +16,21 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 
+async def _bounded(awaitable, timeout):
+    # Python 3.10/3.11 wait_for can return a completed result when cancellation
+    # arrives in the same loop turn. A direct wait preserves that cancellation.
+    future = asyncio.ensure_future(awaitable)
+    try:
+        done, _ = await asyncio.wait((future,), timeout=timeout)
+        if not done:
+            raise asyncio.TimeoutError
+        return future.result()
+    finally:
+        if not future.done():
+            future.cancel()
+        await asyncio.gather(future, return_exceptions=True)
+
+
 class CodexError(RuntimeError):
     MESSAGES = {
         "not_installed": "未找到 Codex，请先安装官方 Codex CLI。",
@@ -152,7 +167,7 @@ class CodexController:
         self.pending[serial] = future
         try:
             await self._send({"id": serial, "method": method, "params": params})
-            return await asyncio.wait_for(future, min(self.timeout, 25))
+            return await _bounded(future, min(self.timeout, 25))
         except asyncio.TimeoutError:
             raise CodexError("timeout") from None
         finally:
@@ -332,7 +347,7 @@ class CodexController:
         tid, turn = lane.thread, lane.turn
         if turn and tid and not self.failure:
             with contextlib.suppress(CodexError, asyncio.TimeoutError):
-                await asyncio.wait_for(self._rpc("turn/interrupt", threadId=tid, turnId=turn), 2)
+                await _bounded(self._rpc("turn/interrupt", threadId=tid, turnId=turn), 2)
         elif tid and not turn:
             # A cancelled start may already have reached the server without a
             # turn id reaching us. Stop our process rather than leave inference.
@@ -379,7 +394,7 @@ class CodexController:
                 deadline = asyncio.get_running_loop().time() + self.timeout
                 while True:
                     try:
-                        event = await asyncio.wait_for(
+                        event = await _bounded(
                             state.queue.get(), max(0, deadline - asyncio.get_running_loop().time())
                         )
                     except asyncio.TimeoutError:
@@ -446,12 +461,12 @@ class CodexController:
             # owned helpers normally. Escalate only if our child will not exit.
             process.stdin.close()
             try:
-                await asyncio.wait_for(process.wait(), 2)
+                await _bounded(process.wait(), 2)
             except asyncio.TimeoutError:
                 with contextlib.suppress(ProcessLookupError):
                     process.terminate()
                 try:
-                    await asyncio.wait_for(process.wait(), 2)
+                    await _bounded(process.wait(), 2)
                 except asyncio.TimeoutError:
                     with contextlib.suppress(ProcessLookupError):
                         process.kill()

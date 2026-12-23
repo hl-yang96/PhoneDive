@@ -275,7 +275,11 @@ class NativeSessionTests(unittest.IsolatedAsyncioTestCase):
 
         from phonedive.native_bridge import Bridge
 
-        with patch.dict("os.environ", {}, clear=True):
+        with (
+            patch.dict("os.environ", {}, clear=True),
+            patch("phonedive.onboarding.existing_key", return_value=""),
+            patch("phonedive.onboarding.load_settings", return_value={}),
+        ):
             bridge = Bridge()
         c = Conversation(None, bridge.publish, None)
         c.client = AsyncMock()

@@ -18,7 +18,7 @@ class SetupTests(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
-        self.env = patch.dict(os.environ, {"PHONEDIVE_SETTINGS": str(Path(self.tmp.name) / "native.json")}, clear=True)
+        self.env = patch.dict(os.environ, {"PHONEDIVE_SETTINGS": str(Path(self.tmp.name) / "native.json"), "PHONEDIVE_CONFIG_DIR": self.tmp.name}, clear=True)
         self.env.start()
         self.addCleanup(self.env.stop)
 
@@ -45,8 +45,9 @@ class SetupTests(unittest.TestCase):
         self.assertEqual(o.load_settings(), {})
 
     def test_explicit_config_directory_isolates_api_files_without_changing_codex_home(self):
-        with patch.dict(os.environ, {"PHONEDIVE_CONFIG_DIR": self.tmp.name}):
+        with patch.dict(os.environ, {"PHONEDIVE_CONFIG_DIR": self.tmp.name}), patch.object(Path, "home", side_effect=RuntimeError("no home in isolated environment")):
             self.assertEqual(o.key_file("openai"), Path(self.tmp.name) / "openai.key")
+            self.assertEqual(o.settings_path(), Path(self.tmp.name) / "native.json")
             self.assertEqual(o.existing_key("openai"), "")
             o.key_file("deepseek").write_text("isolated-test-key")
             self.assertEqual(o.existing_key("deepseek"), "isolated-test-key")
@@ -122,7 +123,7 @@ class BridgeSetupTests(unittest.IsolatedAsyncioTestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
-        env = patch.dict(os.environ, {"PHONEDIVE_SETTINGS": str(Path(self.tmp.name) / "native.json")}, clear=True)
+        env = patch.dict(os.environ, {"PHONEDIVE_SETTINGS": str(Path(self.tmp.name) / "native.json"), "PHONEDIVE_CONFIG_DIR": self.tmp.name}, clear=True)
         env.start()
         self.addCleanup(env.stop)
         keys = patch.object(o, "existing_key", return_value="")
@@ -136,6 +137,7 @@ class BridgeSetupTests(unittest.IsolatedAsyncioTestCase):
         with patch.object(o, "codex_status", return_value=dict(installed=True, authenticated=True, auth_kind="chatgpt", state="ready", reason="ready")):
             await self.b.command(dict(kind="configure", source="codex", consent=True))
             await self.b.command(dict(kind="refresh_setup"))
+            await self.b.refresh_task
         self.assertIsNone(self.b.device)
         self.assertTrue(self.b.configured)
         self.assertEqual(self.b.engine, "codex")
@@ -244,6 +246,7 @@ class BridgeSetupTests(unittest.IsolatedAsyncioTestCase):
         self.b.conversation = Mock()
         with patch.object(o, "existing_key", side_effect=lambda name: "new-private" if name == "openai" else ""), patch.object(o, "codex_status", return_value=dict(state="missing")):
             await self.b.command(dict(kind="refresh_setup"))
+            await self.b.refresh_task
         self.assertEqual(self.b.key, "new-private")
         self.b.conversation.pause.assert_called_once()
         self.b.conversation.configure.assert_not_called()
@@ -271,3 +274,101 @@ class BridgeSetupTests(unittest.IsolatedAsyncioTestCase):
             await native_bridge.main()
         self.b.run.assert_awaited_once()
         self.assertEqual(self.b.audio_key, "")
+
+    async def test_slow_setup_refresh_does_not_hold_manual_or_close_commands(self):
+        entered, release = asyncio.Event(), asyncio.Event()
+        async def slow():
+            entered.set()
+            await release.wait()
+            return dict(state="ready")
+        self.b.conversation = Mock()
+        self.b.device = Mock()
+        with patch.object(o, "codex_status", side_effect=lambda: None), patch.object(self.b, "refresh_setup", side_effect=slow):
+            command = asyncio.create_task(self.b.command(dict(kind="refresh_setup")))
+            try:
+                await entered.wait()
+                await asyncio.sleep(0)
+                self.assertTrue(command.done(), "refresh must release the command reader")
+                await self.b.command(dict(kind="key", code=3))
+                self.b.conversation.takeover.assert_called_once()
+                await self.b.command(dict(kind="close"))
+                self.assertTrue(self.b.stop.is_set())
+            finally:
+                release.set()
+                await asyncio.gather(command, return_exceptions=True)
+                job = getattr(self.b, "refresh_task", None)
+                if job:
+                    await asyncio.gather(job, return_exceptions=True)
+
+    async def test_repeated_refresh_shares_one_probe(self):
+        entered, release = asyncio.Event(), asyncio.Event()
+        async def slow():
+            entered.set()
+            await release.wait()
+        with patch.object(self.b, "refresh_setup", side_effect=slow) as probe:
+            await self.b.command(dict(kind="refresh_setup"))
+            await entered.wait()
+            first = self.b.refresh_task
+            for _ in range(20):
+                await self.b.command(dict(kind="refresh_setup"))
+            self.assertIs(self.b.refresh_task, first)
+            self.assertEqual(probe.call_count, 1)
+            release.set()
+            await first
+            await self.b.command(dict(kind="refresh_setup"))
+            self.assertIsNot(self.b.refresh_task, first)
+            await self.b.refresh_task
+            self.assertEqual(probe.call_count, 2)
+
+    async def test_refresh_result_preserves_new_source_and_is_discarded_after_close(self):
+        for close in (False, True):
+            with self.subTest(close=close):
+                entered, release = asyncio.Event(), asyncio.Event()
+                async def delayed(function, *args):
+                    if function is o.codex_status:
+                        entered.set()
+                        try:
+                            await release.wait()
+                        except asyncio.CancelledError:
+                            # Model an already-running read-only CLI finishing
+                            # after its awaiting task has been cancelled.
+                            await release.wait()
+                        return dict(state="ready", authenticated=True, auth_kind="chatgpt")
+                    return function(*args)
+                self.b.stop.clear()
+                self.b.codex = dict(state="checking")
+                self.b.source = "openai"
+                with patch("phonedive.native_bridge.asyncio.to_thread", side_effect=delayed):
+                    await self.b.command(dict(kind="refresh_setup"))
+                    await entered.wait()
+                    await self.b.command(dict(kind="configure", source="codex", consent=True))
+                    if close:
+                        await self.b.command(dict(kind="close"))
+                    boundary = len(self.events)
+                    release.set()
+                    await asyncio.gather(self.b.refresh_task, return_exceptions=True)
+                self.assertEqual(self.b.source, "codex")
+                self.assertEqual(o.load_settings()["source"], "codex")
+                if close:
+                    self.assertEqual(self.b.codex["state"], "checking")
+                    self.assertEqual(len(self.events), boundary)
+                    previous = self.b.refresh_task
+                    await self.b.command(dict(kind="refresh_setup"))
+                    self.assertIs(self.b.refresh_task, previous)
+                else:
+                    self.assertEqual(self.events[-1]["selected"], "codex")
+                self.assertTrue(self.b.refresh_task.done())
+
+    async def test_run_joins_pending_refresh_on_exit(self):
+        entered = asyncio.Event()
+        async def slow():
+            entered.set()
+            await asyncio.Event().wait()
+        async def commands():
+            await entered.wait()
+            self.b.stop.set()
+        self.b.commands = commands
+        with patch.object(self.b, "refresh_setup", side_effect=slow):
+            await asyncio.wait_for(self.b.run(), 1)
+        self.assertTrue(self.b.refresh_task.done())
+        self.assertTrue(self.b.refresh_task.cancelled())

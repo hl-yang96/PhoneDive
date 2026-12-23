@@ -75,6 +75,7 @@ class Bridge:
         self.device_info = dict(state="checking", connected=False, count=0, selected=False, steps=[])
         self.reconfigure = asyncio.Event()
         self.login_task = None
+        self.refresh_task = None
         self.busy = False
         self.key_pending = False
         self.setup_text = ""
@@ -103,7 +104,10 @@ class Bridge:
         self.publish("setup_status", selected=self.source, selection_origin=self.selection_origin, engine=self.engine or ("live-video" if self.direct else "gpt-live" if self.gpt_live else ""), configured=self.configured, sources=sources, codex=self.codex, device=self.device_info, voice=dict(available=voice, reason="" if voice else "语音为可选项：安装 .[voice] 并配置 DASHSCOPE_API_KEY；无需语音也可直接输入文字。"), busy=self.busy or self.key_pending, text=self.setup_text)
 
     async def refresh_setup(self):
-        self.codex = await asyncio.to_thread(setup.codex_status)
+        codex = await asyncio.to_thread(setup.codex_status)
+        if self.stop.is_set():
+            return
+        self.codex = codex
         # Key files may have been configured while the window stayed open.
         for name in self.keys:
             self.keys[name] = setup.existing_key(name) or (self.legacy_key if name == "deepseek" else "")
@@ -125,6 +129,20 @@ class Bridge:
                 elif key and self.conversation:
                     self.conversation.configure(key)
         self.status()
+
+    def request_setup_refresh(self):
+        # A slow official CLI must not hold up manual control or stop. Share
+        # one probe between settings, login and periodic diagnostics.
+        if self.refresh_task is None or self.refresh_task.done():
+            async def check():
+                try:
+                    await self.refresh_setup()
+                except asyncio.CancelledError:
+                    raise
+                except Exception:  # noqa: BLE001 - never expose CLI diagnostics
+                    self.status("暂时无法刷新配置，请稍后重试")
+            self.refresh_task = asyncio.create_task(check())
+        return self.refresh_task
 
     async def configure_source(self, source, engine="terra"):
         if source not in setup.SOURCES or engine not in setup.API_ENGINES:
@@ -148,7 +166,7 @@ class Bridge:
 
     async def login_codex(self):
         try:
-            await self.refresh_setup()
+            await asyncio.shield(self.request_setup_refresh())
             if self.codex.get("state") == "ready":
                 self.status("已启用本机 Codex 的 ChatGPT 登录")
                 return
@@ -159,7 +177,7 @@ class Bridge:
             self.status("请在官方 Codex 登录窗口完成 ChatGPT 授权；完成后会自动启用。")
             for _ in range(60):
                 await asyncio.sleep(2)
-                await self.refresh_setup()
+                await asyncio.shield(self.request_setup_refresh())
                 if self.codex.get("state") == "ready" or self.stop.is_set():
                     if self.codex.get("state") == "ready":
                         self.status("已启用本机 Codex 的 ChatGPT 登录")
@@ -183,6 +201,8 @@ class Bridge:
             self.stop.set()
 
     async def command(self, msg):
+        if self.stop.is_set():
+            return
         kind = msg["kind"]
         if kind == "setup":
             self.key_pending = bool(msg.get("key_pending", False))
@@ -199,7 +219,7 @@ class Bridge:
             self.status()
             return
         if kind == "refresh_setup":
-            await self.refresh_setup()
+            self.request_setup_refresh()
             return
         if kind in ("configure", "login_codex"):
             if msg.get("consent") is not True:
@@ -221,6 +241,9 @@ class Bridge:
                 self.device.touch.interrupt()
             if kind == "close":
                 self.stop.set()
+                for job in (self.refresh_task, self.login_task):
+                    if job:
+                        job.cancel()
                 return
             self.publish("mic", on=False)
             # A queued speak must see a finished listener. Otherwise it can
@@ -372,7 +395,7 @@ class Bridge:
         commands = asyncio.create_task(self.commands())
         async def diagnostics():
             while not self.stop.is_set():
-                await self.refresh_setup()
+                await asyncio.shield(self.request_setup_refresh())
                 await asyncio.sleep(10)
         checks = asyncio.create_task(diagnostics())
         try:
@@ -416,7 +439,7 @@ class Bridge:
                     self.status()
                     await asyncio.sleep(1)
         finally:
-            jobs = [j for j in (commands, checks, self.login_task) if j]
+            jobs = [j for j in (commands, checks, self.login_task, self.refresh_task) if j]
             for j in jobs:
                 j.cancel()
             await asyncio.gather(*jobs, return_exceptions=True)
