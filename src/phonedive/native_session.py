@@ -594,7 +594,7 @@ class Conversation:
         if gen != self.generation:
             return
         self.last_action = result
-        self.mem.add("执行回执 " + result)
+        self.mem.receipt(result, rev, turn)
         self.emit(
             "receipt",
             request=actor_request,
