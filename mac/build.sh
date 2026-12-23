@@ -34,5 +34,5 @@ env.update(PYTHONPATH=str(pathlib.Path.cwd()/'src'),PHONEDIVE_AUDIT_PIPE='1',PAT
 with (folder/'Resources/runtime.plist').open('wb') as f:
  plistlib.dump(dict(python=sys.executable,environment=env),f)
 PY
-swiftc -swift-version 5 -parse-as-library -target "$(uname -m)-apple-macos14.0" mac/PhoneDive.swift -o "$app/Contents/MacOS/PhoneDive"
+swiftc -swift-version 5 -parse-as-library -target "$(uname -m)-apple-macos14.0" mac/PhoneDive.swift mac/Gesture.swift -o "$app/Contents/MacOS/PhoneDive"
 codesign --force --sign - "$app"

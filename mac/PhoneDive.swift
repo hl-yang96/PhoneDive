@@ -9,12 +9,21 @@ struct Line: Identifiable {
   let time: Date
   let gap: Double?
   let hand: Bool
+  let op: String
 }
 
 final class Mirror: NSView {
   let screen = NSImageView()
+  let overlay = GestureOverlay()
   var send: ([String: Any]) -> Void = { _ in }
-  var size = [0, 0]
+  var size = [0, 0] {
+    didSet {
+      if size != oldValue {
+        overlay.show(nil)
+        needsLayout = true
+      }
+    }
+  }
   var holding = false
   var wheel: NSPoint?
   var lift: DispatchWorkItem?
@@ -22,6 +31,7 @@ final class Mirror: NSView {
     super.init(frame: frame)
     screen.imageScaling = .scaleProportionallyUpOrDown
     addSubview(screen)
+    addSubview(overlay)
   }
   required init?(coder: NSCoder) { fatalError() }
   override var isFlipped: Bool { true }
@@ -31,14 +41,15 @@ final class Mirror: NSView {
   override func layout() {
     super.layout()
     screen.frame = bounds
+    overlay.frame = bounds
   }
   override func hitTest(_ point: NSPoint) -> NSView? { super.hitTest(point) == nil ? nil : self }
   override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
   func location(_ event: NSEvent) -> NSPoint? {
     guard size[0] > 0, bounds.width > 0, bounds.height > 0 else { return nil }
-    let factor = min(bounds.width / CGFloat(size[0]), bounds.height / CGFloat(size[1]))
-    let w = CGFloat(size[0]) * factor
-    let h = CGFloat(size[1]) * factor
+    let rect = GestureCue.rect(CGSize(width: size[0], height: size[1]), inside: bounds)
+    let w = rect.width
+    let h = rect.height
     let p = convert(event.locationInWindow, from: nil)
     let x = (p.x - (bounds.width - w) / 2) / w
     let y = (p.y - (bounds.height - h) / 2) / h
@@ -58,6 +69,7 @@ final class Mirror: NSView {
   }
   override func mouseDown(with e: NSEvent) {
     endWheel()
+    overlay.show(nil)
     if let p = location(e) {
       holding = true
       touch("down", p)
@@ -122,6 +134,7 @@ final class Session: ObservableObject {
   private var actorRequest: Int?
   @Published var history: [Line] = []
   @Published var input = ""
+  @Published var aspect: CGFloat = 0.45
   @Published var hasScreen = false
   @Published var configured = true
   @Published var actionCount = 0
@@ -198,6 +211,8 @@ final class Session: ObservableObject {
           {
             DispatchQueue.main.async {
               guard let self else { return }
+              let aspect = CGFloat(width) / CGFloat(max(height, 1))
+              if self.aspect != aspect { self.aspect = aspect }
               self.mirror.size = [width, height]
               self.mirror.screen.image = image
               if !self.hasScreen { self.hasScreen = true }
@@ -270,6 +285,7 @@ final class Session: ObservableObject {
       connected = false
       hasScreen = false
       state = value
+      mirror.overlay.show(nil)
       mirror.screen.image = nil
       device = "等待连接"
     case "send":
@@ -312,8 +328,12 @@ final class Session: ObservableObject {
       notes = ""
     case "dispatch", "manual":
       let hand = m["kind"] as? String == "manual"
+      mirror.overlay.show(hand ? nil : GestureCue(m, frame: mirror.size))
       if !hand { actionCount += 1 }
-      history.insert(Line(text: value, time: Date(), gap: m["gap"] as? Double, hand: hand), at: 0)
+      history.insert(
+        Line(
+          text: value, time: Date(), gap: m["gap"] as? Double, hand: hand,
+          op: m["op"] as? String ?? ""), at: 0)
       if history.count > 300 { history.removeLast() }
       state = hand ? "你正在操作" : value
     default: break
@@ -337,59 +357,92 @@ final class Session: ObservableObject {
   }
 }
 
-let mint = Color(red: 0.36, green: 0.91, blue: 0.77)
-let pale = Color(white: 0.65)
-let card = Color.white.opacity(0.05)
+private let blue = Color(nsColor: .systemBlue)
+private let subdued = Color(nsColor: .secondaryLabelColor)
+
+extension View {
+  fileprivate func panel(_ radius: CGFloat = 18) -> some View {
+    let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
+    return background(.regularMaterial, in: shape)
+      .overlay(shape.strokeBorder(.white.opacity(0.25), lineWidth: 0.8))
+      .shadow(color: .black.opacity(0.045), radius: 9, y: 3)
+  }
+}
+
 struct Studio: View {
   @ObservedObject var s: Session
   @State private var expandedResult = false
+  @Environment(\.colorScheme) var scheme
   static let stamp: DateFormatter = {
     let f = DateFormatter()
     f.dateFormat = "HH:mm:ss"
     return f
   }()
+  private var accent: Color { s.question ? .orange : blue }
+  private var backdrop: some View {
+    ZStack {
+      Color(nsColor: .windowBackgroundColor)
+      LinearGradient(
+        colors: [Color.cyan.opacity(0.16), blue.opacity(0.055), .clear, .indigo.opacity(0.1)],
+        startPoint: .topLeading, endPoint: .bottomTrailing)
+      RadialGradient(
+        colors: [.white.opacity(scheme == .dark ? 0.045 : 0.83), .clear], center: .topTrailing,
+        startRadius: 0, endRadius: 580)
+    }.ignoresSafeArea()
+  }
   func nav(_ icon: String, _ hint: String, _ code: Int) -> some View {
     Button {
       s.send(["kind": "key", "code": code])
     } label: {
-      Image(systemName: icon).frame(width: 40, height: 23)
-    }
-    .buttonStyle(.plain).foregroundStyle(pale).help(hint)
+      Image(systemName: icon).font(.system(size: 14, weight: .medium)).frame(width: 46, height: 32)
+        .contentShape(Rectangle())
+    }.buttonStyle(.plain).help(hint).accessibilityLabel(hint)
   }
   var phone: some View {
-    VStack(spacing: 13) {
+    VStack(spacing: 15) {
       HStack(spacing: 7) {
-        Circle().fill(s.connected ? mint : .orange).frame(width: 7, height: 7)
-        Text(s.device).font(.system(size: 13, weight: .medium))
+        Image(systemName: "smartphone").foregroundStyle(subdued)
+        Text(s.device).lineLimit(1).font(.system(size: 13, weight: .medium))
         Spacer()
-        Text("USB").font(.system(size: 11, weight: .semibold, design: .monospaced)).foregroundStyle(
-          pale)
-      }
-      ZStack {
-        Color.black
-        PhoneView(mirror: s.mirror)
-        if !s.hasScreen {
-          VStack(spacing: 14) {
-            Image(systemName: "cable.connector").font(.largeTitle)
-            Text("连接已授权的安卓手机").font(.callout)
-          }.foregroundStyle(pale)
+        if s.connected {
+          Circle().fill(.green).frame(width: 7, height: 7)
+          Text("USB").font(.system(size: 11, weight: .medium)).foregroundStyle(subdued)
         }
-      }.clipShape(RoundedRectangle(cornerRadius: 19))
-      HStack(spacing: 24) {
+      }.padding(.horizontal, 4)
+      GeometryReader { geo in
+        let ratio = s.aspect
+        let width = min(geo.size.width, geo.size.height * ratio)
+        ZStack {
+          Color.black
+          PhoneView(mirror: s.mirror)
+          if !s.hasScreen {
+            VStack(spacing: 14) {
+              Image(systemName: "cable.connector").font(.largeTitle)
+              Text("连接已授权的安卓手机").font(.callout)
+            }.foregroundStyle(.white.opacity(0.8))
+          }
+        }.frame(width: width, height: width / ratio)
+          .clipShape(RoundedRectangle(cornerRadius: 21, style: .continuous))
+          .overlay(
+            RoundedRectangle(cornerRadius: 21, style: .continuous).strokeBorder(
+              .black.opacity(0.24))
+          )
+          .shadow(color: .black.opacity(0.18), radius: 13, y: 6)
+          .position(x: geo.size.width / 2, y: geo.size.height / 2)
+      }
+      HStack(spacing: 5) {
         nav("chevron.left", "返回", 4)
         nav("circle", "回到桌面", 3)
         nav("rectangle.on.rectangle", "最近任务", 187)
+        Divider().frame(height: 14)
         nav("sun.max", "唤醒手机屏幕", 224)
-      }
-    }.padding(.horizontal, 22).padding(.vertical, 17)
-  }
-  var resultHeight: CGFloat {
-    let lines = s.answer.count / 20 + s.answer.filter { $0 == "\n" }.count
-    return CGFloat(min(s.running ? 98 : 188, 44 + lines * 24))
+      }.padding(.horizontal, 6).padding(.vertical, 2).panel(22)
+    }.padding(.horizontal, 22).padding(.vertical, 18)
   }
   var resultText: Text {
-    if var formatted = try? AttributedString(markdown: s.answer,
-        options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace)) {
+    if var formatted = try? AttributedString(
+      markdown: s.answer, options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace))
+    {
       formatted.link = nil
       return Text(formatted)
     }
@@ -400,67 +453,82 @@ struct Studio: View {
       HStack {
         Label(
           s.question ? "需要你确认" : (s.running ? "上次结果" : "最终结果"),
-          systemImage: s.question ? "questionmark.circle" : "checkmark.circle.fill"
-        ).font(.headline).foregroundStyle(s.question ? .orange : mint)
+          systemImage: s.question ? "questionmark.circle.fill" : "checkmark.circle.fill"
+        )
+        .font(.headline).foregroundStyle(s.running ? subdued : accent)
         Spacer()
         Button(expandedResult ? "收起" : "展开全文") { expandedResult.toggle() }
-          .font(.callout).buttonStyle(.plain).foregroundStyle(pale)
+          .font(.callout).buttonStyle(.plain).foregroundStyle(blue)
       }
       ScrollView {
-        resultText.font(.system(size: 15)).lineSpacing(5).frame(
+        resultText.font(.system(size: 15)).lineSpacing(4).frame(
           maxWidth: .infinity, alignment: .leading
-        ).textSelection(.enabled)
-      }
-      .id(s.answer)
-      .frame(height: expandedResult ? nil : resultHeight)
-      .frame(maxHeight: expandedResult ? .infinity : nil)
-    }.padding(16).background(
-      (s.question ? Color.orange : mint).opacity(0.08), in: RoundedRectangle(cornerRadius: 15))
+        )
+        .textSelection(.enabled)
+      }.id(s.answer)
+        .frame(maxHeight: expandedResult ? .infinity : (s.running ? 63 : 214))
+        .fixedSize(horizontal: false, vertical: !expandedResult)
+    }.padding(16)
+      .background(accent.opacity(s.running ? 0.015 : 0.065), in: RoundedRectangle(cornerRadius: 18))
+      .overlay(RoundedRectangle(cornerRadius: 18).strokeBorder(accent.opacity(0.22)))
+      .panel()
+  }
+  func symbol(_ line: Line) -> String {
+    if line.hand { return "cursorarrow" }
+    switch line.op {
+    case "B": return "chevron.left"
+    case "H": return "house"
+    case "A": return "app"
+    case "I": return "keyboard"
+    case "N": return "arrow.up"
+    case "P": return "arrow.down"
+    case "S": return "arrow.up.and.down"
+    default: return "hand.tap"
+    }
   }
   var timeline: some View {
-    VStack(spacing: 12) {
+    VStack(spacing: 10) {
       HStack {
         Text("操作记录").font(.headline)
         Spacer()
-        if s.memoryBusy {
-          Label("整理历史", systemImage: "clock.arrow.circlepath").font(.caption).foregroundStyle(pale)
-        }
-        Text("\(s.actionCount) 次操作").foregroundStyle(pale).font(.caption)
+        if s.memoryBusy { Image(systemName: "clock.arrow.circlepath").help("整理历史") }
+        Text("AI 操作 \(s.actionCount) 次").foregroundStyle(subdued).font(.caption)
       }
       if s.history.isEmpty {
-        VStack(spacing: 11) {
+        VStack(spacing: 12) {
           Spacer()
-          Image(systemName: "hand.tap").font(.system(size: 27))
+          Image(systemName: "hand.tap").font(.system(size: 26))
           Text("直接操作左侧手机，或告诉我想做什么").font(.callout)
           Spacer()
-        }.foregroundStyle(pale)
+        }.foregroundStyle(subdued)
       } else {
         ScrollView {
           LazyVStack(spacing: 0) {
             ForEach(s.history) { line in
-              HStack(spacing: 10) {
-                Text(Studio.stamp.string(from: line.time)).monospacedDigit().font(.caption)
-                  .foregroundStyle(pale)
-                Circle().fill(line.hand ? Color.orange : mint).frame(width: 6, height: 6)
-                Text(line.text).lineLimit(1)
-                Spacer()
+              let latest = s.history.first?.id == line.id
+              HStack(spacing: 11) {
+                Image(systemName: symbol(line)).frame(width: 18).foregroundStyle(
+                  latest ? blue : subdued)
+                Text(line.text).lineLimit(1).fontWeight(latest ? .medium : .regular)
+                Spacer(minLength: 0)
                 if let gap = line.gap {
-                  Text(String(format: "%.2f s", gap)).monospacedDigit().font(.caption)
-                    .foregroundStyle(pale)
+                  Text(String(format: "%.2f s", gap)).monospacedDigit().font(.callout)
+                    .foregroundStyle(latest ? blue : subdued)
                 }
+                Text(Studio.stamp.string(from: line.time)).monospacedDigit().font(.caption)
+                  .foregroundStyle(subdued)
               }.padding(.vertical, 9)
-              Divider().opacity(0.45)
+              Divider().opacity(0.36)
             }
           }
         }
       }
-    }
+    }.padding(.horizontal, 17).padding(.top, 15).padding(.bottom, 6).panel()
   }
   var composer: some View {
     HStack(spacing: 10) {
-      TextField(s.mic ? "随时说话，也可以打字" : "告诉我想做什么", text: $s.input).textFieldStyle(.plain).onSubmit {
-        s.submit()
-      }.font(.system(size: 15))
+      TextField(s.mic ? "随时说话，也可以打字" : "告诉我想做什么", text: $s.input)
+        .textFieldStyle(.plain).onSubmit { s.submit() }.font(.system(size: 15))
       if (s.running || s.videoActive) && !s.mic {
         Button {
           s.send(["kind": "end"])
@@ -473,71 +541,96 @@ struct Studio: View {
         Button {
           s.submit()
         } label: {
-          Image(systemName: "arrow.up.circle.fill").font(.title2)
-        }.buttonStyle(.plain)
+          Image(systemName: "arrow.up.circle.fill").font(.title2).foregroundStyle(blue)
+        }
+        .buttonStyle(.plain).help("发送")
       }
       Button {
         s.speak()
       } label: {
         Image(systemName: s.mic ? "xmark" : "mic.fill").font(.system(size: 16, weight: .semibold))
-          .frame(width: 38, height: 38).foregroundStyle(.black).background(
-            s.mic ? Color.orange : mint, in: Circle())
+          .frame(width: 38, height: 38).foregroundStyle(.white)
+          .background((s.mic ? Color(nsColor: .systemRed) : blue).gradient, in: Circle())
       }.buttonStyle(.plain).help(s.mic ? "结束语音和当前操作" : "开始连续语音")
-    }.padding(.vertical, 9).padding(.leading, 18).padding(.trailing, 9)
-      .background(card, in: RoundedRectangle(cornerRadius: 20)).overlay(
-        RoundedRectangle(cornerRadius: 20).stroke(s.mic ? mint.opacity(0.55) : .white.opacity(0.12))
-      )
+    }.padding(.vertical, 8).padding(.leading, 18).padding(.trailing, 8)
+      .panel(27).overlay(Capsule().strokeBorder(blue.opacity(s.mic ? 0.44 : 0.12)))
       .disabled(!s.connected && !s.mic)
+  }
+  var header: some View {
+    HStack(spacing: 10) {
+      Image(systemName: "water.waves").font(.title2).foregroundStyle(.white)
+        .frame(width: 36, height: 36).background(
+          blue.gradient, in: RoundedRectangle(cornerRadius: 11))
+      VStack(alignment: .leading, spacing: 3) {
+        HStack(alignment: .firstTextBaseline, spacing: 7) {
+          Text("PhoneDive").font(.system(size: 20, weight: .semibold))
+          if !s.modelName.isEmpty || s.live {
+            Text(s.modelName.isEmpty ? "GPT-Live" : s.modelName).font(.callout).foregroundStyle(
+              subdued)
+          }
+        }
+        Text(
+          s.configured
+            ? s.state : (s.live || !s.modelName.isEmpty ? "请配置 OpenAI 密钥" : "请配置 DeepSeek 密钥")
+        ).font(.callout).foregroundStyle(subdued).lineLimit(2)
+      }
+      Spacer(minLength: 0)
+      if s.mic {
+        Label(s.hearing, systemImage: "waveform").foregroundStyle(blue).font(.callout)
+          .padding(.vertical, 6).padding(.horizontal, 10).background(
+            blue.opacity(0.09), in: Capsule())
+      }
+    }
   }
   var body: some View {
     HStack(spacing: 0) {
-      phone.frame(minWidth: 300, idealWidth: 354, maxWidth: 510).background(Color(white: 0.065))
-      Divider()
-      VStack(alignment: .leading, spacing: 18) {
-        HStack {
-          Image(systemName: "water.waves").foregroundStyle(mint).font(.title2)
-          Text(!s.modelName.isEmpty ? "PhoneDive · \(s.modelName)" : s.direct ? "GPT-Live · 视频实验" : (s.live ? "PhoneDive Live" : "PhoneDive")).font(.system(size: 21, weight: .semibold))
-          Spacer()
-          if s.mic {
-            Label(s.hearing, systemImage: "waveform").foregroundStyle(mint).font(.callout)
-          }
-        }
-        Text(s.configured ? s.state : (s.live || !s.modelName.isEmpty ? "请配置 OpenAI 密钥" : "请配置 DeepSeek 密钥")).foregroundStyle(pale).lineLimit(2)
+      phone.frame(minWidth: 290, idealWidth: 344, maxWidth: 510)
+      VStack(alignment: .leading, spacing: 14) {
+        header
         if !s.transcript.isEmpty {
-          Label(s.speechFinal ? "你的指令" : "实时转写", systemImage: s.speechFinal ? "text.bubble" : "waveform")
-            .font(.caption).foregroundStyle(s.speechFinal ? pale : mint).padding(.bottom, -12)
-          Text(s.transcript).font(.system(size: 17, weight: .medium)).lineSpacing(4).lineLimit(4)
-            .textSelection(.enabled)
+          VStack(alignment: .leading, spacing: 6) {
+            Label(
+              s.speechFinal ? "你的指令" : "实时转写",
+              systemImage: s.speechFinal ? "text.bubble" : "waveform"
+            )
+            .font(.callout).foregroundStyle(s.speechFinal ? subdued : blue)
+            Text(s.transcript).font(.system(size: 16, weight: .medium)).lineSpacing(3).lineLimit(3)
+              .textSelection(.enabled)
+          }.frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 3)
         }
         if !s.answer.isEmpty { answer }
         if !s.notes.isEmpty {
           DisclosureGroup("当前计划") {
-            ScrollView { Text(s.notes).font(.callout).foregroundStyle(pale).textSelection(.enabled) }
-              .frame(maxHeight: 78)
-          }.font(.callout).tint(mint)
+            ScrollView {
+              Text(s.notes).font(.callout).foregroundStyle(subdued).textSelection(.enabled)
+            }.frame(maxHeight: 78)
+          }.font(.callout).tint(blue)
         }
         if !expandedResult || s.answer.isEmpty {
-          Divider()
           timeline.frame(maxHeight: .infinity)
         }
         if s.lastContext > 0 {
           HStack(spacing: 12) {
             Text(String(format: "快轨 %.1fk", Double(s.lastContext) / 1000))
             if s.totalInputs > 0 {
-              Text(String(format: "缓存 %.1f%%", 100 * Double(s.cachedInputs) / Double(s.totalInputs)))
+              Text(
+                String(format: "缓存 %.1f%%", 100 * Double(s.cachedInputs) / Double(s.totalInputs)))
             }
             Spacer()
-            Text("历史第 \(s.memoryEpoch + 1) 段")
-          }.font(.caption.monospacedDigit()).foregroundStyle(pale)
+            Text("历史第 \(s.memoryEpoch+1) 段")
+          }.font(.caption.monospacedDigit()).foregroundStyle(subdued).padding(.horizontal, 5)
             .help("快轨最近一次输入 token 数及本次连接累计缓存读取占比")
         }
-        if s.direct { Text(s.videoActive ? "正在向 GPT-Live 共享手机画面 · 点 × 停止" : "发送文字或开启语音即共享手机画面给 GPT-Live").font(.caption).foregroundStyle(pale) }
+        if s.direct {
+          Text(s.videoActive ? "正在向 GPT-Live 共享手机画面 · 点 × 停止" : "发送文字或开启语音即共享手机画面给 GPT-Live").font(
+            .caption
+          ).foregroundStyle(subdued)
+        }
         composer
-      }.onChange(of: s.running) { _, active in
-        if active { expandedResult = false }
-      }.frame(minWidth: 338, idealWidth: 390, maxWidth: .infinity).padding(24)
-    }.background(Color(red: 0.078, green: 0.089, blue: 0.103)).preferredColorScheme(.dark)
-      .frame(minWidth: 735, minHeight: 620).onAppear { s.start() }
+      }.onChange(of: s.running) { _, active in if active { expandedResult = false } }
+        .frame(minWidth: 349, idealWidth: 412, maxWidth: .infinity).padding(.trailing, 23).padding(
+          .vertical, 20)
+    }.background(backdrop).frame(minWidth: 738, minHeight: 646).onAppear { s.start() }
   }
 }
 final class Delegate: NSObject, NSApplicationDelegate {
