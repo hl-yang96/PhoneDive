@@ -1,0 +1,137 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PhoneDive · 录制用例</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#162923;background:#f4f6f3;font:15px -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif}
+main{max-width:810px;margin:0 auto;padding:32px 22px}header,footer,.row{display:flex;align-items:center;justify-content:space-between;gap:10px}header{margin-bottom:36px;font-size:19px;font-weight:680;letter-spacing:-.6px}small,#hint,#empty{color:#60736c;font-size:14px;font-weight:400;letter-spacing:0}
+b.icon{display:inline-block;background:#105a44;color:#fff;padding:6px 10px;border-radius:11px;margin-right:8px}
+h1{font-size:29px;margin:0 0 20px}h2{font-size:19px;margin:0}
+button,input{font:inherit;border:0;border-radius:12px;outline-offset:4px}
+button{padding:12px 21px;background:#eff2ef;color:#2b443a;cursor:pointer;font-weight:560}
+button:hover:enabled{filter:brightness(.95)}button:disabled{opacity:.44;cursor:default}
+.box{padding:26px;background:white;border-radius:21px;box-shadow:0 6px 30px #13322308;border:1px solid #e1e6e1}
+.tabs{background:#f0f3f0;border-radius:12px;padding:4px;display:flex;flex-shrink:0}
+.tabs button{padding:9px 15px;font-size:14px;background:transparent}
+.tabs .active{color:#126547;background:white;box-shadow:0 1px 5px #1232}
+input{width:100%;padding:12px 15px;background:#f5f7f5;color:inherit;min-width:125px}
+#hint{margin:14px 0 18px}
+.display{background:#102c27;color:white;border-radius:16px;padding:20px 22px}
+#status{color:#a4e7c9;font-size:14px}#timer{font:500 35px ui-monospace,monospace;letter-spacing:-1px}
+canvas{display:block;width:100%;height:82px;margin:6px 0}
+#device,#marks{font-size:12px;color:#b4cebf;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+footer{margin-top:21px;justify-content:flex-start}
+#save{background:#156348;color:white;min-width:105px;margin-left:auto}
+#rec{background:#fcf0ef;color:#ab2a20}#rec.hot{background:#c44137;color:white}
+#report{font-size:14px;line-height:1.6;color:#176248;margin-top:12px}#report:empty{display:none}
+#folder{color:#126547;padding:8px 0;background:transparent;font-size:14px}
+section{margin:27px 4px 12px}
+article{padding:16px 0;border-bottom:1px solid #dce4de;display:flex;gap:14px;align-items:center}
+article span{font-size:13px;color:#246e5c;background:#e1eee6;padding:5px 9px;border-radius:7px;flex-shrink:0}
+article strong{flex:1;overflow-wrap:anywhere}
+@media(max-width:600px){.box{padding:14px}.form{flex-direction:column;align-items:stretch}.tabs button{flex:1}footer button{padding:11px}#timer{font-size:26px}article small{font-size:12px}}
+</style>
+<main>
+<header><div><b class="icon">∿</b>PhoneDive</div><small>●　仅保存在这台 Mac</small></header>
+<h1>录制语音用例</h1>
+<div class="box">
+<div class="row form"><div class="tabs"><button id="live" class="active">实时交互</button><button id="complex">复杂任务</button></div><input id="title" placeholder="用例名称（选填）" maxlength="72"></div>
+<div id="hint"></div>
+<div class="display">
+<div class="row"><span id="status">准备就绪</span><span id="timer">00:00.0</span></div>
+<canvas id="wave" width="1250" height="148"></canvas>
+<div class="row"><div id="device">点击录音后启用麦克风</div><div id="marks">0 个标记</div></div>
+</div>
+<footer><button id="rec">●　开始录音</button><button id="mark" disabled>＋ 打标记</button><button id="save" disabled>保存</button></footer>
+<div id="report" role="status"></div>
+</div>
+<section class="row"><h2 id="count">已保存</h2><button id="folder">打开文件夹 ↗</button></section>
+<div id="list"></div>
+</main>
+<script>
+const $=id=>document.getElementById(id),rec=$('rec'),save=$('save'),mark=$('mark'),ctx=$('wave').getContext('2d')
+let type='live',state='idle',ac,src,node,stream,rate,chunks=[],n=0,marks=[],bars=[],peak=0,raf,last=0,maximum=0
+const clock=t=>[Math.floor(t/60),Math.floor(t%60)].map(x=>String(x).padStart(2,'0')).join(':')+'.'+Math.floor(t*10)%10
+function select(k){
+ type=k
+ for(const id of ['live','complex'])$(id).classList.toggle('active',k===id)
+ $('hint').textContent=k==='live'?'按平时的节奏说，中间可以停顿、补充或改口。停顿会完整保留。':'一次说清目标和要求，说完即可保存。回放时会单独计算执行时间。'
+}
+for(const id of ['live','complex'])$(id).onclick=()=>select(id)
+select(type)
+function paint(t){
+ if(t-last>46){bars.push(peak);peak=0;last=t;if(bars.length>125)bars.shift()}
+ ctx.clearRect(0,0,1250,148)
+ for(let i=0;i<125;i++){
+  const a=bars[bars.length-125+i]||0,h=4+140*Math.min(1,Math.sqrt(a)*1.5)
+  ctx.fillStyle=a>.001?'#83ebbf':'#507469';ctx.fillRect(i*10,74-h/2,5,h)
+ }
+ if(state==='recording'){$('timer').textContent=clock(n/rate);save.disabled=!n;raf=requestAnimationFrame(paint)}
+}
+paint(0)
+function report(s){$('report').textContent=s}
+function end(){
+ state='stopped';cancelAnimationFrame(raf);if(node){node.onaudioprocess=null;node.disconnect()}
+ if(src)src.disconnect()
+ if(stream)stream.getTracks().forEach(x=>x.stop())
+ if(ac)ac.close().catch(()=>{})
+ stream=src=node=ac=null
+ $('status').textContent='已停止 · 待保存';rec.textContent='重新录制';rec.classList.remove('hot')
+ save.disabled=!n;mark.disabled=true;rec.disabled=false
+ if(n&&maximum<.002)report('音量很低，请确认系统输入设备。')
+}
+rec.onclick=async()=>{
+ if(state==='recording')return end()
+ if(n&&!confirm('这条还没有保存，确定重新录制吗？'))return
+ n=0;chunks=[];marks=[];bars=[];maximum=peak=0;$('marks').textContent='0 个标记';report('')
+ state='starting';rec.disabled=save.disabled=true;$('status').textContent='等待麦克风权限…'
+ try{
+  ac=new AudioContext();await ac.resume()
+  stream=await navigator.mediaDevices.getUserMedia({audio:{channelCount:1,echoCancellation:false,noiseSuppression:false,autoGainControl:false}})
+  const track=stream.getAudioTracks()[0];$('device').textContent=track.label
+  track.onended=()=>{if(state==='recording'){end();report('麦克风已断开，已有录音仍可保存。')}}
+  rate=ac.sampleRate;src=ac.createMediaStreamSource(stream)
+  node=ac.createScriptProcessor(2048,1,1)
+  node.onaudioprocess=e=>{
+   e.outputBuffer.getChannelData(0).fill(0)
+   const a=e.inputBuffer.getChannelData(0),pcm=new Int16Array(a.length)
+   for(let i=0;i<a.length;i++){peak=Math.max(peak,Math.abs(a[i]));pcm[i]=Math.round(Math.max(-1,Math.min(1,a[i]))*32767)}
+   maximum=Math.max(maximum,peak);chunks.push(pcm);n+=a.length
+  }
+  src.connect(node);node.connect(ac.destination)
+  rec.disabled=mark.disabled=false;state='recording';$('status').textContent='●　正在录音';rec.textContent='■　停止录音';rec.classList.add('hot');paint(performance.now())
+ }catch(e){end();$('status').textContent='麦克风不可用';report('请允许 Chrome 使用麦克风后重试。'+e.name)}
+}
+mark.onclick=()=>{marks.push(+(n/rate).toFixed(3));$('marks').textContent=marks.length+' 个标记 · '+clock(n/rate)}
+function wav(){
+ const h=new DataView(new ArrayBuffer(44)),s=(i,v)=>[...v].forEach((c,j)=>h.setUint8(i+j,c.charCodeAt(0)))
+ s(0,'RIFF');s(8,'WAVEfmt ');s(36,'data')
+ for(const [i,x]of [[4,n*2+36],[16,16],[24,rate],[28,rate*2],[40,n*2]])h.setUint32(i,x,true)
+ for(const [i,x]of [[20,1],[22,1],[32,2],[34,16]])h.setUint16(i,x,true)
+ return new Blob([h,...chunks],{type:'audio/wav'})
+}
+async function list(){
+ const d=await(await fetch('list')).json();$('count').textContent='已保存 · '+d.items.length;$('folder').title=d.folder
+ $('list').replaceChildren()
+ if(!d.items.length)$('list').innerHTML='<small id="empty">保存后可以直接录下一条。每条包含原声、回放音频和标记。</small>'
+ for(const x of d.items){
+  const row=document.createElement('article')
+  for(const [tag,label]of [['span',x.type==='live'?'实时交互':'复杂任务'],['strong',x.title||x.id.slice(0,15)],['small',x.saved.slice(5,16).replace('T',' ')+'　'+clock(x.duration)]]){
+   const el=document.createElement(tag);el.textContent=label;row.append(el)
+  }
+  $('list').append(row)
+ }
+}
+save.onclick=async()=>{
+ if(state==='recording')end()
+ save.disabled=rec.disabled=true;report('正在保存…')
+ try{
+  const resp=await fetch('save',{method:'POST',headers:{'X-Local':'1','X-Case':encodeURIComponent(JSON.stringify({title:$('title').value.trim(),type,marks}))},body:wav()})
+  if(!resp.ok)throw Error()
+  state='idle';chunks=[];n=0;rec.textContent='●　开始录音';$('title').value='';$('status').textContent='已保存'
+  report('已保存到本机，可以继续录制下一条。');list()
+ }catch{report('保存失败，录音还在，请再次点击保存。');save.disabled=false}
+ rec.disabled=false
+}
+$('folder').onclick=()=>fetch('folder',{method:'POST',headers:{'X-Local':'1'}})
+window.onbeforeunload=e=>{if(n||state==='recording'){e.preventDefault();e.returnValue=''}}
+list()
+</script></html>
