@@ -4,6 +4,7 @@ import asyncio
 import base64
 import json
 import os
+import re
 import threading
 import time
 from contextlib import aclosing, suppress
@@ -219,10 +220,13 @@ class LiveController:
         ) as r:
             r.raise_for_status()
             parts = []
+            terminal = "stream_eof"
+            code = None
             async for line in r.aiter_lines():
                 if not line.startswith("data: "):
                     continue
                 if line == "data: [DONE]":
+                    terminal = "done_without_completion"
                     break
                 e = json.loads(line[6:])
                 if e["type"] == "response.output_text.delta":
@@ -242,11 +246,31 @@ class LiveController:
                             "cached_tokens"
                         ),
                     )
-                    if parts and info["status"] == "completed":
-                        return "".join(parts).strip()
+                    text = "".join(parts).strip()
+                    if text and info.get("status") == "completed":
+                        return text
+                    terminal = "empty_output" if not text else "unexpected_status"
                     break
                 elif e["type"] in ("response.failed", "response.incomplete", "error"):
+                    terminal = e["type"]
+                    info = e.get("response") or {}
+                    code = (
+                        (info.get("incomplete_details") or {}).get("reason")
+                        or (info.get("error") or {}).get("code")
+                        or (e.get("error") or {}).get("code")
+                        or e.get("code")
+                    )
                     break
+            # Never copy a provider error body or dispatch truncated output.
+            self.emit(
+                "openai_interrupted",
+                request=serial,
+                terminal=terminal,
+                code=code
+                if isinstance(code, str) and re.fullmatch(r"[a-z_]{1,64}", code)
+                else None,
+                has_delta=bool(parts),
+            )
         raise RuntimeError("Incomplete OpenAI response")
 
     async def close(self):

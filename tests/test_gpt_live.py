@@ -77,3 +77,67 @@ class GPTLiveTests(unittest.IsolatedAsyncioTestCase):
             b = Bridge()
             await b.command({"kind": "setup", "key": "test-other"})
             self.assertEqual((b.key, b.audio_key), ("test-openai", "test-openai"))
+
+    async def test_partial_action_never_executes_or_leaks_in_error(self):
+        import httpx
+
+        from phonedive.gpt_live import LiveController
+
+        events = []
+        c = LiveController("test", lambda k, **e: events.append((k, e)))
+        await c.close()
+        for final, reason, code in [
+            (None, "stream_eof", None),
+            (
+                {
+                    "type": "response.incomplete",
+                    "response": {"incomplete_details": {"reason": "max_output_tokens"}},
+                },
+                "response.incomplete",
+                "max_output_tokens",
+            ),
+            (
+                {"type": "error", "message": "secret", "code": "secret secret"},
+                "error",
+                None,
+            ),
+            (
+                {
+                    "type": "response.failed",
+                    "response": {
+                        "error": {"code": "server_error", "message": "secret"}
+                    },
+                },
+                "response.failed",
+                "server_error",
+            ),
+        ]:
+            stream = [{"type": "response.output_text.delta", "delta": "T 10 50 secret"}]
+            if final:
+                stream.append(final)
+            payload = "".join("data: " + json.dumps(e) + "\n\n" for e in stream)
+
+            def serve(req, body=payload):
+                return httpx.Response(200, text=body)
+
+            c.client = httpx.AsyncClient(transport=httpx.MockTransport(serve))
+            try:
+                with self.assertRaises(RuntimeError):
+                    await c.complete_messages(
+                        [{"role": "system", "content": "prompt"}], 2
+                    )
+                self.assertEqual(
+                    events[-1],
+                    (
+                        "openai_interrupted",
+                        {
+                            "request": 2,
+                            "terminal": reason,
+                            "code": code,
+                            "has_delta": True,
+                        },
+                    ),
+                )
+                self.assertNotIn("secret", str(events))
+            finally:
+                await c.close()
