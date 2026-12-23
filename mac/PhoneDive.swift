@@ -153,26 +153,15 @@ final class Session: ObservableObject {
       state = "无法启动手机服务"
       return
     }
-    let pathKey = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(
-      ".config/phonedive/deepseek.key")
-    let key =
-      (try? String(contentsOf: pathKey, encoding: .utf8))?.trimmingCharacters(
-        in: .whitespacesAndNewlines) ?? ""
-    var saved: CFTypeRef?
-    let query: [String: Any] = [
-      kSecClass as String: kSecClassGenericPassword,
-      kSecAttrService as String: "org.phonedive.mac",
-      kSecAttrAccount as String: "DEEPSEEK_API_KEY",
-      kSecReturnData as String: true,
-    ]
-    var token = key
-    if token.isEmpty && process.environment?["DEEPSEEK_API_KEY"] == nil
-      && SecItemCopyMatching(query as CFDictionary, &saved) == errSecSuccess,
-      let bytes = saved as? Data
-    {
-      token = String(data: bytes, encoding: .utf8) ?? ""
+    // A locked login keychain can take minutes to answer. The mirror and
+    // local controls have no dependency on a cloud credential.
+    send(["kind": "setup"])
+    DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+      let token = Self.readKey()
+      if !token.isEmpty {
+        DispatchQueue.main.async { self?.send(["kind": "setup", "key": token]) }
+      }
     }
-    send(["kind": "setup", "key": token])
     let out = outputPipe.fileHandleForReading
     DispatchQueue.global(qos: .userInitiated).async { [weak self] in
       var buf = Data()
@@ -203,6 +192,28 @@ final class Session: ObservableObject {
       }
     }
   }
+  private static func readKey() -> String {
+    let pathKey = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(
+      ".config/phonedive/deepseek.key")
+    let key =
+      (try? String(contentsOf: pathKey, encoding: .utf8))?.trimmingCharacters(
+        in: .whitespacesAndNewlines) ?? ""
+    var saved: CFTypeRef?
+    let query: [String: Any] = [
+      kSecClass as String: kSecClassGenericPassword,
+      kSecAttrService as String: "org.phonedive.mac",
+      kSecAttrAccount as String: "DEEPSEEK_API_KEY",
+      kSecReturnData as String: true,
+    ]
+    var token = key
+    if token.isEmpty && ProcessInfo.processInfo.environment["DEEPSEEK_API_KEY"] == nil
+      && SecItemCopyMatching(query as CFDictionary, &saved) == errSecSuccess,
+      let bytes = saved as? Data
+    {
+      token = String(data: bytes, encoding: .utf8) ?? ""
+    }
+    return token
+  }
   func send(_ msg: [String: Any]) {
     guard process.isRunning, var bytes = try? JSONSerialization.data(withJSONObject: msg) else {
       return
@@ -220,6 +231,7 @@ final class Session: ObservableObject {
   func receive(_ m: [String: Any]) {
     let value = m["text"] as? String ?? ""
     switch m["kind"] as? String {
+    case "configured": configured = true
     case "connected":
       connected = true
       device = value

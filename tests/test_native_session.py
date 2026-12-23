@@ -180,3 +180,25 @@ class NativeSessionTests(unittest.IsolatedAsyncioTestCase):
         self.assertFalse(c.idle)
         self.assertEqual(c.advice, "核对第二项")
         await c.close()
+
+    async def test_late_key_keeps_the_already_connected_conversation(self):
+        from unittest.mock import Mock, patch
+
+        from phonedive.native_bridge import Bridge
+
+        with patch.dict("os.environ", {"DEEPSEEK_API_KEY": ""}):
+            bridge = Bridge()
+        await bridge.command({"kind": "setup"})
+        self.assertTrue(bridge.ready)
+        c = Conversation(None, Mock(), None)
+        bridge.conversation = c
+        c.mem.add("before")
+        with (
+            patch("phonedive.native_session.Flash", return_value=AsyncMock()) as create,
+            patch("phonedive.native_bridge.emit"),
+        ):
+            await bridge.command({"kind": "setup", "key": "unit-test"})
+            self.assertIs(bridge.conversation, c)
+            self.assertEqual(len(c.mem.log), 1)
+            create.assert_called_once()
+            await c.close()

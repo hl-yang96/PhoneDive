@@ -73,6 +73,9 @@ class Bridge:
             return
         if kind == "setup":
             self.key = msg.get("key") or self.key
+            if self.key and self.conversation:
+                self.conversation.configure(self.key)
+                emit("configured")
             self.ready = True
             return
         c = self.conversation

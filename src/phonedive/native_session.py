@@ -119,16 +119,18 @@ class Conversation:
         self.guides = deque(maxlen=4)
         self.plan = self.review = None
         self.request_id = 0
-        self.client = (
-            Flash("https://api.deepseek.com", key, DEEPSEEK, self.provider)
-            if key
-            else None
-        )
+        self.client = None
+        self.configure(key)
         self.last_plan = 0
         self.last_image = None
         self.prev_dispatch = None
         self.last_action = "尚无动作"
         self.voice_open = False
+
+    def configure(self, key):
+        if self.client or not key:
+            return
+        self.client = Flash("https://api.deepseek.com", key, DEEPSEEK, self.provider)
 
     def provider(self, event, **fields):
         self.emit(event, **fields)
