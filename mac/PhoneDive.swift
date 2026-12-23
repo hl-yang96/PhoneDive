@@ -113,6 +113,13 @@ final class Session: ObservableObject {
   @Published var answer = ""
   @Published var question = false
   @Published var notes = ""
+  @Published var speechFinal = false
+  @Published var memoryBusy = false
+  @Published var memoryEpoch = 0
+  @Published var lastContext = 0
+  @Published var cachedInputs = 0
+  @Published var totalInputs = 0
+  private var actorRequest: Int?
   @Published var history: [Line] = []
   @Published var input = ""
   @Published var hasScreen = false
@@ -248,12 +255,37 @@ final class Session: ObservableObject {
       device = value
       configured = m["configured"] as? Bool ?? false
       state = "准备就绪"
+      memoryBusy = false
+      memoryEpoch = 0
+      lastContext = 0
+      cachedInputs = 0
+      totalInputs = 0
+      actorRequest = nil
+      notes = ""
+      transcript = ""
+      answer = ""
+      question = false
+      running = false
     case "disconnected":
       connected = false
       hasScreen = false
       state = value
       mirror.screen.image = nil
       device = "等待连接"
+    case "send":
+      if m["lane"] as? String == "actor" { actorRequest = m["request"] as? Int }
+    case "openai_usage", "flash_usage":
+      if let count = m["tokens"] as? Int, let id = m["request"] as? Int, id == actorRequest {
+        lastContext = count
+        if let cached = m["cached"] as? Int {
+          cachedInputs += cached
+          totalInputs += count
+        }
+      }
+    case "compressing": memoryBusy = true
+    case "compacted", "memory_fallback", "compression_failed":
+      memoryBusy = false
+      memoryEpoch = m["epoch"] as? Int ?? memoryEpoch
     case "state", "error":
       state = value
       running = m["kind"] as? String == "state" && !["等待指令", "等待补充"].contains(value)
@@ -262,14 +294,16 @@ final class Session: ObservableObject {
         answer = ""
         question = false
       }
+      speechFinal = m["final"] as? Bool ?? true
       transcript = value
       notes = ""
       state = "已收到"
+      running = true
     case "listening": hearing = value
     case "mic":
       mic = m["on"] as? Bool ?? false
       hearing = mic ? "连接语音中" : ""
-    case "guide": notes = value
+    case "guide", "continue": notes = value
     case "answer", "question":
       answer = value
       question = m["kind"] as? String == "question"
@@ -353,7 +387,7 @@ struct Studio: View {
   var answer: some View {
     VStack(alignment: .leading, spacing: 10) {
       Label(
-        s.question ? "需要你确认" : (s.running ? "上次回答" : "回答"),
+        s.question ? "需要你确认" : (s.running ? "上次结果" : "最终结果"),
         systemImage: s.question ? "questionmark.circle" : "checkmark.circle.fill"
       ).font(.headline).foregroundStyle(s.question ? .orange : mint)
       ScrollView {
@@ -370,6 +404,9 @@ struct Studio: View {
       HStack {
         Text("操作记录").font(.headline)
         Spacer()
+        if s.memoryBusy {
+          Label("整理历史", systemImage: "clock.arrow.circlepath").font(.caption).foregroundStyle(pale)
+        }
         Text("\(s.actionCount) 次操作").foregroundStyle(pale).font(.caption)
       }
       if s.history.isEmpty {
@@ -449,13 +486,31 @@ struct Studio: View {
         }
         Text(s.configured ? s.state : (s.live || !s.modelName.isEmpty ? "请配置 OpenAI 密钥" : "请配置 DeepSeek 密钥")).foregroundStyle(pale).lineLimit(2)
         if !s.transcript.isEmpty {
+          Label(s.speechFinal ? "你的指令" : "实时转写", systemImage: s.speechFinal ? "text.bubble" : "waveform")
+            .font(.caption).foregroundStyle(s.speechFinal ? pale : mint).padding(.bottom, -12)
           Text(s.transcript).font(.system(size: 17, weight: .medium)).lineSpacing(4).lineLimit(4)
             .textSelection(.enabled)
         }
         if !s.answer.isEmpty { answer }
-        if !s.notes.isEmpty { Text(s.notes).font(.callout).lineLimit(3).foregroundStyle(pale) }
+        if !s.notes.isEmpty {
+          DisclosureGroup("当前计划") {
+            ScrollView { Text(s.notes).font(.callout).foregroundStyle(pale).textSelection(.enabled) }
+              .frame(maxHeight: 78)
+          }.font(.callout).tint(mint)
+        }
         Divider()
         timeline.frame(maxHeight: .infinity)
+        if s.lastContext > 0 {
+          HStack(spacing: 12) {
+            Text(String(format: "快轨 %.1fk", Double(s.lastContext) / 1000))
+            if s.totalInputs > 0 {
+              Text(String(format: "缓存 %.1f%%", 100 * Double(s.cachedInputs) / Double(s.totalInputs)))
+            }
+            Spacer()
+            Text("历史第 \(s.memoryEpoch + 1) 段")
+          }.font(.caption.monospacedDigit()).foregroundStyle(pale)
+            .help("快轨最近一次输入 token 数及本次连接累计缓存读取占比")
+        }
         if s.direct { Text(s.videoActive ? "正在向 GPT-Live 共享手机画面 · 点 × 停止" : "发送文字或开启语音即共享手机画面给 GPT-Live").font(.caption).foregroundStyle(pale) }
         composer
       }.frame(minWidth: 338, idealWidth: 390, maxWidth: .infinity).padding(24)
