@@ -243,14 +243,49 @@ struct AudioWaveform: View {
                           y: (size.height - height) / 2, width: width, height: height)
         context.fill(Path(roundedRect: rect, cornerRadius: width / 2), with: .color(Color(nsColor: .systemBlue)))
       }
-    }.frame(width: 100, height: 24)
+    }.frame(width: 112, height: 18)
       .accessibilityLabel("输入音频波形").accessibilityValue("显示最近一秒半的声音强弱")
       .allowsHitTesting(false)
   }
 }
 
+struct VoiceStatusBadge: View {
+  var replay = false
+  var body: some View {
+    HStack(spacing: 6) {
+      Circle().fill(Color(nsColor: .systemBlue)).frame(width: 4, height: 4)
+      Text(replay ? "原速回放" : "正在听").font(.callout)
+        .lineLimit(1).fixedSize(horizontal: true, vertical: false)
+    }.foregroundStyle(Color(nsColor: .systemBlue))
+      .padding(.vertical, 6).padding(.horizontal, 10)
+      .background(Color(nsColor: .systemBlue).opacity(0.09), in: Capsule())
+  }
+}
+
+struct TranscriptHeading: View {
+  let meter: AudioMeter
+  var listening: Bool
+  var final = false
+  var body: some View {
+    Label(listening || !final ? "实时转写" : "你的指令",
+          systemImage: listening || !final ? "mic.fill" : "text.bubble")
+      .font(.callout)
+      .foregroundStyle(listening || !final ? Color(nsColor: .systemBlue) : Color(nsColor: .secondaryLabelColor))
+      .fixedSize(horizontal: true, vertical: false)
+      .overlay(alignment: .trailing) {
+        // An overlay keeps the caption/text/timeline geometry independent of audio.
+        AudioWaveform(meter: meter).opacity(listening ? 1 : 0)
+          .accessibilityHidden(!listening).offset(x: 122)
+      }.frame(maxWidth: .infinity, alignment: .leading)
+  }
+}
+
 final class Session: ObservableObject {
   let audioMeter = AudioMeter()
+  var headerStatus: String {
+    if !configured { return "选择模型来源后即可开始" }
+    return state.isEmpty || (mic && state == "正在听") ? "Android 手机协作" : state
+  }
   @Published var setup = SetupSnapshot()
   @Published var showSettings = false
   @Published var showVoiceHelp = false
@@ -1044,18 +1079,15 @@ struct Studio: View {
             .lineLimit(1).fixedSize(horizontal: true, vertical: false)
           if !s.modelName.isEmpty || s.live {
             Text(s.modelName.isEmpty ? "GPT-Live" : s.modelName).font(.callout).foregroundStyle(
-              subdued).lineLimit(1).truncationMode(.tail)
+              subdued).lineLimit(1).truncationMode(.middle).minimumScaleFactor(0.85)
+              .fixedSize(horizontal: s.modelName.count <= 12, vertical: false)
               .help(s.codexModel.isEmpty ? s.modelName : s.codexModel)
           }
         }
-        HStack(spacing: 8) {
-          Text(s.configured ? (s.mic && s.state == "正在听" ? "" : s.state) : "选择模型来源后即可开始")
-            .font(.callout).foregroundStyle(subdued).lineLimit(1)
-            .truncationMode(.tail).help(s.state)
-          Spacer(minLength: 0)
-          if s.mic && s.connected { AudioWaveform(meter: s.audioMeter).layoutPriority(1) }
-        }.frame(minHeight: 24)
-      }
+        Text(s.headerStatus)
+          .font(.callout).foregroundStyle(subdued).lineLimit(1)
+          .truncationMode(.tail).help(s.state)
+      }.layoutPriority(1)
       Spacer(minLength: 0)
       if s.setup.known {
         Button { s.showSettings = true } label: {
@@ -1063,12 +1095,10 @@ struct Studio: View {
         }.buttonStyle(.plain).foregroundStyle(subdued).help("模型与语音设置")
       }
       if s.mic || replay {
-        Label(replay ? "原速回放" : "正在听", systemImage: "waveform").foregroundStyle(blue).font(.callout)
+        VoiceStatusBadge(replay: replay)
           .help(replay ? "原速事件回放" : s.hearing)
-          .padding(.vertical, 6).padding(.horizontal, 10).background(
-            blue.opacity(0.09), in: Capsule())
       }
-    }
+    }.frame(height: 51)
   }
   var body: some View {
     HStack(spacing: 0) {
@@ -1085,14 +1115,13 @@ struct Studio: View {
             }.buttonStyle(.bordered)
           }.padding(15).frame(maxWidth: .infinity, alignment: .leading).panel()
         }
-        if !s.transcript.isEmpty {
+        if s.mic || !s.transcript.isEmpty {
           VStack(alignment: .leading, spacing: 6) {
-            Label(
-              s.speechFinal ? "你的指令" : "实时转写",
-              systemImage: s.speechFinal ? "text.bubble" : "waveform"
-            )
-            .font(.callout).foregroundStyle(s.speechFinal ? subdued : blue)
-            Text(s.transcript).font(.system(size: 16, weight: .medium)).lineSpacing(3).lineLimit(3)
+            TranscriptHeading(meter: s.audioMeter, listening: s.mic && s.connected,
+                              final: s.speechFinal)
+            Text(s.transcript.isEmpty ? "等待你说话…" : s.transcript)
+              .font(.system(size: 16, weight: .medium)).lineSpacing(3).lineLimit(3)
+              .foregroundStyle(s.transcript.isEmpty ? subdued : Color.primary)
               .textSelection(.enabled)
           }.frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 3)
         }

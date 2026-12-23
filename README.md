@@ -6,7 +6,7 @@
 
 ![Full Ctrip replay with a macOS presentation, 88.93 seconds, 1× real time, muted](docs/media/ctrip-live.gif)
 
-Full demo · **88.93 s** · **1× real time, no speedup** · Muted · [MP4](docs/media/ctrip-live.mp4). Original replay: 85.93 s + 3 s final hold. macOS chrome and action cues are added for presentation; cues send no phone input. [Source and measurements](bench/live/native-ctrip.md).
+Full demo · **88.93 s** · **1× real time, no speedup** · Muted · [MP4](docs/media/ctrip-live.mp4). Original replay: 85.93 s + 3 s final hold. macOS chrome and action cues are added for presentation; cues send no phone input. [Source and measurements](bench/live/native-ctrip.md). The blue waveform shows local input volume, not transcription completion.
 
 ## From opening Ctrip to trains and two hotels
 

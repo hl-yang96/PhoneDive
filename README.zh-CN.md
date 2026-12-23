@@ -6,7 +6,7 @@
 
 ![携程完整回放的macOS展示版，88.93秒，1×原速，静音](docs/media/ctrip-live.gif)
 
-完整演示 · **88.93 秒** · **1× 原速，未加速** · 静音 · [MP4](docs/media/ctrip-live.mp4)。85.93秒原始回放，另加3秒末尾静止。macOS桌面与动作动效为后制展示，动效不执行手机操作。[来源与指标](bench/live/native-ctrip.md)。
+完整演示 · **88.93 秒** · **1× 原速，未加速** · 静音 · [MP4](docs/media/ctrip-live.mp4)。85.93秒原始回放，另加3秒片尾停留。macOS桌面与动作动效为后制展示，动效不执行手机操作。[来源与指标](bench/live/native-ctrip.md)。蓝色波形显示本地输入音量，不代表转写完成。
 
 ## 从打开携程，到车次和两家酒店
 

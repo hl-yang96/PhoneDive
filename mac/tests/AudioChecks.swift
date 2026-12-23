@@ -36,6 +36,16 @@ import SwiftUI
     restarted.receive(["generation": 0, "levels": [0.4]])
     precondition(restarted.levels.last == 0.4, "A new bridge process may restart its generation at zero")
     withExtendedLifetime(observer) {}
+    s.configured = true
+    for status in ["观察屏幕", "核对结果", "已收到", "等待补充", "等待指令"] {
+      s.state = status
+      precondition(s.headerStatus == status, "Real business status must remain visible")
+    }
+    s.mic = true
+    s.state = "正在听"
+    precondition(s.headerStatus == "Android 手机协作")
+    s.state = ""
+    precondition(s.headerStatus == "Android 手机协作")
     let args = CommandLine.arguments
     if let i = args.firstIndex(of: "--events"), i + 1 < args.count {
       let live = Session()
@@ -61,9 +71,35 @@ import SwiftUI
     if let i = args.firstIndex(of: "--render"), i + 2 < args.count {
       let values = try! JSONSerialization.jsonObject(with: Data(contentsOf: URL(fileURLWithPath: args[i+2]))) as! [Double]
       render(args[i+1], width: 836, model: "Terra", values: values)
-      render((args[i+1] as NSString).deletingPathExtension+"-small.png", width: 738, model: "Long discovered model name", values: values)
+      render((args[i+1] as NSString).deletingPathExtension+"-small.png", width: 738, model: "Terra", values: values)
+    }
+    if let i = args.firstIndex(of: "--long-model"), i + 2 < args.count {
+      let values = try! JSONSerialization.jsonObject(with: Data(contentsOf: URL(fileURLWithPath: args[i+2]))) as! [Double]
+      render(args[i+1], width:738, model:"gpt-6.1-terra", values:values)
+    }
+    if let i = args.firstIndex(of: "--assets"), i + 1 < args.count {
+      assets(args[i+1])
     }
     print("Native audio checks passed: isolated updates, real silence, stop, stale generations; no microphone or device.")
+  }
+  @MainActor static func assets(_ directory: String) {
+    let _ = NSApplication.shared
+    NSApp.appearance = NSAppearance(named: .aqua)
+    let entries: [(String, AnyView, NSSize)] = [
+      ("mic", AnyView(Image(systemName:"mic.fill").font(.callout).foregroundStyle(Color(nsColor:.systemBlue))), NSSize(width:16,height:18)),
+      ("replay-badge", AnyView(VoiceStatusBadge(replay:true)), NSSize(width:83,height:29)),
+      ("listening-badge", AnyView(VoiceStatusBadge()), NSSize(width:72,height:29))]
+    try! FileManager.default.createDirectory(atPath:directory,withIntermediateDirectories:true)
+    for (name, content, size) in entries {
+      let rect = NSRect(origin:.zero,size:size)
+      let view = NSHostingView(rootView:content.frame(width:size.width,height:size.height))
+      let window = NSWindow(contentRect:rect,styleMask:.borderless,backing:.buffered,defer:false)
+      window.isOpaque=false;window.backgroundColor = .clear;window.contentView=view;window.orderBack(nil)
+      RunLoop.main.run(until:Date().addingTimeInterval(0.08));view.layoutSubtreeIfNeeded()
+      let image=view.bitmapImageRepForCachingDisplay(in:rect)!
+      view.cacheDisplay(in:rect,to:image)
+      try! image.representation(using:.png,properties:[:])!.write(to:URL(fileURLWithPath:directory+"/"+name+"-native-2x.png"))
+    }
   }
   @MainActor static func render(_ path: String, width: CGFloat, model: String, values: [Double]) {
     let _ = NSApplication.shared
