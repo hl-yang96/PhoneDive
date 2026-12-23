@@ -142,3 +142,23 @@ class NativeSessionTests(unittest.IsolatedAsyncioTestCase):
         self.assertNotIn("answer", events)
         self.assertFalse(c.idle)
         await c.close()
+
+    async def test_early_constraints_survive_asr_sentence_splits(self):
+        shot = SimpleNamespace(label="页面", anchors=[], image={"type": "image_url"})
+        d = SimpleNamespace(apps="", observe=AsyncMock(return_value=shot))
+        c = Conversation(d, lambda *a, **kw: None, None)
+        c.client = AsyncMock()
+        calls = []
+
+        async def reply(msg, lane):
+            if lane == "actor":
+                calls.append(msg[-1]["content"][0]["text"])
+            return "W"
+
+        c.request = reply
+        for n in range(9):
+            c.update(f"补充条件{n}", True)
+        await c.step()
+        self.assertIn("补充条件0", calls[0])
+        self.assertIn("补充条件8", calls[0])
+        await c.close()
