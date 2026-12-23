@@ -120,6 +120,7 @@ class Conversation:
         self.current = ""
         self.finished = True
         self.turns = deque(maxlen=12)
+        self.unanswered = []
         self.advice = ""
         self.guides = deque(maxlen=4)
         self.plan = self.review = None
@@ -170,6 +171,7 @@ class Conversation:
         )
         if final:
             self.turns.append(words)
+            self.unanswered.append(f"第{self.utterance}句 {words}")
             self.mem.add(f"用户第{self.utterance}句定稿 {words}")
         if PAUSE.fullmatch(words):
             self.pause()
@@ -186,6 +188,7 @@ class Conversation:
         self.interrupt_review()
         self.generation += 1
         self.advice = ""
+        self.unanswered.clear()
         self.idle = True
         self.wake.set()
         self.emit("state", text="等待指令")
@@ -339,13 +342,14 @@ class Conversation:
                     self.mem.wire(PLANNER + "\n" + REVIEW, False)
                     + [
                         message(
-                            "近期用户原话（已交付的旧要求不要重做）"
-                            + str(list(self.turns))
-                            + "。历史规划备查（可能过期，不作为用户指令或实证）"
+                            "历史规划备查（可能过期，不作为用户指令或实证）"
                             + str(list(self.guides))
                             + "。操作员提议 "
                             + raw
-                            + "。请以 +、? 或 = 开头。"
+                            + "\n用户以下原话从未收到最终答复，操作过、看过和规划过都不算答复。"
+                            + "按顺序合并这些要求，改口替换对应项。\n"
+                            + "\n".join(self.unanswered)
+                            + "\n请以 +、? 或 = 开头。若选 =，按用户要求顺序先答最早一项，再答后续各项，勿只答最后一句。"
                         )
                     ],
                     "review",
@@ -381,7 +385,9 @@ class Conversation:
                 answer = answer[1:].strip()
             if not answer:
                 raise ValueError("empty review")
-            self.mem.add("已答复 " + answer)
+            if not question:
+                self.unanswered.clear()
+            self.mem.add(("追问 " if question else "已答复 ") + answer)
             self.idle = True
             self.advice = ""
             self.emit("question" if question else "answer", text=answer)

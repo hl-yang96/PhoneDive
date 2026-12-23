@@ -276,3 +276,31 @@ class NativeSessionTests(unittest.IsolatedAsyncioTestCase):
             self.assertFalse(b.mic)
             self.assertEqual(c.pause.call_count, 2)
             self.assertEqual(b.device.touch.interrupt.call_count, 2)
+
+    async def test_review_sees_all_unanswered_sentences_including_before_question(self):
+        shot = SimpleNamespace(label="页面", anchors=[], image={"type": "image_url"})
+        d = SimpleNamespace(apps="", observe=AsyncMock(return_value=shot))
+        c = Conversation(d, lambda *a, **kw: None, None)
+        c.client = AsyncMock()
+        reviews = []
+        replies = iter(["?哪个版本", "=结果", "=第二次结果"])
+
+        async def request(msg, lane):
+            if lane == "review":
+                reviews.append(msg[-1]["content"][0]["text"])
+                return next(replies)
+            return "F"
+
+        c.request = request
+        for i in range(15):
+            c.update(f"语音片段{i}", True)
+        await c.step()
+        c.update("第二版", True)
+        await c.step()
+        self.assertIn("语音片段0", reviews[1])
+        self.assertIn("第二版", reviews[1])
+        c.update("新要求", True)
+        await c.step()
+        self.assertNotIn("语音片段0", reviews[2])
+        self.assertIn("新要求", reviews[2])
+        await c.close()
