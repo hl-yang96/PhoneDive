@@ -235,6 +235,11 @@ class Conversation:
         self.last_action = "用户手动操作 " + op + "。请按最新屏幕继续。"
         self.mem.add(self.last_action)
         self.emit("manual", text=op)
+        # A manual response to a handoff earns a fresh observation. Android
+        # waits for release and checks the new screen before clearing the card.
+        # Ordinary browsing after an answer or explicit pause stays idle.
+        if self.pending_handoff is not None:
+            self.idle = False
         self.wake.set()
 
     async def listen(self, source=BailianVoice):

@@ -49,6 +49,51 @@ class NativeSessionTests(unittest.IsolatedAsyncioTestCase):
             await asyncio.gather(job, return_exceptions=True)
             await c.close()
 
+    async def test_manual_handoff_reobserves_without_restarting_completed_work(self):
+        from phonedive.native_android import Handoff
+
+        events = []
+        shot = SimpleNamespace(label="page", anchors=[], image={"type": "image_url"})
+        observe = AsyncMock(side_effect=[Handoff("权限"), Handoff("权限"), None, shot])
+        c = Conversation(
+            SimpleNamespace(apps="", observe=observe),
+            lambda name, **kw: events.append(name),
+            None,
+        )
+        c.client = AsyncMock()
+        c.request = AsyncMock(
+            side_effect=lambda m, lane: "F" if lane == "actor" else "已核对"
+        )
+        c.wait = AsyncMock()
+        job = asyncio.create_task(c.run())
+        try:
+            c.update("看一下", True)
+            for i in range(3):
+                if i:
+                    c.takeover("鼠标")
+                for _ in range(100):
+                    await asyncio.sleep(0)
+                    if c.idle:
+                        break
+                self.assertTrue(c.idle)
+                if i < 2:
+                    c.request.assert_not_called()
+                    self.assertEqual(c.pending_handoff, "权限")
+            self.assertEqual(events.count("question"), 1)
+            self.assertEqual(events.count("answer"), 1)
+            self.assertEqual(events.count("handoff_cleared"), 1)
+            c.takeover("鼠标")
+            self.assertTrue(c.idle)
+            c.pending_handoff = "权限"
+            c.pause()
+            c.takeover("导航")
+            self.assertTrue(c.idle)
+            self.assertEqual(observe.await_count, 4)
+        finally:
+            job.cancel()
+            await asyncio.gather(job, return_exceptions=True)
+            await c.close()
+
     async def test_two_goals_no_launcher_or_listener_reset(self):
         events = []
         shot = SimpleNamespace(
