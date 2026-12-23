@@ -276,3 +276,46 @@ class SearchInputTests(unittest.IsolatedAsyncioTestCase):
                 d.v.edit_shortcut.assert_not_called()
             else:
                 d.v.edit_shortcut.assert_called_once_with("paste")
+
+
+class RowTests(unittest.IsolatedAsyncioTestCase):
+    def test_wide_rows_skip_private_and_absent_pixels(self):
+        from phonedive.native_android import wide_rows
+
+        image = Image.new("RGB", (400, 800))
+        rows = [
+            {"text": "名称（另一版）", "bounds": (30, 50, 300, 90)},
+            {"text": "账号12345678", "bounds": (30, 50, 300, 90)},
+            {"text": "下方内容", "bounds": (50, 400, 300, 450)},
+        ]
+        self.assertEqual(wide_rows(image, rows), ((1, "名称（另一版）", 412, 88),))
+        image.info["phonedive_hidden"] = True
+        self.assertEqual(wide_rows(image, rows), ())
+
+    async def test_reference_uses_same_tap_and_window_guard(self):
+        from unittest.mock import AsyncMock
+
+        from phonedive.native_android import Android, Observation, wide_rows
+
+        image = Image.new("RGB", (400, 800))
+        rows = [{"text": "查找想看的内容", "bounds": (40, 50, 320, 90)}]
+        shot = Observation(
+            Frame(1, 1, image, "a"),
+            rows,
+            "app",
+            (),
+            {},
+            wide_rows=wide_rows(image, rows),
+        )
+        d = Android(None, None)
+        d.capture = AsyncMock(return_value=Frame(2, 2, image, "b"))
+        d.touch = SimpleNamespace(human=False, gesture=AsyncMock(return_value=True))
+        sent = Mock()
+        for cmd in ["J 0", "J 2", "J 1\nB", "J 1 T", "J 1"]:
+            await d.act(shot, cmd, lambda: True, sent)
+        sent.assert_not_called()
+        self.assertEqual(d.last_rejection, "window")
+        d.capture.return_value = shot.frame
+        await d.act(shot, "J 1", lambda: True, sent)
+        sent.assert_called_once()
+        self.assertEqual(d.touch.gesture.await_args.args[1], (180, 70))

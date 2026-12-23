@@ -10,7 +10,7 @@ from .app_inventory import inventory
 from .duplex import Frame
 from .motion_guard import skip_control
 from .native_touch import Touch, on_target, point, stable_navigation, static_control
-from .speech_run import image_block, navigation_anchors
+from .speech_run import image_block, navigation_anchors, private_label
 from .vision import inspect_screen, vision_tool
 
 
@@ -26,6 +26,32 @@ class Observation:
     anchors: tuple
     image: dict | None
     private: bool = False
+    wide_rows: tuple = ()
+
+
+def wide_rows(image, rows):
+    """Screen-local references. No classification, hit-test or additional OCR."""
+    if "phonedive_hidden" in image.info or "phonedive_extract" in image.info:
+        return ()
+    result = []
+    w, h = image.size
+    for row in rows:
+        word = row["text"].strip()
+        if not word or private_label(word) or not row.get("bounds"):
+            continue
+        x, y, r, b = row["bounds"]
+        if 0 <= x < r <= w and r - x >= w / 4 and 0.047 * h < y < b < 0.15 * h:
+            result.append(
+                (
+                    len(result) + 1,
+                    word[:18],
+                    round(500 * (x + r) / w),
+                    round(500 * (y + b) / h),
+                )
+            )
+            if len(result) == 4:
+                break
+    return tuple(result)
 
 
 def permission_prompt(rows):
@@ -193,7 +219,12 @@ class Android:
         anchors = navigation_anchors(f.image, rows)
         pic = await asyncio.to_thread(image_block, f, rows)
         self.audit = Observation(
-            f, rows, self.names.get(package, package), anchors, pic
+            f,
+            rows,
+            self.names.get(package, package),
+            anchors,
+            pic,
+            wide_rows=wide_rows(f.image, rows),
         )
         return self.audit
 
@@ -237,6 +268,17 @@ class Android:
         if not line or "\n" in line:
             return "格式错误，请只给一个动作"
         op, _, rest = line.partition(" ")
+        if op == "J":
+            if (
+                shot.private
+                or not re.fullmatch(r"[1-4]", rest)
+                or int(rest) > len(shot.wide_rows)
+            ):
+                self.last_rejection = "row_reference"
+                return "当前画面无此编号，请看最新屏幕"
+            idx, _, x, y = shot.wide_rows[int(rest) - 1]
+            # Only the model selects the row. All regular checks apply to taps.
+            op, rest = "T", f"{x} {y} 顶部区域{idx}"
         if shot.private and op not in ("B", "H", "R", "A"):
             return "当前页面含私人表单，仅可离开页面或询问用户"
         pos = end = None
