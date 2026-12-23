@@ -46,6 +46,14 @@ RISK = re.compile(
 CANCEL = re.compile("取消|停止|先别|不要打开|等一下|暂停|算了|别买")
 
 
+def local_clock(stamp=None, *, seconds=True):
+    # Windows' C strftime can reject non-ASCII format literals. Keep the
+    # existing local timezone and Chinese display outside that locale codec.
+    parts = time.localtime(stamp)
+    clock = time.strftime("%H:%M:%S" if seconds else "%H:%M", parts)
+    return f"{parts.tm_mon:02d}月{parts.tm_mday:02d}日{clock}"
+
+
 def compact(text):
     return re.sub(r"[^一-龥A-Za-z0-9]", "", text).lower()
 
@@ -902,9 +910,7 @@ class Request:
         self.args, self.emit = args, emit
         self.text = self.guide = ""
         self.start_time = time.time()
-        self.started_at = time.strftime(
-            "%m月%d日%H:%M:%S", time.localtime(self.start_time)
-        )
+        self.started_at = local_clock(self.start_time)
         self.done = False
         self.changed = asyncio.Event()
         self.last_image = None
@@ -1325,7 +1331,7 @@ class Request:
             "任务开始于"
             + self.started_at
             + "，当前"
-            + time.strftime("%m月%d日%H:%M:%S")
+            + local_clock()
             + " 用户语音"
             + ("结束" if self.done else "补充中")
             + "："
@@ -1390,9 +1396,8 @@ class Request:
             )
             if limit:
                 digits = limit[1].translate(str.maketrans("一两二三四五六", "1223456"))
-                deadline = time.strftime(
-                    "%m月%d日%H:%M",
-                    time.localtime(self.start_time + 3600 * int(digits)),
+                deadline = local_clock(
+                    self.start_time + 3600 * int(digits), seconds=False
                 )
                 content.append(
                     text_block(

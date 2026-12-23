@@ -437,6 +437,7 @@ class NativeSessionTests(unittest.IsolatedAsyncioTestCase):
         await c.close()
 
     async def test_both_tracks_distinguish_old_and_fresh_unchanged_frames(self):
+        import math
         import time
 
         from PIL import Image
@@ -480,7 +481,10 @@ class NativeSessionTests(unittest.IsolatedAsyncioTestCase):
         await c.step()
         await c.plan
         c.update("关闭弹窗，继续查询", True)
-        shot.frame = Frame(2, time.monotonic(), im, "screen")
+        # This synthetic frame must be strictly newer even when Windows'
+        # monotonic clock has not advanced to its next coarse tick.
+        newer = math.nextafter(c.last_input[0], math.inf)
+        shot.frame = Frame(2, newer, im, "screen")
         c.last_plan = 0
         await c.step()
         await c.plan
@@ -490,7 +494,7 @@ class NativeSessionTests(unittest.IsolatedAsyncioTestCase):
             self.assertIn("点击 关闭", prompts[lane][2])
             self.assertIn("等待加载1次", prompts[lane][2])
             self.assertIn("0.0%", "".join(prompts[lane][2:]))
-        shot.frame = Frame(3, time.monotonic(), im, "new")
+        shot.frame = Frame(3, newer, im, "new")
         self.assertIn("窗口已变", c.feedback(shot, time.monotonic()))
         c.takeover("鼠标")
         self.assertEqual(c.feedback(shot, time.monotonic()), "")

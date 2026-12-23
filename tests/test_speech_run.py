@@ -20,6 +20,7 @@ from phonedive.speech_run import (
     final_review_ready,
     image_block,
     labeled_target,
+    local_clock,
     meaningful_update,
     navigation_anchors,
     numeric_evidence,
@@ -34,6 +35,23 @@ from phonedive.speech_run import (
 
 
 class ReplayTests(unittest.IsolatedAsyncioTestCase):
+    def test_local_clock_uses_only_ascii_strftime_formats(self):
+        import time
+        from unittest.mock import patch
+
+        stamp = time.mktime((2026, 12, 31, 23, 15, 7, 0, 0, -1))
+        original = time.strftime
+
+        def ascii_format(fmt, *args):
+            fmt.encode("ascii")  # Model the Windows 3.11 locale boundary.
+            return original(fmt, *args)
+
+        with patch("phonedive.speech_run.time.strftime", side_effect=ascii_format):
+            self.assertEqual(local_clock(stamp), "12月31日23:15:07")
+            self.assertEqual(local_clock(stamp, seconds=False), "12月31日23:15")
+            request = Request(SimpleNamespace(cart=None, terra=False), Mock())
+            self.assertIn("任务开始于", request.prompt(""))
+
     async def test_stop_with_new_requirements_cannot_claim_a_fresh_result(self):
         with TemporaryDirectory() as tmp:
             r = Request(SimpleNamespace(cart=0, out=Path(tmp)), Mock())
