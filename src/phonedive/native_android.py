@@ -147,13 +147,15 @@ def broad_motion(before, after):
 
 def sparse_loading(image):
     """Bounded scheduling hint only. Dense content and real controls win."""
-    from .readiness import placeholders
+    from .readiness import placeholders, transient_body
     from .runtime import grid
 
     reduced = grid(image)
     # Some transitions paint a solid white surface before even a skeleton
     # exists. Exclude system bars but keep the app header and editor.
     if reduced.crop((0, 14, 144, 271)).getextrema()[0] >= 240:
+        return True
+    if transient_body(reduced):
         return True
     sample = reduced.crop((0, 24, 144, 264))
     # A populated header may sit above a skeleton. Require a light

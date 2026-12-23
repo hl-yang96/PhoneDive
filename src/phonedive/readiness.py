@@ -109,3 +109,37 @@ def centered_progress(image):
             (0.66, 0.484, 0.75, 0.516),
         )
     )
+
+
+def transient_body(reduced):
+    """Loading cues in a 144x288 preview. Never classify an empty editor alone."""
+    body = reduced.crop((6, 40, 138, 240))
+    low, high = body.crop((0, 32, 132, 176)).getextrema()
+    if high < 225:
+        return False
+    if low < 190:
+        # Small centered mark with a separate caption, otherwise blank.
+        if sum(body.histogram()[235:]) < 0.96 * 132 * 200:
+            return False
+        ink = np.asarray(body) < 190
+        y, x = np.nonzero(ink)
+        if not (10 < len(y) and np.ptp(y) <= 32 and np.ptp(x) <= 52):
+            return False
+        if abs(x.max() + x.min() - 132) > 14 or abs(y.max() + y.min() - 200) > 38:
+            return False
+        lines = np.unique(y)
+        bands = np.split(lines, np.flatnonzero(np.diff(lines) > 2) + 1)
+        return len(bands) == 2 and len(bands[0]) >= 4 and len(bands[1]) >= 2
+
+    # Faint full-width skeletons can be painted on gray instead of white.
+    # Look for repeated wide bars relative to the local paper color.
+    if low < 200:
+        return False
+    pixels = np.asarray(body)[32:176].astype(np.int16)
+    shade = pixels.max(axis=1, keepdims=True) - pixels
+    lines = np.flatnonzero(((shade >= 7) & (shade <= 38)).sum(axis=1) >= 66)
+    if len(lines) < 10:
+        return False
+    runs = np.split(lines, np.flatnonzero(np.diff(lines) > 1) + 1)
+    starts = [int(run[0]) for run in runs if 2 <= len(run) <= 6]
+    return len(starts) >= 5 and all(6 <= gap <= 26 for gap in np.diff(starts))

@@ -800,3 +800,55 @@ class RowTests(unittest.IsolatedAsyncioTestCase):
 
         await run(False)
         await run(True)
+
+    def test_centered_progress_and_faint_lines_are_not_search_editors(self):
+        from phonedive.native_android import sparse_loading
+
+        editor = Image.new("L", (144, 288), 250)
+        ImageDraw.Draw(editor).rectangle((10, 16, 100, 22), fill=95)
+        self.assertFalse(sparse_loading(editor))
+        spinner = editor.copy()
+        draw = ImageDraw.Draw(spinner)
+        draw.ellipse((67, 132, 76, 141), outline=145)
+        self.assertFalse(sparse_loading(spinner))
+        draw.rectangle((56, 147, 86, 149), fill=160)
+        self.assertTrue(sparse_loading(spinner))
+        draw.rectangle((9, 93, 29, 101), fill=90)
+        self.assertFalse(sparse_loading(spinner))
+
+        sheet = Image.new("L", editor.size, 242)
+        draw = ImageDraw.Draw(sheet)
+        draw.rectangle((20, 33, 103, 48), fill=60)
+        for y in range(86, 167, 12):
+            draw.rectangle((12, y, 115, y + 2), fill=231)
+        self.assertTrue(sparse_loading(sheet))
+        draw.rectangle((20, 105, 78, 113), fill=105)
+        self.assertFalse(sparse_loading(sheet))
+
+    async def test_centered_load_rechecks_actual_focus_before_using_result(self):
+        import time
+        from unittest.mock import AsyncMock
+
+        from phonedive.native_android import Android, Handoff
+
+        d = Android(None, Mock())
+        d.tool = "test"
+        loading = Image.new("RGB", (144, 288), "white")
+        draw = ImageDraw.Draw(loading)
+        draw.ellipse((67, 132, 76, 141), outline="gray")
+        draw.rectangle((56, 147, 86, 149), fill="gray")
+        protected = Frame(
+            2,
+            2,
+            Image.new("RGB", loading.size, "blue"),
+            "com.android.permissioncontroller/.Dialog",
+        )
+        d.capture = AsyncMock(side_effect=[Frame(1, 1, loading, "app"), protected])
+        d.inspect = Mock(return_value=[])
+        d.loading_until = time.monotonic() + 0.9
+        d.v.latest.return_value = (2, 2, protected.image)
+        with self.assertRaises(Handoff):
+            await d.observe()
+        self.assertIsNone(d.audit)
+        d.inspect.assert_not_called()
+        self.assertEqual(d.capture.await_count, 2)
