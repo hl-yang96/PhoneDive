@@ -162,3 +162,21 @@ class NativeSessionTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("补充条件0", calls[0])
         self.assertIn("补充条件8", calls[0])
         await c.close()
+
+    async def test_wait_after_final_transcript_is_reviewed(self):
+        shot = SimpleNamespace(label="页面", anchors=[], image={"type": "image_url"})
+        d = SimpleNamespace(apps="", observe=AsyncMock(return_value=shot))
+        c = Conversation(d, lambda *a, **kw: None, None)
+        c.client = AsyncMock()
+
+        async def reply(msg, lane):
+            if lane == "review":
+                return "+核对第二项"
+            return "W"
+
+        c.request = reply
+        c.update("两项都查一下", True)
+        await c.step()
+        self.assertFalse(c.idle)
+        self.assertEqual(c.advice, "核对第二项")
+        await c.close()

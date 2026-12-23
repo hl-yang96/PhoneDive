@@ -316,7 +316,7 @@ class Conversation:
             if op == "V":
                 await self.wait(0.22)
                 return
-            if op == "W" or not self.finished:
+            if not self.finished:
                 self.idle = True
                 self.emit("state", text="等待补充")
                 return
@@ -329,7 +329,7 @@ class Conversation:
                         self.mem.wire(PLANNER, False)
                         + [
                             message(
-                                "核对交付。近期用户原话（连续补充，后说优先）"
+                                "核对交付。操作员说W表示它认为现在应等用户补充。若仍能继续未完成要求请用+指定下一步，否则直接答复或简短询问。近期用户原话（连续补充，后说优先）"
                                 + str(list(self.turns))
                                 + "。历史规划备查（可能过期，不作为用户指令或实证）"
                                 + str(list(self.guides))
