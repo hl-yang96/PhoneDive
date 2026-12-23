@@ -70,6 +70,47 @@ def inference(rows):
     } | {"all": group(list(sends))}
 
 
+def action_intervals(rows):
+    """Attribute only matched actor requests between adjacent dispatches.
+
+    An extra request may represent user speech, a load or a rejected gesture.
+    Do not interpret its entire interval as controller overhead.
+    """
+    positions = [i for i, e in enumerate(rows) if e["kind"] == "dispatch"]
+    single, multi = [], []
+    for a, b in pairwise(positions):
+        segment = rows[a + 1 : b]
+        sends = [e for e in segment if e["kind"] == "send" and e.get("lane") == "actor"]
+        key = rows[b].get("request")
+        if key is None or not any(e.get("request") == key for e in sends):
+            continue
+        start, end = rows[a]["t"], rows[b]["t"]
+        if len(sends) > 1:
+            multi.append(end - start)
+            continue
+        sent = sends[0]["t"]
+        prop = next(
+            (
+                e["t"]
+                for e in segment
+                if e["kind"] == "proposal" and e.get("request") == key
+            ),
+            None,
+        )
+        if prop is not None and start <= sent <= prop <= end:
+            single.append((end - start, sent - start, prop - sent, end - prop))
+    return {
+        "single_n": len(single),
+        "single_ms": ms([x[0] for x in single]),
+        "before_send_ms": ms([x[1] for x in single]),
+        "send_to_proposal_ms": ms([x[2] for x in single]),
+        "proposal_to_dispatch_ms": ms([x[3] for x in single]),
+        "multi_n": len(multi),
+        "multi_ms": ms(multi),
+        "unmatched_n": max(0, len(positions) - 1) - len(single) - len(multi),
+    }
+
+
 def profile(rows):
     starts = [i for i, e in enumerate(rows) if e["kind"] == "start"]
     if not starts:
@@ -111,6 +152,7 @@ def profile(rows):
                 "elapsed_ms": ms([events[-1]["t"] - t]) if stop is not None else None,
                 "dispatches": len(actions),
                 "gap_ms": ms(gaps),
+                "intervals": action_intervals(events),
                 "unchanged_asr_n": len(quiet),
                 "unchanged_asr_ms": ms(quiet),
                 "post_audio_n": len(post),

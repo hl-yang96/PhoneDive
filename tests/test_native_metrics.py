@@ -57,6 +57,36 @@ class NativeMetrics(unittest.TestCase):
         self.assertEqual(actor["reported"], 1)
         self.assertIsNone(case["inference"]["planner"]["proposal_ms"])
 
+    def test_interval_stages_ignore_planning_and_unmatched_proposals(self):
+        case = profile(
+            [
+                {"t": 0, "kind": "start"},
+                {"t": 1, "kind": "dispatch"},
+                {"t": 1.1, "kind": "send", "lane": "planner", "request": 1},
+                {"t": 1.2, "kind": "send", "lane": "actor", "request": 2},
+                {"t": 1.3, "kind": "proposal", "request": 1},
+                {"t": 2, "kind": "proposal", "request": 2},
+                {"t": 2.1, "kind": "dispatch", "request": 2},
+                {"t": 3, "kind": "send", "lane": "actor", "request": 3},
+                {"t": 4, "kind": "send", "lane": "actor", "request": 4},
+                {"t": 5, "kind": "dispatch", "request": 4},
+                {"t": 6, "kind": "dispatch", "request": 5},
+            ]
+        )[0]
+        self.assertEqual(
+            case["intervals"],
+            {
+                "single_n": 1,
+                "single_ms": 1100,
+                "before_send_ms": 200,
+                "send_to_proposal_ms": 800,
+                "proposal_to_dispatch_ms": 100,
+                "multi_n": 1,
+                "multi_ms": 2900,
+                "unmatched_n": 1,
+            },
+        )
+
     def test_parallel_usage_and_missing_receipts(self):
         data = profile(
             [
