@@ -80,3 +80,22 @@ class AstraTransportTest(unittest.IsolatedAsyncioTestCase):
         )
         self.c.complete_messages.assert_awaited_once_with(history, 2, max_tokens=350)
         self.assertNotIn("actor", self.c.parents)
+
+    async def test_review_borrows_idle_planner_only_for_matching_history(self):
+        await self.send(self.initial + [message("plan")], 1, "planner")
+        self.c.links["review"] = self.planner
+        history = [
+            {"role": "system", "content": "review"},
+            *self.initial[1:],
+            message("check"),
+        ]
+        body = await self.send(history, 2, "review")
+        self.assertEqual(body["previous_response_id"], "1")
+        self.assertIn("review", body["instructions"])
+        self.assertEqual(len(body["input"]), 1)
+        self.assertNotIn("planner", self.c.parents)
+        self.c.links.pop("review")
+        self.c.busy.add("planner")
+        result = await self.c.complete_lane(history, 3, "review", 100)
+        self.assertEqual(result, "fallback")
+        self.c.complete_messages.assert_awaited_once()

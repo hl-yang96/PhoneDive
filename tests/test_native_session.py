@@ -325,7 +325,7 @@ class NativeSessionTests(unittest.IsolatedAsyncioTestCase):
         def ids(messages):
             return [x["n"] for m in messages[1:] for x in m["content"][1:]]
 
-        self.assertEqual(ids(c.review_messages("F")), [2, 3, 4, 5])
+        self.assertEqual(ids(c.review_messages("F")), [5, 2, 3, 4])
         self.assertEqual(ids(c.mem.wire("fast", True)), [5])
         c.pause()
         self.assertFalse(c.evidence)

@@ -19,15 +19,24 @@ class AstraSession(LiveController):
         super().__init__(key, emit, engine=engine, fast=fast)
         self.links = {name: _Socket(key, emit) for name in ("actor", "planner")}
         self.parents = {}
+        self.busy = set()
 
     def preconnect(self):
         for link in self.links.values():
             link.preconnect()
 
     async def complete_lane(self, messages, serial, lane, max_tokens):
-        if lane not in self.links:
+        channel = "planner" if lane == "review" else lane
+        if channel not in self.links or channel in self.busy:
             return await self.complete_messages(messages, serial, max_tokens=max_tokens)
-        link = self.links[lane]
+        self.busy.add(channel)
+        try:
+            return await self._stream(messages, serial, lane, max_tokens, channel)
+        finally:
+            self.busy.discard(channel)
+
+    async def _stream(self, messages, serial, lane, max_tokens, channel):
+        link = self.links[channel]
         instructions = messages[0]["content"]
         snapshot = messages[1:]
         if lane == "planner":
@@ -37,14 +46,14 @@ class AstraSession(LiveController):
         instructions += (
             "\n历史助手输出只代表当时的提议，是否执行以操作回执和最新图为准。"
         )
-        previous = self.parents.get(lane)
+        previous = self.parents.get(channel)
         body = self.body([messages[0], *snapshot], max_tokens)
         body.pop("stream")
         body.update(type="response.create", instructions=instructions)
         if previous:
             parent, rules, prefix = previous
             if (
-                rules == instructions
+                (rules == instructions or lane == "review")
                 and len(snapshot) > len(prefix)
                 and snapshot[: len(prefix)] == prefix
             ):
@@ -68,12 +77,17 @@ class AstraSession(LiveController):
                     text = "".join(parts).strip()
                     if not text or info.get("status") != "completed":
                         raise RuntimeError("Incomplete Astra response")
-                    self.parents[lane] = (info["id"], instructions, snapshot)
+                    if lane == "review":
+                        # A review includes extra archived frames and may say
+                        # "continue". Never treat those frames as the live tail.
+                        self.parents.pop(channel, None)
+                    else:
+                        self.parents[channel] = (info["id"], instructions, snapshot)
                     return text
                 elif kind in ("error", "response.failed", "response.incomplete"):
                     raise RuntimeError("Astra response interrupted")
         except asyncio.CancelledError:
-            self.parents.pop(lane, None)
+            self.parents.pop(channel, None)
             await link.reset()
             raise
         except (
@@ -84,7 +98,7 @@ class AstraSession(LiveController):
             KeyError,
             RuntimeError,
         ) as exc:
-            self.parents.pop(lane, None)
+            self.parents.pop(channel, None)
             await link.reset()
             self.emit(
                 "api_socket_failure",

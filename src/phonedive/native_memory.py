@@ -14,10 +14,10 @@ def message(value, *images):
     return {"role": "user", "content": [text(value), *images]}
 
 
-def weight(entry):
+def weight(entry, image_cost=1500):
     # Local guard, not a tokenizer. Reserve for image patches and message framing.
     blocks = entry["content"]
-    return 32 + len(blocks[0]["text"].encode()) + 1500 * (len(blocks) - 1)
+    return 32 + len(blocks[0]["text"].encode()) + image_cost * (len(blocks) - 1)
 
 
 def tail(entries, budget):
@@ -38,7 +38,8 @@ class Journal:
     reserve = 64_000
     keep = 10_000
 
-    def __init__(self, compact=True, emit=None):
+    def __init__(self, compact=True, emit=None, *, image_cost=1500):
+        self.image_cost = image_cost
         self.emit = emit
         self.log = []
         self.epoch = self.offset = self.measured = 0
@@ -81,7 +82,7 @@ class Journal:
     def maintain(self, request, *, boundary=False):
         if not self.limit or len(self.log) < 2:
             return
-        size = sum(map(weight, self.log))
+        size = sum(weight(m, self.image_cost) for m in self.log)
         if size > self.reserve or self.measured >= 80_000:
             # A hung provider must not make both foreground lanes grow forever.
             # Keep explicit requirements, never pass an incomplete summary as fact.
@@ -108,7 +109,12 @@ class Journal:
         # independently running summarizer and avoid rotating on every pause.
         if boundary and size >= 9_000:
             cut = tail(self.log, 4_000)
-        elif self.measured >= self.high or size >= 48_000 or len(self.log) >= 120:
+        elif (
+            self.measured >= self.high
+            or (not self.measured and size >= 48_000)
+            or size >= 53_000
+            or len(self.log) >= 120
+        ):
             cut = tail(self.log, self.keep) or len(self.log) // 2
         else:
             return
