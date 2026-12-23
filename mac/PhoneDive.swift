@@ -132,6 +132,7 @@ final class Session: ObservableObject {
   @Published var cachedInputs = 0
   @Published var totalInputs = 0
   private var actorRequest: Int?
+  private var drainingActors = Set<Int>()
   @Published var history: [Line] = []
   @Published var input = ""
   @Published var aspect: CGFloat = 0.45
@@ -276,6 +277,7 @@ final class Session: ObservableObject {
       cachedInputs = 0
       totalInputs = 0
       actorRequest = nil
+      drainingActors.removeAll()
       notes = ""
       transcript = ""
       answer = ""
@@ -290,9 +292,15 @@ final class Session: ObservableObject {
       device = "等待连接"
     case "send":
       if m["lane"] as? String == "actor" { actorRequest = m["request"] as? Int }
+    case "actor_ready":
+      if let id = m["request"] as? Int { drainingActors.insert(id) }
+    case "actor_tail_done":
+      if let id = m["request"] as? Int { drainingActors.remove(id) }
     case "openai_usage", "flash_usage":
-      if let count = m["tokens"] as? Int, let id = m["request"] as? Int, id == actorRequest {
-        lastContext = count
+      if let count = m["tokens"] as? Int, let id = m["request"] as? Int,
+        id == actorRequest || drainingActors.contains(id)
+      {
+        if id == actorRequest { lastContext = count }
         if let cached = m["cached"] as? Int {
           cachedInputs += cached
           totalInputs += count
@@ -472,7 +480,7 @@ struct Studio: View {
         )
         .textSelection(.enabled)
       }.id(s.answer)
-        .frame(maxHeight: expandedResult ? .infinity : (s.running ? 63 : 214))
+        .frame(maxHeight: expandedResult ? .infinity : (s.running ? 63 : 380))
         .fixedSize(horizontal: false, vertical: !expandedResult)
     }.padding(16)
       .background(accent.opacity(s.running ? 0.015 : 0.065), in: RoundedRectangle(cornerRadius: 18))
@@ -613,7 +621,7 @@ struct Studio: View {
           }.font(.callout).tint(blue)
         }
         if !expandedResult || s.answer.isEmpty {
-          timeline.frame(maxHeight: .infinity)
+          timeline.frame(minHeight: 82, maxHeight: .infinity)
         }
         if s.lastContext > 0 {
           HStack(spacing: 12) {
