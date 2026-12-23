@@ -1,3 +1,4 @@
+import asyncio
 import unittest
 from unittest.mock import AsyncMock, patch
 
@@ -142,3 +143,93 @@ class AstraTransportTest(unittest.IsolatedAsyncioTestCase):
         )
         self.c.complete_messages.assert_awaited_once_with(history, 3, max_tokens=350)
         self.assertEqual(self.c.parents["planner"], parent)
+
+    async def test_early_command_drains_usage_and_reuses_only_completed_parent(self):
+        from phonedive.native_session import Conversation
+
+        c = Conversation(None, lambda *a, **k: None, None, engine="terra", delta=True)
+        self.c.early = True
+        c.client = self.c
+        self.c.emit = c.provider
+        events = asyncio.Queue()
+        self.actor.receive.side_effect = events.get
+        for delta in ("T 123", " 345 名称", ";"):
+            events.put_nowait({"type": "response.output_text.delta", "delta": delta})
+        reply = await asyncio.wait_for(c.request(self.initial, "actor"), 1)
+        self.assertEqual(reply, "T 123 345 名称;")
+        self.assertEqual(c.draining, {1})
+        self.assertNotIn("actor", self.c.parents)
+        task = asyncio.create_task(c.request(self.initial + [message("new")], "actor"))
+        await asyncio.sleep(0)
+        self.assertEqual(self.actor.send.await_count, 1)
+        events.put_nowait(
+            {
+                "type": "response.completed",
+                "response": {
+                    "status": "completed",
+                    "id": "p1",
+                    "usage": {"input_tokens": 24501},
+                },
+            }
+        )
+        events.put_nowait({"type": "response.output_text.delta", "delta": "W"})
+        events.put_nowait(
+            {
+                "type": "response.completed",
+                "response": {"status": "completed", "id": "p2"},
+            }
+        )
+        self.assertEqual(await asyncio.wait_for(task, 1), "W")
+        self.assertEqual(
+            self.actor.send.await_args.args[0]["previous_response_id"], "p1"
+        )
+        self.assertEqual(c.mem.measured, 24501)
+        self.assertFalse(c.draining or c.epochs)
+
+    async def test_lost_or_extra_command_tail_does_not_repeat_or_continue(self):
+        self.c.early = True
+        for bad in (
+            OSError(),
+            {"type": "response.output_text.delta", "delta": "T 3 4 second;"},
+        ):
+            self.actor.receive.side_effect = [
+                {"type": "response.output_text.delta", "delta": "B;"},
+                bad,
+                {
+                    "type": "response.completed",
+                    "response": {"status": "completed", "id": "bad"},
+                },
+            ]
+            self.assertEqual(
+                await self.c.complete_lane(self.initial, 1, "actor", 100), "B;"
+            )
+            await self.c.tail
+            self.assertNotIn("actor", self.c.parents)
+        self.assertEqual(self.actor.reset.await_count, 2)
+        self.c.complete_messages.assert_not_awaited()
+
+    async def test_unterminated_or_free_text_is_not_an_early_action(self):
+        self.c.early = True
+        for line in ("T 123 22", "T 12;", "F 核实;", "I hello;", "D 10 20 详情;"):
+            self.actor.receive.side_effect = [
+                {"type": "response.output_text.delta", "delta": line},
+                {"type": "response.failed"},
+            ]
+            with self.assertRaises(RuntimeError):
+                await self.c.complete_lane(self.initial, 1, "actor", 100)
+            self.assertIsNone(self.c.tail)
+        self.c.complete_messages.assert_not_awaited()
+
+    async def test_multiple_proposals_in_single_delta_are_rejected(self):
+        self.c.early = True
+        self.actor.receive.side_effect = [
+            {"type": "response.output_text.delta", "delta": "T 12 14 选项; B;"},
+            {
+                "type": "response.completed",
+                "response": {"status": "completed", "id": "x"},
+            },
+        ]
+        with self.assertRaisesRegex(RuntimeError, "Multiple proposals"):
+            await self.c.complete_lane(self.initial, 1, "actor", 100)
+        self.assertIsNone(self.c.tail)
+        self.c.complete_messages.assert_not_awaited()

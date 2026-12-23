@@ -1,11 +1,20 @@
 """Optional Astra Responses transport for the native Android conversation."""
 
 import asyncio
+import re
 
 from websockets.exceptions import WebSocketException
 
 from .continuation import _Socket
 from .gpt_live import LiveController
+
+# Only the terminated, single-action grammar is eligible. Text entry and
+# confirmation remain on the complete-response path.
+_ACTION = re.compile(
+    r"(?:[BNPHRKVWF]|J [1-4]|A [^;；\r\n]{1,80}|"
+    r"T [0-9]{1,4} [0-9]{1,4} [^;；\r\n]{1,80}|"
+    r"S [0-9]{1,4}(?: [0-9]{1,4}){3})[;；]"
+)
 
 
 class AstraSession(LiveController):
@@ -22,12 +31,17 @@ class AstraSession(LiveController):
         }
         self.parents = {}
         self.busy = set()
+        self.early = engine == "terra"
+        self.tail = None
 
     def preconnect(self):
         for link in self.links.values():
             link.preconnect()
 
     async def complete_lane(self, messages, serial, lane, max_tokens):
+        if lane == "actor" and self.tail:
+            # Only the tail reads the socket until the stream is closed.
+            await asyncio.shield(self.tail)
         channel = "planner" if lane == "review" else lane
         if lane == "review" and channel in self.busy:
             # The planner can still be decoding. Start a full, independent
@@ -78,12 +92,30 @@ class AstraSession(LiveController):
                     if not parts:
                         self.emit("openai_first_delta", request=serial)
                     parts.append(event["delta"])
+                    if (
+                        lane == "actor"
+                        and self.early
+                        and event["delta"].rstrip().endswith((";", "；"))
+                    ):
+                        line = "".join(parts).strip()
+                        if _ACTION.fullmatch(line):
+                            self.emit("actor_ready", request=serial)
+                            self.tail = asyncio.create_task(
+                                self._drain(link, serial, instructions, snapshot, line)
+                            )
+                            return line
                 elif kind == "response.completed":
                     info = event["response"]
                     self.record_usage(info, serial)
                     text = "".join(parts).strip()
                     if not text or info.get("status") != "completed":
                         raise RuntimeError("Incomplete Astra response")
+                    if (
+                        lane == "actor"
+                        and self.early
+                        and re.search(r"[;；]\s*[A-Z](?:\s|[;；]|$)", text)
+                    ):
+                        raise RuntimeError("Multiple proposals")
                     if lane == "review":
                         # A review includes extra archived frames and may say
                         # "continue". Never treat those frames as the live tail.
@@ -118,7 +150,47 @@ class AstraSession(LiveController):
                 raise
             return await self.complete_messages(messages, serial, max_tokens=max_tokens)
 
+    async def _drain(self, link, serial, instructions, snapshot, line):
+        """Account for an issued proposal once. Never retry it on tail failure."""
+        self.parents.pop("actor", None)
+        try:
+            await asyncio.wait_for(
+                self._finish_actor(link, serial, instructions, snapshot, line), 2
+            )
+        except asyncio.CancelledError:
+            await link.reset()
+            raise
+        except Exception as exc:  # noqa: BLE001 - no replay after an early command
+            await link.reset()
+            self.emit("actor_tail_error", request=serial, error=type(exc).__name__)
+        finally:
+            self.emit("actor_tail_done", request=serial)
+            self.tail = None
+
+    async def _finish_actor(self, link, serial, instructions, snapshot, line):
+        extra = False
+        while True:
+            event = await link.receive()
+            kind = event["type"]
+            if kind == "response.output_text.delta":
+                extra |= bool(event.get("delta", "").strip())
+            elif kind == "response.output_text.done":
+                extra |= event.get("text", line).strip() != line
+            elif kind == "response.completed":
+                info = event["response"]
+                self.record_usage(info, serial)
+                if extra or info.get("status") != "completed":
+                    raise RuntimeError("Invalid command tail")
+                self.parents["actor"] = (info["id"], instructions, snapshot)
+                return
+            elif kind in ("error", "response.failed", "response.incomplete"):
+                raise RuntimeError("Command tail interrupted")
+
     async def close(self):
+        if self.tail:
+            self.tail.cancel()
+            await asyncio.gather(self.tail, return_exceptions=True)
+            self.tail = None
         self.parents.clear()
         await asyncio.gather(*(link.close() for link in self.links.values()))
         await super().close()
