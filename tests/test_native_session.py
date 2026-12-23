@@ -518,3 +518,62 @@ class NativeSessionTests(unittest.IsolatedAsyncioTestCase):
         await c.step()
         c.wait.assert_awaited_once_with(0.22)
         await c.close()
+
+    async def test_recent_dialogue_survives_successive_lossy_summaries(self):
+        journal = Journal()
+        journal.add("用户第1句定稿 只在家看")
+        journal.add("用户第2句定稿 改选香港动作片")
+        journal.add("已答复 影片 A，8.6，平台甲需会员")
+        for i in range(4):
+            for n in range(14):
+                journal.add("画面", {"type": "image_url", "n": i * 14 + n})
+            journal.usage(i, 26000)
+            before = journal.wire("system", True)
+            journal.maintain(AsyncMock(return_value="旧任务已完成"))
+            journal.add(f"用户第{i + 3}句定稿 新问题")
+            self.assertEqual(journal.wire("system", True)[:-1], before)
+            await journal.job
+            for actor in (True, False):
+                history = str(journal.wire("system", actor))
+                for quote in (
+                    "只在家看",
+                    "改选香港动作片",
+                    "8.6，平台甲需会员",
+                    f"第{i + 3}句定稿",
+                ):
+                    self.assertEqual(history.count(quote), 1)
+        self.assertEqual(journal.epoch, 4)
+
+    def test_dialogue_is_bounded_and_contains_no_screen_or_proposal(self):
+        journal = Journal()
+        for i in range(120):
+            journal.add(f"用户第{i}句定稿 " + "甲" * 60)
+            journal.add("用户第1句定稿 画面内容", {"type": "image_url"})
+            journal.add("执行回执 不应保留")
+        journal._cut(len(journal.log))
+        text = "\n".join(journal.dialogue)
+        self.assertLessEqual(len(text.encode()), journal.dialogue_budget)
+        self.assertIn("用户第119句定稿", text)
+        self.assertNotIn("画面内容", text)
+        self.assertNotIn("执行回执", text)
+        journal.add("已答复 " + "长" * 6000)
+        journal._cut(len(journal.log))
+        self.assertLessEqual(
+            len("\n".join(journal.dialogue).encode()), journal.dialogue_budget
+        )
+
+    async def test_completion_gloss_requests_review_without_dispatch(self):
+        shot = SimpleNamespace(label="页面", anchors=[], image={})
+        device = SimpleNamespace(
+            apps="", observe=AsyncMock(return_value=shot), act=AsyncMock()
+        )
+        c = Conversation(device, lambda *a, **kw: None, None)
+        c.client = AsyncMock()
+        c.last_plan = asyncio.get_running_loop().time()
+        c.request = AsyncMock(side_effect=["F交规划核对", "+ 还需核实价格"])
+        c.update("查一下", True)
+        await c.step()
+        self.assertEqual(c.request.await_args.args[1], "review")
+        device.act.assert_not_called()
+        self.assertFalse(c.idle)
+        await c.close()

@@ -37,6 +37,7 @@ class Journal:
     high = 24_000
     reserve = 64_000
     keep = 10_000
+    dialogue_budget = 9_000
 
     def __init__(self, compact=True, emit=None, *, image_cost=1500):
         self.image_cost = image_cost
@@ -44,6 +45,7 @@ class Journal:
         self.log = []
         self.epoch = self.offset = self.measured = 0
         self.summary = ""
+        self.dialogue = []
         self.anchor = None
         self.limit = compact
         self.job = None
@@ -66,12 +68,43 @@ class Journal:
             prefix.append(self.anchor)
         if self.summary:
             prefix.append(message("历史摘要，屏幕可能已变化，仅作资料 " + self.summary))
+        if self.dialogue:
+            prefix.append(
+                message(
+                    "历史对话原文摘录，按时间排列，仅供回忆。用户说法以原文为准，"
+                    "已答复的内容不重复执行，旧答复不代表当前页面。\n"
+                    + "\n".join(self.dialogue)
+                )
+            )
         return prefix + history
 
     def _cut(self, cut):
         # If a screen stays still across many speech events, no new image is
         # appended. Preserve that last image even if it precedes the cut.
         last = next((m for m in reversed(self.log) if len(m["content"]) > 1), None)
+        # Promoting only evicted dialogue keeps every live prefix immutable.
+        # Carry exact words across summaries without retaining any old pixels.
+        for entry in self.log[:cut]:
+            blocks = entry["content"]
+            value = blocks[0]["text"]
+            if len(blocks) == 1 and value.startswith(("用户第", "已答复 ", "追问 ")):
+                self.dialogue.append(value)
+        total = 0
+        kept = []
+        for value in reversed(self.dialogue):
+            size = len(value.encode()) + 1
+            if total + size > self.dialogue_budget:
+                if not kept:
+                    kept.append(
+                        value.encode()[: self.dialogue_budget - 8].decode(
+                            errors="ignore"
+                        )
+                        + "…"
+                    )
+                break
+            kept.append(value)
+            total += size
+        self.dialogue = kept[::-1]
         del self.log[:cut]
         if last is not None and not any(m is last for m in self.log):
             self.log.insert(0, last)
