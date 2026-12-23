@@ -3,6 +3,7 @@
 import asyncio
 import os
 import re
+import threading
 import time
 from dataclasses import dataclass
 
@@ -194,6 +195,45 @@ class Android:
         self.audit = None
         self.tap_region = None
         self.loading_until = 0
+        self.closed = False
+
+    def close(self):
+        self.closed = True
+        self.touch.interrupt()
+
+    async def effect(self, fresh, operation, *args, started=None):
+        """Revoke queued mutations before the worker enters the transport.
+
+        Once entered, an ADB process or a socket write may already reach the
+        device. Do not hold a lock across that I/O or delay manual takeover.
+        """
+        token = self.touch.generation
+        cancelled = threading.Event()
+        loop = asyncio.get_running_loop()
+        task = asyncio.current_task()
+
+        def execute():
+            if (
+                cancelled.is_set()
+                or task.cancelled()
+                or getattr(task, "cancelling", lambda: 0)()
+                or self.closed
+                or token != self.touch.generation
+                or self.touch.human
+                or time.monotonic() < self.human_until
+                or not fresh()
+            ):
+                return False
+            if started is not None:
+                loop.call_soon_threadsafe(started)
+            operation(*args)
+            return True
+
+        try:
+            return await asyncio.to_thread(execute)
+        except asyncio.CancelledError:
+            cancelled.set()
+            raise
 
     def load(self):
         self.tool = vision_tool()
@@ -258,7 +298,7 @@ class Android:
         )
 
     async def observe(self):
-        if self.touch.human or time.monotonic() < self.human_until or not self.tool:
+        if self.closed or self.touch.human or time.monotonic() < self.human_until or not self.tool:
             return
         f = await self.capture()
         if not f:
@@ -434,6 +474,9 @@ class Android:
     async def act(self, shot, line, fresh, sent):
         self.last_rejection = None
         self.tap_region = None
+        if self.closed:
+            self.last_rejection = "closed"
+            return "连接已关闭，未执行。"
         old = shot.frame
         size = old.image.size
         if not line or "\n" in line:
@@ -600,8 +643,8 @@ class Android:
             return reject("takeover")
         if op == "A":
             # package came from the on-device launcher inventory, never model text.
-            sent(label)
-            await asyncio.to_thread(
+            applied = await self.effect(
+                fresh,
                 self.p.adb,
                 "shell",
                 "am",
@@ -614,9 +657,13 @@ class Android:
                 "0x10200000",
                 "-n",
                 component,
+                started=lambda: sent(label),
             )
+            if not applied:
+                return reject("closed" if self.closed else "takeover")
         elif op == "I":
-            await asyncio.to_thread(self.v.clipboard, rest)
+            if not await self.effect(fresh, self.v.clipboard, rest):
+                return reject("closed" if self.closed else "takeover")
             if hidden:
                 latest = await asyncio.to_thread(
                     self.p.adb, "shell", "dumpsys", "input_method"

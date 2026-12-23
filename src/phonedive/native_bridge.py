@@ -239,7 +239,7 @@ class Bridge:
         finally:
             self.conversation = self.device = None
             with contextlib.suppress(OSError):
-                d.touch.interrupt()
+                d.close()
             jobs = [j for j in (actor, self.voice, prepare) if j]
             for j in jobs:
                 j.cancel()
