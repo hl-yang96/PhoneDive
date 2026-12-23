@@ -110,7 +110,7 @@ class Journal:
 
 
 class Conversation:
-    def __init__(self, device, emit, key, *, compact=True):
+    def __init__(self, device, emit, key, *, compact=True, gpt_live=False):
         self.device = device
         self.emit = emit
         self.mem = Journal(compact, emit)
@@ -127,6 +127,7 @@ class Conversation:
         self.plan = self.review = None
         self.request_id = 0
         self.client = None
+        self.gpt_live = gpt_live
         self.configure(key)
         self.advice_rev = 0
         self.last_plan = 0
@@ -137,6 +138,11 @@ class Conversation:
 
     def configure(self, key):
         if self.client or not key:
+            return
+        if self.gpt_live:
+            from .gpt_live import LiveController
+
+            self.client = LiveController(key, self.provider)
             return
         self.client = Flash("https://api.deepseek.com", key, DEEPSEEK, self.provider)
 
@@ -325,7 +331,7 @@ class Conversation:
 
     async def step(self):
         if not self.client:
-            self.emit("error", text="请配置 DeepSeek 密钥")
+            self.emit("error", text="请配置所选模型密钥")
             self.idle = True
             return
         gen = self.generation

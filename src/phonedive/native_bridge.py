@@ -64,12 +64,18 @@ class Bridge:
         self.stop = asyncio.Event()
         self.key = os.environ.pop("DEEPSEEK_API_KEY", "")
         self.audio_key = os.environ.pop("DASHSCOPE_API_KEY", "")
+        self.gpt_live = os.environ.get("PHONEDIVE_ENGINE") == "gpt-live"
+        if self.gpt_live:
+            from .gpt_live import api_key
+
+            self.key = self.audio_key = api_key()
         self.ready = False
 
     async def command(self, msg):
         kind = msg["kind"]
         if kind == "setup":
-            self.key = msg.get("key") or self.key
+            if not self.gpt_live:
+                self.key = msg.get("key") or self.key
             if self.key and self.conversation:
                 self.conversation.configure(self.key)
                 emit("configured")
@@ -115,6 +121,10 @@ class Bridge:
             return
 
         def source():
+            if self.gpt_live:
+                from .gpt_live import LiveVoice
+
+                return LiveVoice(self.key, emit)
             from .cloud_voice import BailianVoice
 
             return BailianVoice(key=self.audio_key)
@@ -140,7 +150,7 @@ class Bridge:
     async def connected(self, phone, v):
         d = Android(phone, v)
         self.device = d
-        c = Conversation(d, emit, self.key)
+        c = Conversation(d, emit, self.key, gpt_live=self.gpt_live)
         self.conversation = c
         actor = asyncio.create_task(c.run())
         prepare = asyncio.create_task(asyncio.to_thread(d.load))
@@ -212,7 +222,7 @@ class Bridge:
 
 async def main():
     bridge = Bridge()
-    if not bridge.audio_key:
+    if not bridge.gpt_live and not bridge.audio_key:
         path = Path.home() / ".bailian/config.json"
         with contextlib.suppress(OSError, ValueError, KeyError):
             bridge.audio_key = json.loads(path.read_text())["api_key"]
