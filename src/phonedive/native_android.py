@@ -142,11 +142,13 @@ def sparse_loading(image):
     if reduced.crop((0, 14, 144, 271)).getextrema()[0] >= 240:
         return True
     sample = reduced.crop((0, 24, 144, 264))
-    if sum(sample.histogram()[:164]) > sample.width * sample.height * 0.0025:
-        # A populated header may sit above a skeleton. Require a light
-        # body with no glyphs and a positive bar-pattern match.
-        if reduced.crop((5, 89, 139, 251)).getextrema()[0] < 185:
-            return False
+    # A populated header may sit above a skeleton. Require a light
+    # body with no glyphs and a positive bar-pattern match.
+    if (
+        sum(sample.histogram()[:164]) > sample.width * sample.height * 0.0025
+        and reduced.crop((5, 89, 139, 251)).getextrema()[0] < 185
+    ):
+        return False
     return placeholders(image)
 
 
