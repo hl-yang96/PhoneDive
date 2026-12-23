@@ -14,6 +14,7 @@ from pathlib import Path
 
 from .device import Phone, server
 from . import onboarding as setup
+from .audio_meter import AudioLevelFeed, WINDOW_SECONDS
 from .native_android import Android
 from .native_session import Conversation
 from .video import Video
@@ -80,6 +81,8 @@ class Bridge:
         self.key_pending = False
         self.setup_text = ""
         self.voice_installed = importlib.util.find_spec("sounddevice") is not None
+        self.audio_generation = 0
+        self.audio_feed = None
         self.ready = False
 
     def set_engine(self, engine):
@@ -122,6 +125,7 @@ class Bridge:
                     self.conversation.pause()
                     self.device.touch.interrupt()
                     self.mic = False
+                    self.reset_audio()
                     if self.voice:
                         self.voice.cancel()
                     self.reconfigure.set()
@@ -155,6 +159,7 @@ class Bridge:
         self.set_engine("codex" if source == "codex" else engine if source == "openai" else None)
         if changed:
             self.mic = False
+            self.reset_audio()
             if self.conversation:
                 self.conversation.pause()
                 self.device.touch.interrupt()
@@ -200,6 +205,33 @@ class Bridge:
             # connections and the phone lease without attempting a reconnect.
             self.stop.set()
 
+    def reset_audio(self):
+        self.audio_generation += 1
+        if self.audio_feed is not None:
+            self.audio_feed.close()
+        self.audio_feed = None
+        self.publish("audio_level", levels=[], ready=False, generation=self.audio_generation)
+
+    def new_audio_feed(self):
+        self.reset_audio()
+        feed = AudioLevelFeed()
+        self.audio_feed = feed
+        return feed
+
+    def publish_audio(self):
+        feed = self.audio_feed
+        if feed is None or not self.mic or self.stop.is_set():
+            return
+        generation = self.audio_generation
+        ready, levels, changed = feed.take()
+        if (levels or changed) and feed is self.audio_feed and generation == self.audio_generation:
+            self.publish("audio_level", levels=levels, ready=ready, generation=generation)
+
+    async def audio_events(self):
+        while not self.stop.is_set():
+            self.publish_audio()
+            await asyncio.sleep(WINDOW_SECONDS)
+
     async def command(self, msg):
         if self.stop.is_set():
             return
@@ -234,6 +266,7 @@ class Bridge:
         c = self.conversation
         if kind in ("end", "close"):
             self.mic = False
+            self.reset_audio()
             if self.voice:
                 self.voice.cancel()
             if c:
@@ -297,10 +330,10 @@ class Bridge:
             if self.gpt_live:
                 from .gpt_live import LiveVoice
 
-                return LiveVoice(self.key, self.publish)
+                return LiveVoice(self.key, self.publish, meter=self.new_audio_feed())
             from .cloud_voice import BailianVoice
 
-            return BailianVoice(key=self.audio_key)
+            return BailianVoice(key=self.audio_key, meter=self.new_audio_feed())
 
         self.voice = asyncio.create_task(self.conversation.listen(source))
 
@@ -308,7 +341,10 @@ class Bridge:
         while not self.stop.is_set():
             self.publish("video", on=True)
             try:
-                await c.stream(voice=self.mic)
+                if self.mic:
+                    await c.stream(voice=True, meter=self.new_audio_feed())
+                else:
+                    await c.stream(voice=False)
             except Exception as exc:  # noqa: BLE001 - reconnect only while the user is listening
                 self.publish(
                     "error", text="Live 视频连接中断", reason=type(exc).__name__
@@ -382,6 +418,7 @@ class Bridge:
                 await asyncio.sleep(0.032)
         finally:
             self.conversation = self.device = None
+            self.reset_audio()
             with contextlib.suppress(OSError):
                 d.close()
             jobs = [j for j in (actor, self.voice, prepare) if j]
@@ -398,6 +435,7 @@ class Bridge:
                 await asyncio.shield(self.request_setup_refresh())
                 await asyncio.sleep(10)
         checks = asyncio.create_task(diagnostics())
+        audio = asyncio.create_task(self.audio_events())
         try:
             while not self.stop.is_set():
                 if not self.ready:
@@ -439,7 +477,8 @@ class Bridge:
                     self.status()
                     await asyncio.sleep(1)
         finally:
-            jobs = [j for j in (commands, checks, self.login_task, self.refresh_task) if j]
+            self.reset_audio()
+            jobs = [j for j in (commands, checks, audio, self.login_task, self.refresh_task) if j]
             for j in jobs:
                 j.cancel()
             await asyncio.gather(*jobs, return_exceptions=True)

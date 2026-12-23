@@ -217,7 +217,8 @@ def mic_blocks(cancel, finish):
 
 
 class Voice:
-    def __init__(self, folder=CACHE / MODEL):
+    def __init__(self, folder=CACHE / MODEL, *, meter=None):
+        self.meter = meter
         import sherpa_onnx
 
         self.engine = sherpa_onnx.OnlineRecognizer.from_transducer(
@@ -265,7 +266,16 @@ class Voice:
                 with self.lock:
                     if cancel.is_set():
                         return
-                    blocks = mic_blocks(cancel, finish)
+                    raw = mic_blocks(cancel, finish)
+                    def measured():
+                        try:
+                            for chunk in raw:
+                                if self.meter is not None:
+                                    self.meter.push(chunk)
+                                yield chunk
+                        finally:
+                            raw.close()
+                    blocks = measured()
                     try:
                         if live:
                             from .live_voice import decode_live
@@ -283,6 +293,8 @@ class Voice:
                             out.put_nowait(event)
                     finally:
                         blocks.close()
+                        if self.meter is not None:
+                            self.meter.close()
             except Exception:  # noqa: BLE001 - native audio failures may contain device names
                 cancel.set()
 
@@ -302,6 +314,8 @@ class Voice:
                     break
         finally:
             cancel.set()
+            if self.meter is not None:
+                self.meter.close()
             await asyncio.to_thread(thread.join, 1)
 
 

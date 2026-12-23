@@ -13,6 +13,7 @@ from websockets.asyncio.client import connect
 from websockets.exceptions import WebSocketException
 
 from .voice import RATE, mic_blocks, wav_blocks
+from .audio_meter import meter_scope
 
 URL = "wss://dashscope.aliyuncs.com/api-ws/v1/inference"
 MODEL = "qwen-audio-3.0-asr-flash-streaming"
@@ -46,7 +47,8 @@ class Transcript:
 
 
 class BailianVoice:
-    def __init__(self, *, key=None):
+    def __init__(self, *, key=None, meter=None):
+        self.meter = meter
         self.key = (key or os.environ.get("DASHSCOPE_API_KEY", "")).strip()
         if not self.key:
             raise RuntimeError("Set DASHSCOPE_API_KEY to enable cloud transcription")
@@ -54,6 +56,7 @@ class BailianVoice:
     async def listen(self, finish, held=False, *, live=False, wav=None):
         try:
             async with (
+                meter_scope(self.meter),
                 connect(
                     URL,
                     additional_headers={"Authorization": "Bearer " + self.key},
@@ -131,6 +134,8 @@ class BailianVoice:
                         )
                     if stop.is_set() or finish.is_set():
                         break
+                    if self.meter is not None:
+                        self.meter.push(data)
                     await ws.send(
                         np.clip(data * 32768, -32768, 32767).astype("<i2").tobytes()
                     )
@@ -139,6 +144,8 @@ class BailianVoice:
                 await ws.send(message("finish-task"))
             finally:
                 cancel.set()
+                if self.meter is not None:
+                    self.meter.close()
                 if not blocks.gi_running:
                     blocks.close()
 

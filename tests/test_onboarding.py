@@ -215,13 +215,16 @@ class BridgeSetupTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_missing_projection_component_gives_setup_action_before_lease(self):
         self.b.ready = True
+        original_sleep = asyncio.sleep
+        async def tick(_):
+            await original_sleep(0)
         async def commands():
             await self.b.stop.wait()
         self.b.commands = commands
         def missing():
             self.b.stop.set()
             raise RuntimeError("run phonedive setup first")
-        with patch.object(o, "codex_status", return_value=dict(state="missing")), patch.object(o, "device_status", return_value=(dict(state="ready"), "private")), patch("phonedive.native_bridge.server", side_effect=missing), patch("phonedive.native_bridge.Phone") as phone, patch("phonedive.native_bridge.asyncio.sleep", new=AsyncMock()):
+        with patch.object(o, "codex_status", return_value=dict(state="missing")), patch.object(o, "device_status", return_value=(dict(state="ready"), "private")), patch("phonedive.native_bridge.server", side_effect=missing), patch("phonedive.native_bridge.Phone") as phone, patch("phonedive.native_bridge.asyncio.sleep", side_effect=tick):
             await self.b.run()
         phone.assert_not_called()
         self.assertEqual(self.b.device_info["state"], "setup_required")

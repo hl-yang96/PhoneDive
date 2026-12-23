@@ -1,7 +1,7 @@
 import asyncio
 import json
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 import numpy as np
 
@@ -44,7 +44,8 @@ class GPTLiveTests(unittest.IsolatedAsyncioTestCase):
                     await q.put({"type": "session.delegation.created", "offset_ms": 7})
 
         outcomes = []
-        voice = LiveVoice("test", lambda k, **v: outcomes.append(k))
+        meter = Mock()
+        voice = LiveVoice("test", lambda k, **v: outcomes.append(k), meter=meter)
 
         def source(_):
             yield np.zeros(640)
@@ -64,6 +65,9 @@ class GPTLiveTests(unittest.IsolatedAsyncioTestCase):
             ],
         )
         self.assertEqual(outcomes, ["live_delegation", "live_usage"])
+        meter.push.assert_called_once()
+        np.testing.assert_array_equal(meter.push.call_args.args[0], np.zeros(640))
+        meter.close.assert_called_once()
 
     async def test_key_does_not_cross_providers(self):
         from phonedive.native_bridge import Bridge

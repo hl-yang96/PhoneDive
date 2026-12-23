@@ -41,11 +41,14 @@ def pcm24(block):
 
 
 class LiveVoice:
-    def __init__(self, key, emit):
+    def __init__(self, key, emit, *, meter=None):
         self.key, self.emit = key, emit
+        self.meter = meter
 
     async def listen(self, finish, *, live=True, wav=None):
-        async with connect(
+        from .audio_meter import meter_scope
+
+        async with meter_scope(self.meter), connect(
             LIVE_URL,
             additional_headers={"Authorization": "Bearer " + self.key},
             compression=None,
@@ -96,6 +99,10 @@ class LiveVoice:
                         await asyncio.sleep(
                             max(0, started + n / RATE - time.monotonic())
                         )
+                    if finish.is_set():
+                        break
+                    if self.meter is not None:
+                        self.meter.push(x)
                     await ws.send(
                         json.dumps(
                             {
@@ -106,6 +113,8 @@ class LiveVoice:
                     )
             finally:
                 cancel.set()
+                if self.meter is not None:
+                    self.meter.close()
                 if not blocks.gi_running:
                     blocks.close()
 

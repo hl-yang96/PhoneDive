@@ -222,7 +222,7 @@ class Direct:
                 if not self.stopped:
                     self.tell("没有其他助手。根据视频直接给一条短操作命令或答复。")
 
-    async def stream(self, *, wav=None, finish=None, voice=True):
+    async def stream(self, *, wav=None, finish=None, voice=True, meter=None):
         from aiortc import (
             AudioStreamTrack,
             RTCConfiguration,
@@ -268,6 +268,8 @@ class Direct:
                         raise
                     if chunk is None:
                         owner.emit("audio_end")
+                        if meter is not None:
+                            meter.close()
                         track.ended = True
                     else:
                         track.buf = (
@@ -276,7 +278,13 @@ class Direct:
                             .tobytes()
                         )
                 frame = av.AudioFrame(format="s16", layout="mono", samples=320)
-                frame.planes[0].update(track.buf[:640].ljust(640, b"\0"))
+                pcm = track.buf[:640].ljust(640, b"\0")
+                if meter is not None and active.is_set() and voice and track.buf:
+                    meter.push(
+                        np.frombuffer(pcm, dtype="<i2").astype("float32") / 32768,
+                        not_before=clock + (track.count + 320) / RATE,
+                    )
+                frame.planes[0].update(pcm)
                 track.buf = track.buf[640:]
                 frame.pts = track.count
                 frame.time_base = Fraction(1, RATE)
@@ -383,6 +391,8 @@ class Direct:
             for job in done:
                 job.result()
         finally:
+            if meter is not None:
+                meter.close()
             self.ready = False
             self.pic = self.shot = None
             self.stopped = True
