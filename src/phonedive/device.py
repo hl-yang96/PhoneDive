@@ -147,7 +147,9 @@ class Phone:
         return other
 
     def adb(self, *args):
-        return subprocess.check_output(["adb", "-s", self.serial, *args], timeout=8)
+        return subprocess.check_output(
+            ["adb", "-s", self.serial, *args], stdin=subprocess.DEVNULL, timeout=8
+        )
 
     def check(self):
         pipe = self._focus_pipe

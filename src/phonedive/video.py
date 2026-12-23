@@ -43,8 +43,8 @@ class Video:
         return subprocess.run(
             ["adb", "-s", self.serial, *args],
             check=True,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.PIPE,
+            stdin=subprocess.DEVNULL,
+            capture_output=True,
             timeout=15,
         )
 
@@ -124,7 +124,10 @@ class Video:
                 "log_level=warn",
             ]
             self._process = subprocess.Popen(
-                args, stdout=subprocess.PIPE, stderr=subprocess.STDOUT
+                args,
+                stdin=subprocess.DEVNULL,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.STDOUT,
             )
             self._log_thread = threading.Thread(target=self._drain_log, daemon=True)
             self._log_thread.start()
