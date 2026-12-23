@@ -116,7 +116,7 @@ class Conversation:
         self.finished = True
         self.turns = deque(maxlen=12)
         self.advice = ""
-        self.plan = None
+        self.plan = self.review = None
         self.request_id = 0
         self.client = (
             Flash("https://api.deepseek.com", key, DEEPSEEK, self.provider)
@@ -147,6 +147,7 @@ class Conversation:
             self.utterance += 1
         if not final and self.current == words and not self.finished:
             return
+        self.interrupt_review()
         self.rev += 1
         self.current = words
         self.finished = final
@@ -168,7 +169,13 @@ class Conversation:
         self.idle = False
         self.wake.set()
 
+    def interrupt_review(self):
+        # A new utterance can obsolete an answer, without invalidating a gesture.
+        if self.review and not self.review.done():
+            self.review.cancel()
+
     def pause(self):
+        self.interrupt_review()
         self.generation += 1
         self.idle = True
         self.wake.set()
@@ -177,6 +184,7 @@ class Conversation:
             self.plan.cancel()
 
     def takeover(self, op):
+        self.interrupt_review()
         self.generation += 1
         self.advice = ""
         self.last_action = "用户手动操作 " + op + "。请按最新屏幕继续。"
@@ -254,7 +262,10 @@ class Conversation:
             return
         gen = self.generation
         self.emit("state", text="观察屏幕")
+        before = time.monotonic()
         shot = await self.device.observe()
+        if shot:
+            self.emit("observed", elapsed=round(time.monotonic() - before, 4))
         if self.idle or gen != self.generation:
             return
         if shot is None:
@@ -306,11 +317,22 @@ class Conversation:
                 answer = raw[1:].strip()
             else:
                 self.emit("state", text="核对结果")
-                answer = await self.request(
-                    self.mem.wire(PLANNER, False)
-                    + [message("核对交付。操作员提议（需与画面核对） " + raw)],
-                    "review",
+                self.review = asyncio.create_task(
+                    self.request(
+                        self.mem.wire(PLANNER, False)
+                        + [message("核对交付。操作员提议（需与画面核对） " + raw)],
+                        "review",
+                    )
                 )
+                try:
+                    answer = await self.review
+                except asyncio.CancelledError:
+                    if gen == self.generation and rev == self.rev:
+                        raise
+                    self.emit("review_interrupted")
+                    return
+                finally:
+                    self.review = None
                 if gen != self.generation or rev != self.rev:
                     return
                 if answer.startswith("+"):
@@ -350,7 +372,7 @@ class Conversation:
 
     async def close(self):
         self.pause()
-        jobs = [t for t in (self.plan, self.mem.job) if t]
+        jobs = [t for t in (self.plan, self.review, self.mem.job) if t]
         for job in jobs:
             job.cancel()
         await asyncio.gather(*jobs, return_exceptions=True)

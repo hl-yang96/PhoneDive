@@ -115,3 +115,30 @@ class NativeSessionTests(unittest.IsolatedAsyncioTestCase):
             journal.add(str(n), {"type": "image_url", "n": n})
         screen_ids = [m["content"][1]["n"] for m in journal.wire("rules", True)[1:]]
         self.assertEqual(screen_ids, [0, 5, 6, 7, 8, 9, 10, 11])
+
+    async def test_new_speech_does_not_queue_behind_obsolete_review(self):
+        events = []
+        started = asyncio.Event()
+        shot = SimpleNamespace(
+            label="当前页面", anchors=[], image={"type": "image_url"}
+        )
+        device = SimpleNamespace(apps="", observe=AsyncMock(return_value=shot))
+        c = Conversation(device, lambda k, **kw: events.append(k), None)
+        c.client = AsyncMock()
+
+        async def dispatch(ms, lane):
+            if lane == "review":
+                started.set()
+                await asyncio.Event().wait()
+            return "F"
+
+        c.request = dispatch
+        c.update("查一下", True)
+        job = asyncio.create_task(c.step())
+        await asyncio.wait_for(started.wait(), 1)
+        c.update("换一个", False)
+        await asyncio.wait_for(job, 0.5)
+        self.assertIn("review_interrupted", events)
+        self.assertNotIn("answer", events)
+        self.assertFalse(c.idle)
+        await c.close()
