@@ -31,9 +31,9 @@ def list_labels(image, rows):
     return tuple(dict.fromkeys(labels))[:16]
 
 
-def _image(frame, *, optimize=False):
+def _image(frame, *, optimize=False, quality=89):
     buf = io.BytesIO()
-    model_image(frame).save(buf, "JPEG", quality=89, optimize=optimize)
+    model_image(frame).save(buf, "JPEG", quality=quality, optimize=optimize)
     return {
         "type": "input_image",
         "image_url": "data:image/jpeg;base64,"

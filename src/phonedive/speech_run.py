@@ -569,7 +569,7 @@ def private_label(text):
     return bool(re.search(r"家园|小区|号楼|单元|栋|街道|收货|\d{7}", text))
 
 
-def image_block(frame, rows, *, memory=None):
+def image_block(frame, rows, *, memory=None, quality=89):
     from PIL import ImageDraw
 
     im = frame.image.copy()
@@ -579,7 +579,7 @@ def image_block(frame, rows, *, memory=None):
             pen.rectangle(tuple(row["bounds"]), fill="white")
     original = {
         "type": "image_url",
-        "image_url": {"url": _image(im, optimize=True)["image_url"]},
+        "image_url": {"url": _image(im, optimize=True, quality=quality)["image_url"]},
     }
     if memory is not None and memory.split:
         return memory.encode(model_image(im), original)

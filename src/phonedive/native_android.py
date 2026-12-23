@@ -1,6 +1,7 @@
 """Observe the current Android window and execute a single visual proposal."""
 
 import asyncio
+import os
 import re
 import time
 from dataclasses import dataclass
@@ -217,7 +218,9 @@ class Android:
                 f, [], self.names.get(package, package), (), private_screen(), True
             )
         anchors = navigation_anchors(f.image, rows)
-        pic = await asyncio.to_thread(image_block, f, rows)
+        # Reduce bytes only on the cloud copy. Keep phone pixels and local checks intact.
+        quality = 55 if os.environ.get("PHONEDIVE_LIGHT_JPEG") == "1" else 89
+        pic = await asyncio.to_thread(image_block, f, rows, quality=quality)
         self.audit = Observation(
             f,
             rows,

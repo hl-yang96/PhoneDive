@@ -30,6 +30,19 @@ def turns(n):
 
 
 class Windows(unittest.IsolatedAsyncioTestCase):
+    def test_jpeg_quality_preserves_geometry_and_source(self):
+        import base64
+        import io
+        im = Image.effect_noise((144, 320), 65).convert("RGB")
+        before = im.tobytes()
+        frame = SimpleNamespace(image=im)
+        regular = image_block(frame, [])["image_url"]["url"]
+        light = image_block(frame, [], quality=55)["image_url"]["url"]
+        self.assertLess(len(light), len(regular))
+        with Image.open(io.BytesIO(base64.b64decode(light.split(",")[1]))) as decoded:
+            self.assertEqual(decoded.size, im.size)
+        self.assertEqual(before, im.tobytes())
+
     def test_wire_optimization_preserves_decoded_pixels_and_mask(self):
         import base64
         import io

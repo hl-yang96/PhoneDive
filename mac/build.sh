@@ -11,6 +11,7 @@ folder=pathlib.Path(sys.argv[1])/'Contents'
 with (folder/'Info.plist').open('wb') as f:
  plistlib.dump(dict(CFBundleExecutable='PhoneDive',CFBundleIdentifier='org.phonedive.mac',CFBundleName='PhoneDive',CFBundlePackageType='APPL',CFBundleVersion='2',CFBundleShortVersionString='0.4',LSMinimumSystemVersion='14.0',NSHighResolutionCapable=True,NSMicrophoneUsageDescription='开启语音后调用麦克风，将语音交给百炼实时转写。点叉可停止。'),f)
 env={k:v for k,v in os.environ.items() if k in {'PHONEDIVE_OWNER','PHONEDIVE_LEASE','PHONEDIVE_HOME','PHONEDIVE_SERIAL'}}
+env['PHONEDIVE_LIGHT_JPEG']='1' if os.getenv('PHONEDIVE_LIGHT_JPEG')=='1' else '0'
 engine=os.getenv('PHONEDIVE_ENGINE','')
 if engine in ('astra','sol','terra'):
  env['PHONEDIVE_ENGINE']=engine
