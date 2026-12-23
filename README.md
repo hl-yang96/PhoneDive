@@ -4,9 +4,9 @@
 
 [简体中文](README.zh-CN.md) · [Get started](#connect-android) · [Native app and configuration](docs/native.md)
 
-![PhoneDive selecting cities and dates in Ctrip, continuous silent 1× excerpt](docs/media/ctrip-live.gif)
+![Full native Ctrip replay, 85.93 seconds, 1× real time, no speedup, muted](docs/media/ctrip-live.gif)
 
-Continuous excerpt · 1× real time · No speedup · Muted. Shows city and date selection, not the initial app launch. [Source and measurements](bench/live/native-ctrip.md).
+Full demo · **85.93 s** · **1× real time, no speedup** · Muted · Native UI event replay. The task takes 81.38 s from speech onset to the final answer. The full replay also includes time before speech and after the answer. [Source and measurements](bench/live/native-ctrip.md).
 
 ## From opening Ctrip to trains and two hotels
 

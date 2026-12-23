@@ -4,9 +4,9 @@
 
 [English](README.md) · [开始试用](#连接手机试用) · [原生窗口与配置](docs/native.md)
 
-![PhoneDive 携程连续语音实测，选城市与日期，1×原速静音片段](docs/media/ctrip-live.gif)
+![PhoneDive 携程完整原生回放，85.93秒，1×原速未加速，静音](docs/media/ctrip-live.gif)
 
-连续片段 · 1× 原速 · 未加速 · 静音。实测中的选城市与日期过程，不含最初打开 App 的动作。[片段来源与指标](bench/live/native-ctrip.md)。
+完整演示 · **85.93 秒** · **1× 原速，未加速** · 静音 · 原生界面事件回放。81.38 秒为原声开始至最终答复，整段另含首尾停留。[来源与指标](bench/live/native-ctrip.md)。
 
 ## 从打开携程，到车次和两家酒店
 
