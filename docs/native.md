@@ -109,3 +109,14 @@ python bench/live/prepare_demo.py --serial "$SERIAL" "$PACKAGE_A" "$PACKAGE_B"
 ```
 
 在 Mac 上手动处理系统提示后，双轨模式会等你松开鼠标再重看页面。提示仍在就继续等待，明确暂停或已完成的操作不会因普通点击而重新启动。
+
+### 从已有录像导出截图与动图
+
+使用同一时钟的本地手机 MP4 和 JSONL 事件记录。事件时间 `t` 从视频第零秒起算，`origin` 事件的 `wall` 为录像起点的 Unix 秒数。需要保留 `connected`、`asr`、`dispatch`、`answer` 等原始事件。派发坐标依据当时的投屏像素，录像分辨率与动作中的 `gesture.size` 不一致时省略触点。普通应用默认不保存这些文件。
+
+```sh
+bash mac/replay.sh "$PRIVATE/replay.mp4" "$PRIVATE/session.jsonl" 12.5 1 "$PRIVATE/cover.png"
+bash mac/replay.sh "$PRIVATE/replay.mp4" "$PRIVATE/session.jsonl" 12.5 6 "$PRIVATE/demo.gif"
+```
+
+第三个参数为起始秒数，第四个为时长（PNG 只截起点）。导出工具离线复用原生窗口和手势绘制，播放速度为原速。GIF 每秒 10 帧，适合短选段。无需手机、麦克风和 API 密钥。不会覆盖已有文件。画面可能包含账号、转写或位置，分享前请检查。

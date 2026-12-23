@@ -261,7 +261,7 @@ final class Session: ObservableObject {
     send(["kind": "close"])
     queue.sync { try? inputPipe.fileHandleForWriting.close() }
   }
-  func receive(_ m: [String: Any]) {
+  func receive(_ m: [String: Any], at timestamp: Date = Date()) {
     let value = m["text"] as? String ?? ""
     switch m["kind"] as? String {
     case "video": videoActive = m["on"] as? Bool ?? false
@@ -346,7 +346,7 @@ final class Session: ObservableObject {
       if !hand { actionCount += 1 }
       history.insert(
         Line(
-          text: value, time: Date(), gap: m["gap"] as? Double, hand: hand,
+          text: value, time: timestamp, gap: m["gap"] as? Double, hand: hand,
           op: m["op"] as? String ?? ""), at: 0)
       if history.count > 300 { history.removeLast() }
       state = hand ? "你正在操作" : value
@@ -385,6 +385,7 @@ extension View {
 
 struct Studio: View {
   @ObservedObject var s: Session
+  var replay = false
   @State private var expandedResult = false
   @Environment(\.colorScheme) var scheme
   static let stamp: DateFormatter = {
@@ -589,8 +590,8 @@ struct Studio: View {
         ).font(.callout).foregroundStyle(subdued).lineLimit(2)
       }
       Spacer(minLength: 0)
-      if s.mic {
-        Label(s.hearing, systemImage: "waveform").foregroundStyle(blue).font(.callout)
+      if s.mic || replay {
+        Label(replay ? "原速回放" : s.hearing, systemImage: "waveform").foregroundStyle(blue).font(.callout)
           .padding(.vertical, 6).padding(.horizontal, 10).background(
             blue.opacity(0.09), in: Capsule())
       }
@@ -644,9 +645,10 @@ struct Studio: View {
       }.onChange(of: s.running) { _, active in if active { expandedResult = false } }
         .frame(minWidth: 349, idealWidth: 412, maxWidth: .infinity).padding(.trailing, 23).padding(
           .vertical, 20)
-    }.background(backdrop).frame(minWidth: 738, minHeight: 646).onAppear { s.start() }
+    }.background(backdrop).frame(minWidth: 738, minHeight: 646).onAppear { if !replay { s.start() } }
   }
 }
+#if !REPLAY
 final class Delegate: NSObject, NSApplicationDelegate {
   let session = Session()
   func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
@@ -660,3 +662,4 @@ final class Delegate: NSObject, NSApplicationDelegate {
     }.defaultSize(width: 836, height: 780).windowResizability(.contentMinSize)
   }
 }
+#endif
