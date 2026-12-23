@@ -1,5 +1,7 @@
 # Design notes and measurements
 
+These notes describe the earlier CLI/Studio experiments below. The current native macOS application has a separate conversation and memory controller; see [native architecture and configuration](native.md) for streaming speech, background planning, segmented history and manual takeover.
+
 ## Current streaming agent
 
 The [live trials](live-results.md) use the same Android driver and duplex scheduler as `phonedive-agent`. The benchmark also starts its own recorder, checks a reset manifest and runs the Codex baseline in a separate process. The sections below on `phonedive run`, the 10-second limit and the original single-action parser describe earlier experiments only.

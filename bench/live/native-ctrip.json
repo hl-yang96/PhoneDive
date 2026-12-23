@@ -1,0 +1,1884 @@
+{
+  "schema": 1,
+  "case": "Ctrip trains and two hotels",
+  "recorded_on": "2026-12-23",
+  "source_revision": "ebce9fe",
+  "runs": 1,
+  "device": "USB Android physical phone",
+  "controller": "Native macOS app, Terra Fast dual-track",
+  "input": "Recorded Mandarin speech, streamed in real time without loudspeaker playback",
+  "original_audio_seconds": 60.672,
+  "scope": "Home screen to outbound/return train options and two hotel options; no booking",
+  "privacy": "Content, images, audio, device identifiers, account data and wall-clock timestamps omitted. Event times are seconds since speech playback began.",
+  "events": [
+    {
+      "t": 0.0,
+      "kind": "start"
+    },
+    {
+      "t": 2.0688,
+      "kind": "asr",
+      "final": false
+    },
+    {
+      "t": 2.3333,
+      "kind": "send",
+      "request": 1,
+      "lane": "planner"
+    },
+    {
+      "t": 2.3337,
+      "kind": "send",
+      "request": 2,
+      "lane": "actor"
+    },
+    {
+      "t": 2.7873,
+      "kind": "asr",
+      "final": false
+    },
+    {
+      "t": 3.695,
+      "kind": "openai_first_delta",
+      "request": 1
+    },
+    {
+      "t": 3.7492,
+      "kind": "asr",
+      "final": false
+    },
+    {
+      "t": 3.9428,
+      "kind": "openai_first_delta",
+      "request": 2
+    },
+    {
+      "t": 3.9585,
+      "kind": "proposal",
+      "request": 2
+    },
+    {
+      "t": 3.9895,
+      "kind": "send",
+      "request": 3,
+      "lane": "actor"
+    },
+    {
+      "t": 3.9993,
+      "kind": "openai_usage",
+      "request": 2,
+      "tokens": 1219,
+      "cached": 0
+    },
+    {
+      "t": 4.0466,
+      "kind": "openai_usage",
+      "request": 1,
+      "tokens": 962,
+      "cached": 0
+    },
+    {
+      "t": 4.3434,
+      "kind": "asr",
+      "final": false,
+      "executable_intent": true
+    },
+    {
+      "t": 4.6014,
+      "kind": "openai_first_delta",
+      "request": 3
+    },
+    {
+      "t": 4.6017,
+      "kind": "proposal",
+      "request": 3
+    },
+    {
+      "t": 4.6269,
+      "kind": "send",
+      "request": 4,
+      "lane": "actor"
+    },
+    {
+      "t": 4.7541,
+      "kind": "openai_usage",
+      "request": 3,
+      "tokens": 1598,
+      "cached": 1216
+    },
+    {
+      "t": 5.1253,
+      "kind": "asr",
+      "final": false
+    },
+    {
+      "t": 5.3458,
+      "kind": "openai_first_delta",
+      "request": 4
+    },
+    {
+      "t": 5.3466,
+      "kind": "proposal",
+      "request": 4
+    },
+    {
+      "t": 5.3801,
+      "kind": "dispatch",
+      "request": 4
+    },
+    {
+      "t": 5.4859,
+      "kind": "openai_usage",
+      "request": 4,
+      "tokens": 2012,
+      "cached": 1595
+    },
+    {
+      "t": 6.3014,
+      "kind": "send",
+      "request": 5,
+      "lane": "actor"
+    },
+    {
+      "t": 6.5525,
+      "kind": "asr",
+      "final": false
+    },
+    {
+      "t": 6.5527,
+      "kind": "asr",
+      "final": true
+    },
+    {
+      "t": 6.9248,
+      "kind": "asr",
+      "final": false
+    },
+    {
+      "t": 6.9319,
+      "kind": "openai_first_delta",
+      "request": 5
+    },
+    {
+      "t": 6.9321,
+      "kind": "proposal",
+      "request": 5
+    },
+    {
+      "t": 7.1012,
+      "kind": "openai_usage",
+      "request": 5,
+      "tokens": 2524,
+      "cached": 2009
+    },
+    {
+      "t": 7.2462,
+      "kind": "send",
+      "request": 6,
+      "lane": "planner"
+    },
+    {
+      "t": 7.2465,
+      "kind": "send",
+      "request": 7,
+      "lane": "actor"
+    },
+    {
+      "t": 7.6432,
+      "kind": "asr",
+      "final": false
+    },
+    {
+      "t": 8.0007,
+      "kind": "openai_first_delta",
+      "request": 7
+    },
+    {
+      "t": 8.0305,
+      "kind": "proposal",
+      "request": 7
+    },
+    {
+      "t": 8.1687,
+      "kind": "openai_usage",
+      "request": 7,
+      "tokens": 3175,
+      "cached": 2521
+    },
+    {
+      "t": 8.2127,
+      "kind": "openai_first_delta",
+      "request": 6
+    },
+    {
+      "t": 8.3852,
+      "kind": "dispatch",
+      "request": 7
+    },
+    {
+      "t": 8.5083,
+      "kind": "asr",
+      "final": false
+    },
+    {
+      "t": 8.5565,
+      "kind": "openai_usage",
+      "request": 6,
+      "tokens": 2917,
+      "cached": 0
+    },
+    {
+      "t": 9.1154,
+      "kind": "asr",
+      "final": false
+    },
+    {
+      "t": 9.1718,
+      "kind": "send",
+      "request": 8,
+      "lane": "actor"
+    },
+    {
+      "t": 10.0389,
+      "kind": "asr",
+      "final": false
+    },
+    {
+      "t": 10.2686,
+      "kind": "openai_first_delta",
+      "request": 8
+    },
+    {
+      "t": 10.2872,
+      "kind": "proposal",
+      "request": 8
+    },
+    {
+      "t": 10.4063,
+      "kind": "openai_usage",
+      "request": 8,
+      "tokens": 3866,
+      "cached": 3172
+    },
+    {
+      "t": 10.5427,
+      "kind": "dispatch",
+      "request": 8
+    },
+    {
+      "t": 11.2852,
+      "kind": "send",
+      "request": 9,
+      "lane": "planner"
+    },
+    {
+      "t": 11.2855,
+      "kind": "send",
+      "request": 10,
+      "lane": "actor"
+    },
+    {
+      "t": 11.3761,
+      "kind": "asr",
+      "final": false
+    },
+    {
+      "t": 11.5584,
+      "kind": "asr",
+      "final": false
+    },
+    {
+      "t": 11.9802,
+      "kind": "asr",
+      "final": false
+    },
+    {
+      "t": 12.0069,
+      "kind": "openai_first_delta",
+      "request": 10
+    },
+    {
+      "t": 12.0242,
+      "kind": "proposal",
+      "request": 10
+    },
+    {
+      "t": 12.0557,
+      "kind": "dispatch",
+      "request": 10
+    },
+    {
+      "t": 12.1582,
+      "kind": "openai_usage",
+      "request": 10,
+      "tokens": 4615,
+      "cached": 3863
+    },
+    {
+      "t": 12.8984,
+      "kind": "asr",
+      "final": false
+    },
+    {
+      "t": 12.9895,
+      "kind": "openai_first_delta",
+      "request": 9
+    },
+    {
+      "t": 13.097,
+      "kind": "send",
+      "request": 11,
+      "lane": "actor"
+    },
+    {
+      "t": 13.2762,
+      "kind": "openai_usage",
+      "request": 9,
+      "tokens": 4379,
+      "cached": 2914
+    },
+    {
+      "t": 13.4275,
+      "kind": "asr",
+      "final": false
+    },
+    {
+      "t": 13.8101,
+      "kind": "openai_first_delta",
+      "request": 11
+    },
+    {
+      "t": 13.8404,
+      "kind": "proposal",
+      "request": 11
+    },
+    {
+      "t": 13.9746,
+      "kind": "openai_usage",
+      "request": 11,
+      "tokens": 5318,
+      "cached": 4612
+    },
+    {
+      "t": 14.0483,
+      "kind": "dispatch",
+      "request": 11
+    },
+    {
+      "t": 14.1552,
+      "kind": "asr",
+      "final": false
+    },
+    {
+      "t": 14.6022,
+      "kind": "send",
+      "request": 12,
+      "lane": "actor"
+    },
+    {
+      "t": 15.3189,
+      "kind": "openai_first_delta",
+      "request": 12
+    },
+    {
+      "t": 15.3417,
+      "kind": "proposal",
+      "request": 12
+    },
+    {
+      "t": 15.3805,
+      "kind": "dispatch",
+      "request": 12
+    },
+    {
+      "t": 15.475,
+      "kind": "openai_usage",
+      "request": 12,
+      "tokens": 6082,
+      "cached": 5315
+    },
+    {
+      "t": 15.5212,
+      "kind": "asr",
+      "final": false
+    },
+    {
+      "t": 15.5214,
+      "kind": "asr",
+      "final": true
+    },
+    {
+      "t": 15.9003,
+      "kind": "send",
+      "request": 13,
+      "lane": "planner"
+    },
+    {
+      "t": 15.9008,
+      "kind": "send",
+      "request": 14,
+      "lane": "actor"
+    },
+    {
+      "t": 16.0814,
+      "kind": "asr",
+      "final": false
+    },
+    {
+      "t": 16.7821,
+      "kind": "openai_first_delta",
+      "request": 14
+    },
+    {
+      "t": 16.7823,
+      "kind": "proposal",
+      "request": 14
+    },
+    {
+      "t": 16.8079,
+      "kind": "dispatch",
+      "request": 14
+    },
+    {
+      "t": 16.8143,
+      "kind": "asr",
+      "final": false
+    },
+    {
+      "t": 16.8211,
+      "kind": "openai_usage",
+      "request": 14,
+      "tokens": 6874,
+      "cached": 6079
+    },
+    {
+      "t": 17.1591,
+      "kind": "openai_first_delta",
+      "request": 13
+    },
+    {
+      "t": 17.4383,
+      "kind": "openai_usage",
+      "request": 13,
+      "tokens": 6646,
+      "cached": 4376
+    },
+    {
+      "t": 17.6402,
+      "kind": "send",
+      "request": 15,
+      "lane": "actor"
+    },
+    {
+      "t": 17.7031,
+      "kind": "asr",
+      "final": false
+    },
+    {
+      "t": 18.2598,
+      "kind": "asr",
+      "final": false
+    },
+    {
+      "t": 18.3416,
+      "kind": "openai_first_delta",
+      "request": 15
+    },
+    {
+      "t": 18.364,
+      "kind": "proposal",
+      "request": 15
+    },
+    {
+      "t": 18.4001,
+      "kind": "dispatch",
+      "request": 15
+    },
+    {
+      "t": 18.4995,
+      "kind": "openai_usage",
+      "request": 15,
+      "tokens": 7617,
+      "cached": 6871
+    },
+    {
+      "t": 18.7814,
+      "kind": "send",
+      "request": 16,
+      "lane": "actor"
+    },
+    {
+      "t": 19.4473,
+      "kind": "openai_first_delta",
+      "request": 16
+    },
+    {
+      "t": 19.462,
+      "kind": "proposal",
+      "request": 16
+    },
+    {
+      "t": 19.5045,
+      "kind": "dispatch",
+      "request": 16
+    },
+    {
+      "t": 19.6119,
+      "kind": "openai_usage",
+      "request": 16,
+      "tokens": 8382,
+      "cached": 7614
+    },
+    {
+      "t": 19.8646,
+      "kind": "asr",
+      "final": false
+    },
+    {
+      "t": 20.1482,
+      "kind": "send",
+      "request": 17,
+      "lane": "planner"
+    },
+    {
+      "t": 20.1486,
+      "kind": "send",
+      "request": 18,
+      "lane": "actor"
+    },
+    {
+      "t": 20.4178,
+      "kind": "asr",
+      "final": false
+    },
+    {
+      "t": 20.9267,
+      "kind": "openai_first_delta",
+      "request": 18
+    },
+    {
+      "t": 20.9448,
+      "kind": "proposal",
+      "request": 18
+    },
+    {
+      "t": 20.9967,
+      "kind": "dispatch",
+      "request": 18
+    },
+    {
+      "t": 21.0782,
+      "kind": "openai_usage",
+      "request": 18,
+      "tokens": 9131,
+      "cached": 8379
+    },
+    {
+      "t": 21.406,
+      "kind": "openai_first_delta",
+      "request": 17
+    },
+    {
+      "t": 21.5945,
+      "kind": "send",
+      "request": 19,
+      "lane": "actor"
+    },
+    {
+      "t": 21.6482,
+      "kind": "asr",
+      "final": false
+    },
+    {
+      "t": 21.6482,
+      "kind": "asr",
+      "final": true
+    },
+    {
+      "t": 21.7969,
+      "kind": "openai_usage",
+      "request": 17,
+      "tokens": 8908,
+      "cached": 6643
+    },
+    {
+      "t": 23.2132,
+      "kind": "openai_first_delta",
+      "request": 19
+    },
+    {
+      "t": 23.2135,
+      "kind": "proposal",
+      "request": 19
+    },
+    {
+      "t": 23.2682,
+      "kind": "dispatch",
+      "request": 19
+    },
+    {
+      "t": 23.2976,
+      "kind": "openai_usage",
+      "request": 19,
+      "tokens": 9858,
+      "cached": 9128
+    },
+    {
+      "t": 23.6059,
+      "kind": "send",
+      "request": 20,
+      "lane": "actor"
+    },
+    {
+      "t": 24.5986,
+      "kind": "openai_first_delta",
+      "request": 20
+    },
+    {
+      "t": 24.5988,
+      "kind": "proposal",
+      "request": 20
+    },
+    {
+      "t": 24.6054,
+      "kind": "send",
+      "request": 21,
+      "lane": "review"
+    },
+    {
+      "t": 24.7548,
+      "kind": "openai_usage",
+      "request": 20,
+      "tokens": 10634,
+      "cached": 9855
+    },
+    {
+      "t": 25.7871,
+      "kind": "asr",
+      "final": false
+    },
+    {
+      "t": 26.2054,
+      "kind": "send",
+      "request": 22,
+      "lane": "planner"
+    },
+    {
+      "t": 26.2058,
+      "kind": "send",
+      "request": 23,
+      "lane": "actor"
+    },
+    {
+      "t": 26.6864,
+      "kind": "asr",
+      "final": false
+    },
+    {
+      "t": 27.1827,
+      "kind": "openai_first_delta",
+      "request": 23
+    },
+    {
+      "t": 27.183,
+      "kind": "openai_usage",
+      "request": 23,
+      "tokens": 11460,
+      "cached": 10631
+    },
+    {
+      "t": 27.1831,
+      "kind": "proposal",
+      "request": 23
+    },
+    {
+      "t": 27.4431,
+      "kind": "send",
+      "request": 24,
+      "lane": "actor"
+    },
+    {
+      "t": 27.4609,
+      "kind": "asr",
+      "final": false
+    },
+    {
+      "t": 28.0501,
+      "kind": "asr",
+      "final": false
+    },
+    {
+      "t": 28.7741,
+      "kind": "asr",
+      "final": false
+    },
+    {
+      "t": 28.799,
+      "kind": "openai_first_delta",
+      "request": 24
+    },
+    {
+      "t": 28.7992,
+      "kind": "proposal",
+      "request": 24
+    },
+    {
+      "t": 28.8333,
+      "kind": "send",
+      "request": 25,
+      "lane": "actor"
+    },
+    {
+      "t": 28.8403,
+      "kind": "openai_usage",
+      "request": 24,
+      "tokens": 12287,
+      "cached": 11457
+    },
+    {
+      "t": 29.4487,
+      "kind": "openai_first_delta",
+      "request": 25
+    },
+    {
+      "t": 29.4659,
+      "kind": "proposal",
+      "request": 25
+    },
+    {
+      "t": 29.5075,
+      "kind": "dispatch",
+      "request": 25
+    },
+    {
+      "t": 29.6129,
+      "kind": "openai_first_delta",
+      "request": 22
+    },
+    {
+      "t": 29.6257,
+      "kind": "openai_usage",
+      "request": 25,
+      "tokens": 12829,
+      "cached": 12284
+    },
+    {
+      "t": 29.6791,
+      "kind": "asr",
+      "final": false
+    },
+    {
+      "t": 30.0681,
+      "kind": "openai_usage",
+      "request": 22,
+      "tokens": 11005,
+      "cached": 0
+    },
+    {
+      "t": 30.2299,
+      "kind": "asr",
+      "final": false
+    },
+    {
+      "t": 30.6124,
+      "kind": "send",
+      "request": 26,
+      "lane": "planner"
+    },
+    {
+      "t": 30.6128,
+      "kind": "send",
+      "request": 27,
+      "lane": "actor"
+    },
+    {
+      "t": 30.9566,
+      "kind": "asr",
+      "final": false
+    },
+    {
+      "t": 31.5327,
+      "kind": "openai_first_delta",
+      "request": 27
+    },
+    {
+      "t": 31.5368,
+      "kind": "proposal",
+      "request": 27
+    },
+    {
+      "t": 31.573,
+      "kind": "dispatch",
+      "request": 27
+    },
+    {
+      "t": 31.6231,
+      "kind": "openai_usage",
+      "request": 27,
+      "tokens": 13596,
+      "cached": 12826
+    },
+    {
+      "t": 31.8962,
+      "kind": "asr",
+      "final": false
+    },
+    {
+      "t": 32.2547,
+      "kind": "send",
+      "request": 28,
+      "lane": "actor"
+    },
+    {
+      "t": 32.2621,
+      "kind": "openai_first_delta",
+      "request": 26
+    },
+    {
+      "t": 32.6049,
+      "kind": "openai_usage",
+      "request": 26,
+      "tokens": 13201,
+      "cached": 11002
+    },
+    {
+      "t": 33.2937,
+      "kind": "asr",
+      "final": false
+    },
+    {
+      "t": 33.2938,
+      "kind": "asr",
+      "final": true
+    },
+    {
+      "t": 33.4829,
+      "kind": "openai_first_delta",
+      "request": 28
+    },
+    {
+      "t": 33.4871,
+      "kind": "proposal",
+      "request": 28
+    },
+    {
+      "t": 33.5336,
+      "kind": "dispatch",
+      "request": 28
+    },
+    {
+      "t": 33.7013,
+      "kind": "openai_usage",
+      "request": 28,
+      "tokens": 14422,
+      "cached": 13593
+    },
+    {
+      "t": 34.248,
+      "kind": "send",
+      "request": 29,
+      "lane": "actor"
+    },
+    {
+      "t": 35.2875,
+      "kind": "openai_first_delta",
+      "request": 29
+    },
+    {
+      "t": 35.3128,
+      "kind": "proposal",
+      "request": 29
+    },
+    {
+      "t": 35.3549,
+      "kind": "dispatch",
+      "request": 29
+    },
+    {
+      "t": 35.4303,
+      "kind": "openai_usage",
+      "request": 29,
+      "tokens": 15209,
+      "cached": 14419
+    },
+    {
+      "t": 36.0633,
+      "kind": "send",
+      "request": 30,
+      "lane": "planner"
+    },
+    {
+      "t": 36.0638,
+      "kind": "send",
+      "request": 31,
+      "lane": "actor"
+    },
+    {
+      "t": 37.1337,
+      "kind": "openai_first_delta",
+      "request": 30
+    },
+    {
+      "t": 37.3193,
+      "kind": "openai_first_delta",
+      "request": 31
+    },
+    {
+      "t": 37.3305,
+      "kind": "proposal",
+      "request": 31
+    },
+    {
+      "t": 37.3831,
+      "kind": "dispatch",
+      "request": 31
+    },
+    {
+      "t": 37.5364,
+      "kind": "openai_usage",
+      "request": 31,
+      "tokens": 15977,
+      "cached": 15206
+    },
+    {
+      "t": 37.5448,
+      "kind": "openai_usage",
+      "request": 30,
+      "tokens": 15600,
+      "cached": 13198
+    },
+    {
+      "t": 37.7066,
+      "kind": "send",
+      "request": 32,
+      "lane": "actor"
+    },
+    {
+      "t": 38.6871,
+      "kind": "openai_first_delta",
+      "request": 32
+    },
+    {
+      "t": 38.7053,
+      "kind": "proposal",
+      "request": 32
+    },
+    {
+      "t": 38.8517,
+      "kind": "send",
+      "request": 33,
+      "lane": "actor"
+    },
+    {
+      "t": 38.927,
+      "kind": "openai_usage",
+      "request": 32,
+      "tokens": 16733,
+      "cached": 15974
+    },
+    {
+      "t": 39.6193,
+      "kind": "openai_first_delta",
+      "request": 33
+    },
+    {
+      "t": 39.6195,
+      "kind": "proposal",
+      "request": 33
+    },
+    {
+      "t": 39.8411,
+      "kind": "openai_usage",
+      "request": 33,
+      "tokens": 17337,
+      "cached": 16730
+    },
+    {
+      "t": 39.8879,
+      "kind": "send",
+      "request": 34,
+      "lane": "actor"
+    },
+    {
+      "t": 39.9719,
+      "kind": "asr",
+      "final": false
+    },
+    {
+      "t": 40.667,
+      "kind": "asr",
+      "final": false
+    },
+    {
+      "t": 40.718,
+      "kind": "openai_first_delta",
+      "request": 34
+    },
+    {
+      "t": 40.7183,
+      "kind": "proposal",
+      "request": 34
+    },
+    {
+      "t": 40.9552,
+      "kind": "openai_usage",
+      "request": 34,
+      "tokens": 18211,
+      "cached": 17334
+    },
+    {
+      "t": 40.9975,
+      "kind": "send",
+      "request": 35,
+      "lane": "planner"
+    },
+    {
+      "t": 40.9981,
+      "kind": "send",
+      "request": 36,
+      "lane": "actor"
+    },
+    {
+      "t": 41.618,
+      "kind": "asr",
+      "final": false
+    },
+    {
+      "t": 42.0552,
+      "kind": "openai_first_delta",
+      "request": 36
+    },
+    {
+      "t": 42.0554,
+      "kind": "proposal",
+      "request": 36
+    },
+    {
+      "t": 42.0919,
+      "kind": "send",
+      "request": 37,
+      "lane": "actor"
+    },
+    {
+      "t": 42.0977,
+      "kind": "asr",
+      "final": false
+    },
+    {
+      "t": 42.1537,
+      "kind": "openai_usage",
+      "request": 36,
+      "tokens": 19067,
+      "cached": 18208
+    },
+    {
+      "t": 42.5024,
+      "kind": "openai_first_delta",
+      "request": 35
+    },
+    {
+      "t": 42.8177,
+      "kind": "asr",
+      "final": false
+    },
+    {
+      "t": 43.0681,
+      "kind": "openai_usage",
+      "request": 35,
+      "tokens": 18708,
+      "cached": 15597
+    },
+    {
+      "t": 43.0704,
+      "kind": "openai_first_delta",
+      "request": 37
+    },
+    {
+      "t": 43.0707,
+      "kind": "proposal",
+      "request": 37
+    },
+    {
+      "t": 43.1029,
+      "kind": "send",
+      "request": 38,
+      "lane": "actor"
+    },
+    {
+      "t": 43.2231,
+      "kind": "openai_usage",
+      "request": 37,
+      "tokens": 19635,
+      "cached": 19064
+    },
+    {
+      "t": 43.845,
+      "kind": "openai_first_delta",
+      "request": 38
+    },
+    {
+      "t": 43.8453,
+      "kind": "proposal",
+      "request": 38
+    },
+    {
+      "t": 43.9953,
+      "kind": "asr",
+      "final": false
+    },
+    {
+      "t": 44.0385,
+      "kind": "send",
+      "request": 39,
+      "lane": "actor"
+    },
+    {
+      "t": 44.153,
+      "kind": "openai_usage",
+      "request": 38,
+      "tokens": 20242,
+      "cached": 19632
+    },
+    {
+      "t": 44.8012,
+      "kind": "openai_first_delta",
+      "request": 39
+    },
+    {
+      "t": 44.8016,
+      "kind": "proposal",
+      "request": 39
+    },
+    {
+      "t": 44.9567,
+      "kind": "openai_usage",
+      "request": 39,
+      "tokens": 20849,
+      "cached": 20239
+    },
+    {
+      "t": 46.041,
+      "kind": "asr",
+      "final": false
+    },
+    {
+      "t": 46.0803,
+      "kind": "send",
+      "request": 40,
+      "lane": "planner"
+    },
+    {
+      "t": 46.0807,
+      "kind": "send",
+      "request": 41,
+      "lane": "actor"
+    },
+    {
+      "t": 46.5983,
+      "kind": "asr",
+      "final": false
+    },
+    {
+      "t": 46.7978,
+      "kind": "openai_first_delta",
+      "request": 40
+    },
+    {
+      "t": 47.1838,
+      "kind": "openai_usage",
+      "request": 40,
+      "tokens": 21153,
+      "cached": 18705
+    },
+    {
+      "t": 47.2214,
+      "kind": "openai_first_delta",
+      "request": 41
+    },
+    {
+      "t": 47.2216,
+      "kind": "proposal",
+      "request": 41
+    },
+    {
+      "t": 47.2707,
+      "kind": "dispatch",
+      "request": 41
+    },
+    {
+      "t": 47.2856,
+      "kind": "asr",
+      "final": false
+    },
+    {
+      "t": 47.3868,
+      "kind": "openai_usage",
+      "request": 41,
+      "tokens": 21458,
+      "cached": 20846
+    },
+    {
+      "t": 48.0928,
+      "kind": "asr",
+      "final": false
+    },
+    {
+      "t": 48.736,
+      "kind": "asr",
+      "final": false
+    },
+    {
+      "t": 48.7383,
+      "kind": "send",
+      "request": 42,
+      "lane": "actor"
+    },
+    {
+      "t": 49.4564,
+      "kind": "asr",
+      "final": false
+    },
+    {
+      "t": 49.4787,
+      "kind": "openai_first_delta",
+      "request": 42
+    },
+    {
+      "t": 49.4788,
+      "kind": "proposal",
+      "request": 42
+    },
+    {
+      "t": 49.6402,
+      "kind": "openai_usage",
+      "request": 42,
+      "tokens": 22171,
+      "cached": 21455
+    },
+    {
+      "t": 49.7256,
+      "kind": "dispatch",
+      "request": 42
+    },
+    {
+      "t": 50.5086,
+      "kind": "asr",
+      "final": false
+    },
+    {
+      "t": 50.654,
+      "kind": "send",
+      "request": 43,
+      "lane": "memory"
+    },
+    {
+      "t": 50.6707,
+      "kind": "send",
+      "request": 44,
+      "lane": "planner"
+    },
+    {
+      "t": 50.6712,
+      "kind": "send",
+      "request": 45,
+      "lane": "actor"
+    },
+    {
+      "t": 50.8014,
+      "kind": "asr",
+      "final": false
+    },
+    {
+      "t": 51.623,
+      "kind": "asr",
+      "final": false
+    },
+    {
+      "t": 51.8858,
+      "kind": "openai_first_delta",
+      "request": 44
+    },
+    {
+      "t": 52.1555,
+      "kind": "openai_first_delta",
+      "request": 45
+    },
+    {
+      "t": 52.1676,
+      "kind": "proposal",
+      "request": 45
+    },
+    {
+      "t": 52.3067,
+      "kind": "openai_usage",
+      "request": 45,
+      "tokens": 22972,
+      "cached": 22168
+    },
+    {
+      "t": 52.3092,
+      "kind": "openai_usage",
+      "request": 44,
+      "tokens": 22713,
+      "cached": 21150
+    },
+    {
+      "t": 52.7064,
+      "kind": "asr",
+      "final": false
+    },
+    {
+      "t": 52.88,
+      "kind": "send",
+      "request": 46,
+      "lane": "actor"
+    },
+    {
+      "t": 53.0659,
+      "kind": "asr",
+      "final": false
+    },
+    {
+      "t": 53.7359,
+      "kind": "asr",
+      "final": false
+    },
+    {
+      "t": 53.736,
+      "kind": "asr",
+      "final": true
+    },
+    {
+      "t": 54.0058,
+      "kind": "asr",
+      "final": false
+    },
+    {
+      "t": 54.3823,
+      "kind": "openai_first_delta",
+      "request": 46
+    },
+    {
+      "t": 54.3826,
+      "kind": "proposal",
+      "request": 46
+    },
+    {
+      "t": 54.5364,
+      "kind": "openai_usage",
+      "request": 46,
+      "tokens": 23613,
+      "cached": 22969
+    },
+    {
+      "t": 54.6587,
+      "kind": "openai_first_delta",
+      "request": 43
+    },
+    {
+      "t": 54.7797,
+      "kind": "send",
+      "request": 47,
+      "lane": "planner"
+    },
+    {
+      "t": 54.7802,
+      "kind": "send",
+      "request": 48,
+      "lane": "actor"
+    },
+    {
+      "t": 55.6041,
+      "kind": "asr",
+      "final": false
+    },
+    {
+      "t": 55.7219,
+      "kind": "openai_first_delta",
+      "request": 48
+    },
+    {
+      "t": 55.7339,
+      "kind": "proposal",
+      "request": 48
+    },
+    {
+      "t": 55.7871,
+      "kind": "dispatch",
+      "request": 48
+    },
+    {
+      "t": 55.862,
+      "kind": "openai_usage",
+      "request": 48,
+      "tokens": 24254,
+      "cached": 23610
+    },
+    {
+      "t": 56.0074,
+      "kind": "openai_first_delta",
+      "request": 47
+    },
+    {
+      "t": 56.328,
+      "kind": "asr",
+      "final": false
+    },
+    {
+      "t": 56.413,
+      "kind": "openai_usage",
+      "request": 47,
+      "tokens": 24022,
+      "cached": 22710
+    },
+    {
+      "t": 56.5101,
+      "kind": "send",
+      "request": 49,
+      "lane": "actor"
+    },
+    {
+      "t": 57.2592,
+      "kind": "asr",
+      "final": false
+    },
+    {
+      "t": 57.6652,
+      "kind": "openai_first_delta",
+      "request": 49
+    },
+    {
+      "t": 57.714,
+      "kind": "proposal",
+      "request": 49
+    },
+    {
+      "t": 57.727,
+      "kind": "openai_usage",
+      "request": 43,
+      "tokens": 19505,
+      "cached": 0
+    },
+    {
+      "t": 57.8254,
+      "kind": "openai_usage",
+      "request": 49,
+      "tokens": 24840,
+      "cached": 24251
+    },
+    {
+      "t": 57.9199,
+      "kind": "send",
+      "request": 50,
+      "lane": "actor"
+    },
+    {
+      "t": 58.5337,
+      "kind": "asr",
+      "final": false
+    },
+    {
+      "t": 58.5346,
+      "kind": "asr",
+      "final": true
+    },
+    {
+      "t": 59.3926,
+      "kind": "openai_first_delta",
+      "request": 50
+    },
+    {
+      "t": 59.3936,
+      "kind": "proposal",
+      "request": 50
+    },
+    {
+      "t": 59.4414,
+      "kind": "dispatch",
+      "request": 50
+    },
+    {
+      "t": 59.446,
+      "kind": "openai_usage",
+      "request": 50,
+      "tokens": 6788,
+      "cached": 0
+    },
+    {
+      "t": 59.7404,
+      "kind": "send",
+      "request": 51,
+      "lane": "planner"
+    },
+    {
+      "t": 59.7417,
+      "kind": "send",
+      "request": 52,
+      "lane": "actor"
+    },
+    {
+      "t": 60.5124,
+      "kind": "openai_first_delta",
+      "request": 52
+    },
+    {
+      "t": 60.5126,
+      "kind": "proposal",
+      "request": 52
+    },
+    {
+      "t": 60.6748,
+      "kind": "audio_end"
+    },
+    {
+      "t": 60.766,
+      "kind": "openai_usage",
+      "request": 52,
+      "tokens": 7498,
+      "cached": 6785
+    },
+    {
+      "t": 60.7762,
+      "kind": "send",
+      "request": 53,
+      "lane": "actor"
+    },
+    {
+      "t": 61.7447,
+      "kind": "openai_first_delta",
+      "request": 53
+    },
+    {
+      "t": 61.7888,
+      "kind": "openai_first_delta",
+      "request": 51
+    },
+    {
+      "t": 61.858,
+      "kind": "proposal",
+      "request": 53
+    },
+    {
+      "t": 61.9012,
+      "kind": "openai_usage",
+      "request": 53,
+      "tokens": 8203,
+      "cached": 7495
+    },
+    {
+      "t": 62.1721,
+      "kind": "send",
+      "request": 54,
+      "lane": "actor"
+    },
+    {
+      "t": 62.3565,
+      "kind": "openai_usage",
+      "request": 51,
+      "tokens": 7228,
+      "cached": 0
+    },
+    {
+      "t": 63.615,
+      "kind": "openai_first_delta",
+      "request": 54
+    },
+    {
+      "t": 63.6729,
+      "kind": "proposal",
+      "request": 54
+    },
+    {
+      "t": 63.7123,
+      "kind": "dispatch",
+      "request": 54
+    },
+    {
+      "t": 63.8575,
+      "kind": "openai_usage",
+      "request": 54,
+      "tokens": 8961,
+      "cached": 8200
+    },
+    {
+      "t": 64.5719,
+      "kind": "send",
+      "request": 55,
+      "lane": "planner"
+    },
+    {
+      "t": 64.5726,
+      "kind": "send",
+      "request": 56,
+      "lane": "actor"
+    },
+    {
+      "t": 65.6637,
+      "kind": "openai_first_delta",
+      "request": 56
+    },
+    {
+      "t": 65.7434,
+      "kind": "proposal",
+      "request": 56
+    },
+    {
+      "t": 65.8515,
+      "kind": "openai_usage",
+      "request": 56,
+      "tokens": 9698,
+      "cached": 8958
+    },
+    {
+      "t": 65.9588,
+      "kind": "openai_first_delta",
+      "request": 55
+    },
+    {
+      "t": 66.0324,
+      "kind": "send",
+      "request": 57,
+      "lane": "actor"
+    },
+    {
+      "t": 66.6743,
+      "kind": "openai_usage",
+      "request": 55,
+      "tokens": 9465,
+      "cached": 7225
+    },
+    {
+      "t": 67.0586,
+      "kind": "openai_first_delta",
+      "request": 57
+    },
+    {
+      "t": 67.0996,
+      "kind": "proposal",
+      "request": 57
+    },
+    {
+      "t": 67.1489,
+      "kind": "dispatch",
+      "request": 57
+    },
+    {
+      "t": 67.2264,
+      "kind": "openai_usage",
+      "request": 57,
+      "tokens": 10429,
+      "cached": 9695
+    },
+    {
+      "t": 67.7676,
+      "kind": "send",
+      "request": 58,
+      "lane": "actor"
+    },
+    {
+      "t": 69.0955,
+      "kind": "openai_first_delta",
+      "request": 58
+    },
+    {
+      "t": 69.0958,
+      "kind": "proposal",
+      "request": 58
+    },
+    {
+      "t": 69.1479,
+      "kind": "dispatch",
+      "request": 58
+    },
+    {
+      "t": 69.3482,
+      "kind": "openai_usage",
+      "request": 58,
+      "tokens": 11246,
+      "cached": 10426
+    },
+    {
+      "t": 69.7121,
+      "kind": "send",
+      "request": 59,
+      "lane": "planner"
+    },
+    {
+      "t": 69.713,
+      "kind": "send",
+      "request": 60,
+      "lane": "actor"
+    },
+    {
+      "t": 70.6035,
+      "kind": "openai_first_delta",
+      "request": 60
+    },
+    {
+      "t": 70.6356,
+      "kind": "proposal",
+      "request": 60
+    },
+    {
+      "t": 70.6833,
+      "kind": "dispatch",
+      "request": 60
+    },
+    {
+      "t": 70.7759,
+      "kind": "openai_first_delta",
+      "request": 59
+    },
+    {
+      "t": 70.8429,
+      "kind": "openai_usage",
+      "request": 60,
+      "tokens": 11958,
+      "cached": 11243
+    },
+    {
+      "t": 71.2961,
+      "kind": "openai_usage",
+      "request": 59,
+      "tokens": 11776,
+      "cached": 9462
+    },
+    {
+      "t": 71.4825,
+      "kind": "send",
+      "request": 61,
+      "lane": "actor"
+    },
+    {
+      "t": 72.3735,
+      "kind": "openai_first_delta",
+      "request": 61
+    },
+    {
+      "t": 72.4095,
+      "kind": "proposal",
+      "request": 61
+    },
+    {
+      "t": 72.6136,
+      "kind": "openai_usage",
+      "request": 61,
+      "tokens": 12689,
+      "cached": 11955
+    },
+    {
+      "t": 72.6776,
+      "kind": "send",
+      "request": 62,
+      "lane": "actor"
+    },
+    {
+      "t": 73.8955,
+      "kind": "openai_first_delta",
+      "request": 62
+    },
+    {
+      "t": 73.9138,
+      "kind": "proposal",
+      "request": 62
+    },
+    {
+      "t": 74.0331,
+      "kind": "openai_usage",
+      "request": 62,
+      "tokens": 13457,
+      "cached": 12686
+    },
+    {
+      "t": 74.1912,
+      "kind": "send",
+      "request": 63,
+      "lane": "planner"
+    },
+    {
+      "t": 74.1918,
+      "kind": "send",
+      "request": 64,
+      "lane": "actor"
+    },
+    {
+      "t": 74.9625,
+      "kind": "openai_first_delta",
+      "request": 64
+    },
+    {
+      "t": 74.9802,
+      "kind": "proposal",
+      "request": 64
+    },
+    {
+      "t": 75.1132,
+      "kind": "openai_usage",
+      "request": 64,
+      "tokens": 14235,
+      "cached": 13454
+    },
+    {
+      "t": 75.1822,
+      "kind": "dispatch",
+      "request": 64
+    },
+    {
+      "t": 75.605,
+      "kind": "send",
+      "request": 65,
+      "lane": "actor"
+    },
+    {
+      "t": 75.7693,
+      "kind": "openai_first_delta",
+      "request": 63
+    },
+    {
+      "t": 76.1566,
+      "kind": "openai_usage",
+      "request": 63,
+      "tokens": 14085,
+      "cached": 11773
+    },
+    {
+      "t": 76.5222,
+      "kind": "openai_first_delta",
+      "request": 65
+    },
+    {
+      "t": 76.5225,
+      "kind": "proposal",
+      "request": 65
+    },
+    {
+      "t": 76.5297,
+      "kind": "send",
+      "request": 66,
+      "lane": "review"
+    },
+    {
+      "t": 76.6824,
+      "kind": "openai_usage",
+      "request": 65,
+      "tokens": 14958,
+      "cached": 14232
+    },
+    {
+      "t": 79.9272,
+      "kind": "openai_first_delta",
+      "request": 66
+    },
+    {
+      "t": 81.3812,
+      "kind": "openai_usage",
+      "request": 66,
+      "tokens": 19024,
+      "cached": 14082
+    },
+    {
+      "t": 81.3823,
+      "kind": "answer"
+    }
+  ]
+}
