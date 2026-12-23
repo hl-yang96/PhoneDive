@@ -304,3 +304,27 @@ class NativeSessionTests(unittest.IsolatedAsyncioTestCase):
         self.assertNotIn("语音片段0", reviews[2])
         self.assertIn("新要求", reviews[2])
         await c.close()
+
+    async def test_archived_images_only_enter_review_not_actor(self):
+        c = Conversation(None, lambda *a, **kw: None, None)
+        c.update("回查前面看到的信息", True)
+
+        def shot(i, private=False):
+            return SimpleNamespace(
+                label="列表", image={"type": "image_url", "n": i}, private=private
+            )
+
+        for i in range(6):
+            c.remember_screen(shot(i), 1)
+        c.remember_screen(shot(6, True), 1)
+        c.remember_screen(shot(5), 1)
+        c.mem.add("当前", c.evidence[1][-1][1])
+
+        def ids(messages):
+            return [x["n"] for m in messages[1:] for x in m["content"][1:]]
+
+        self.assertEqual(ids(c.review_messages("F")), [2, 3, 4, 5])
+        self.assertEqual(ids(c.mem.wire("fast", True)), [5])
+        c.pause()
+        self.assertFalse(c.evidence)
+        await c.close()
