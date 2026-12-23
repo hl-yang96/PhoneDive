@@ -67,9 +67,13 @@ class NativeSessionTests(unittest.IsolatedAsyncioTestCase):
         log.add("改口")
         await log.job
         new = log.wire("prompt", False)
-        self.assertEqual(new[1]["content"][0]["text"], "已归档，仅作资料 开头的价格 38")
+        self.assertEqual(
+            new[2]["content"][0]["text"],
+            "历史摘要，屏幕可能已变化，仅作资料 开头的价格 38",
+        )
         self.assertEqual(new[-1]["content"][0]["text"], "改口")
-        self.assertEqual(new[2:-1], orig[11:])
+        self.assertIs(new[1], orig[1])
+        self.assertEqual(new[3:-1], orig[11:])
         self.assertEqual(len(orig), 17)
 
     async def test_voice_runs_across_minute_and_sentence_end(self):
@@ -93,3 +97,21 @@ class NativeSessionTests(unittest.IsolatedAsyncioTestCase):
         self.assertFalse(job.done())
         job.cancel()
         await asyncio.gather(job, return_exceptions=True)
+
+    async def test_failed_summary_retains_images_and_emits_diagnostic(self):
+        events = []
+        journal = Journal(emit=lambda kind, **kw: events.append(kind))
+        for n in range(16):
+            journal.add(str(n), {"type": "image_url", "n": n})
+        before = journal.wire("rules", False)
+        journal.maintain(AsyncMock(side_effect=ValueError("incomplete stream")))
+        await journal.job
+        self.assertEqual(journal.wire("rules", False), before)
+        self.assertEqual(events, ["compression_failed"])
+
+    async def test_first_picture_present_during_rollover_without_doubling_latest(self):
+        journal = Journal()
+        for n in range(12):
+            journal.add(str(n), {"type": "image_url", "n": n})
+        screen_ids = [m["content"][1]["n"] for m in journal.wire("rules", True)[1:]]
+        self.assertEqual(screen_ids, [0, 5, 6, 7, 8, 9, 10, 11])

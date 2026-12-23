@@ -366,7 +366,7 @@ class Flash:
 
     voice_history = ()
 
-    async def complete_messages(self, messages, serial):
+    async def complete_messages(self, messages, serial, *, max_tokens=350):
         payload = {
             "model": self.model,
             "stream": True,
@@ -376,7 +376,7 @@ class Flash:
                 if self.deepseek
                 else {"enable_thinking": False}
             ),
-            "max_tokens": 350,
+            "max_tokens": max_tokens,
             "messages": messages,
         }
         parts = []
