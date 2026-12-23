@@ -368,21 +368,37 @@ class Android:
         box, self.tap_region = self.tap_region, None
         local = shot.frame.image.crop(box).convert("L") if box else None
         previous_crop = local
+        # After a changed frame the decoder may go quiet immediately.
+        # Schedule the next check from its timestamp, not a second full poll.
+        interval = 0.06
         while True:
             now = time.monotonic()
             if now >= dispatched + 0.48 or self.touch.human:
                 return
-            await asyncio.sleep(min(0.06, dispatched + 0.48 - now))
+            await asyncio.sleep(min(interval, dispatched + 0.48 - now))
+            interval = 0.06
             frame = self.v.latest()
             if not frame:
                 continue
             current = thumbnail(frame[2])
-            if (
-                time.monotonic() - dispatched >= 0.12
-                and screen_delta(old, current) >= 0.03
-                and screen_delta(prev, current) < 0.03
-            ):
-                return
+            now = time.monotonic()
+            elapsed = now - dispatched
+            movement = screen_delta(prev, current)
+            if screen_delta(old, current) >= 0.03:
+                if elapsed >= 0.12 and movement < 0.03:
+                    return
+                if frame[0] > shot.frame.seq and dispatched < frame[1] <= now:
+                    # Do not mistake a short poll in the middle of an animation
+                    # for a settled page. A new frame restarts the quiet period.
+                    quiet_at = max(dispatched + 0.12, frame[1] + 0.06)
+                    if quiet_at <= now:
+                        return
+                    if quiet_at < min(now + 0.05, dispatched + 0.48):
+                        await asyncio.sleep(quiet_at - now)
+                        latest = self.v.latest()
+                        if latest and latest[0] == frame[0]:
+                            return
+                        interval = max(0, now + 0.06 - time.monotonic())
             if (
                 local is not None
                 and frame[0] > shot.frame.seq
@@ -393,8 +409,8 @@ class Android:
                 # Toggles can occupy <1% of the display. Wait for a stable local
                 # change, never use remote animation as evidence of that tap.
                 if (
-                    time.monotonic() - dispatched >= 0.18
-                    and screen_delta(prev, current) < 0.01
+                    elapsed >= 0.18
+                    and movement < 0.01
                     and screen_delta(local, crop) >= 0.03
                     and screen_delta(previous_crop, crop) < 0.01
                 ):

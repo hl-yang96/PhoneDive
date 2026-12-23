@@ -764,3 +764,39 @@ class RowTests(unittest.IsolatedAsyncioTestCase):
         with self.assertRaises(Handoff):
             await device.act(shot, "T 172 1170 图书馆", lambda: True, send)
         send.assert_not_called()
+
+    async def test_decoder_quiet_period_overlaps_existing_refresh_poll(self):
+        from unittest.mock import patch
+
+        from phonedive.native_android import Android, Observation
+
+        old = Image.new("RGB", (100, 200), "white")
+        new = Image.new("RGB", old.size, "black")
+        later = Image.new("RGB", old.size, "red")
+        shot = Observation(Frame(1, 0.5, old, "app"), [], "app", (), {})
+
+        async def run(moving):
+            now = 1.0
+
+            async def tick(dt):
+                nonlocal now
+                now += dt
+
+            def get():
+                if now < 1.085:
+                    return 1, 0.5, old
+                if moving and now >= 1.14:
+                    return 3, 1.14, later
+                return 2, 1.085, new
+
+            d = Android(None, Mock())
+            d.v.latest.side_effect = get
+            with (
+                patch("phonedive.native_android.time", Mock(monotonic=lambda: now)),
+                patch("phonedive.native_android.asyncio.sleep", tick),
+            ):
+                await d.refreshed(shot, 1)
+            self.assertAlmostEqual(now, 1.20 if moving else 1.145)
+
+        await run(False)
+        await run(True)
