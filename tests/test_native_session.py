@@ -62,6 +62,7 @@ class NativeSessionTests(unittest.IsolatedAsyncioTestCase):
         log = Journal()
         for n in range(16):
             log.add(str(n), {"type": "image_url", "n": n})
+        log.usage(0, 25000)
         orig = log.wire("prompt", False)
         log.maintain(AsyncMock(return_value="开头的价格 38"))
         log.add("改口")
@@ -103,18 +104,19 @@ class NativeSessionTests(unittest.IsolatedAsyncioTestCase):
         journal = Journal(emit=lambda kind, **kw: events.append(kind))
         for n in range(16):
             journal.add(str(n), {"type": "image_url", "n": n})
+        journal.usage(0, 25000)
         before = journal.wire("rules", False)
         journal.maintain(AsyncMock(side_effect=ValueError("incomplete stream")))
         await journal.job
         self.assertEqual(journal.wire("rules", False), before)
-        self.assertEqual(events, ["compression_failed"])
+        self.assertEqual(events, ["compressing", "compression_failed"])
 
-    async def test_first_picture_present_during_rollover_without_doubling_latest(self):
+    async def test_no_images_lost_before_summary_commit(self):
         journal = Journal()
         for n in range(12):
             journal.add(str(n), {"type": "image_url", "n": n})
         screen_ids = [m["content"][1]["n"] for m in journal.wire("rules", True)[1:]]
-        self.assertEqual(screen_ids, [0, 5, 6, 7, 8, 9, 10, 11])
+        self.assertEqual(screen_ids, list(range(12)))
 
     async def test_new_speech_does_not_queue_behind_obsolete_review(self):
         events = []
@@ -390,3 +392,52 @@ class NativeSessionTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(c.waits, 0)
         device.act.assert_awaited_once()
         await c.close()
+
+    async def test_boundary_is_nonblocking_and_keeps_new_input_both_lanes(self):
+        journal = Journal()
+        for i in range(12):
+            journal.add(str(i), {"type": "image_url", "n": i})
+        hold = asyncio.Event()
+
+        async def summarize(messages, lane):
+            self.assertEqual(lane, "memory")
+            await hold.wait()
+            return "已答复第一问，保留价格"
+
+        journal.maintain(summarize)
+        self.assertIsNone(journal.job)
+        journal.maintain(summarize, boundary=True)
+        before = journal.wire("p", True)
+        journal.add("改口")
+        self.assertEqual(journal.wire("p", True)[:-1], before)
+        self.assertEqual(journal.wire("p", False)[:-1], before)
+        hold.set()
+        await journal.job
+        journal.usage(0, 99999)
+        self.assertEqual(journal.measured, 0)
+        for actor in (True, False):
+            now = journal.wire("p", actor)
+            self.assertIn("价格", str(now))
+            self.assertIn("改口", str(now[-1]))
+            self.assertEqual(now[-2]["content"][1]["n"], 11)
+            self.assertLess(len(now), len(before))
+
+    async def test_stalled_summary_cannot_overwrite_fallback(self):
+        journal = Journal()
+        for n in range(18):
+            journal.add("画面", {"type": "image_url", "n": n})
+        journal.usage(0, 26000)
+        journal.maintain(AsyncMock(return_value="过期"))
+        for _ in range(120):
+            journal.add("用户第3句定稿 香港动作片" + "汉" * 160)
+            journal.maintain(AsyncMock())
+        await journal.job
+        self.assertNotIn("过期", journal.summary)
+        self.assertIn("香港动作片", journal.summary)
+        self.assertEqual(journal.epoch, 1)
+        frames = [
+            m["content"][1]["n"]
+            for m in journal.wire("p", True)[1:]
+            if len(m["content"]) > 1
+        ]
+        self.assertEqual(frames, [0, 17])

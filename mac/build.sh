@@ -15,8 +15,7 @@ env['PHONEDIVE_LIGHT_JPEG']='1' if os.getenv('PHONEDIVE_LIGHT_JPEG')=='1' else '
 engine=os.getenv('PHONEDIVE_ENGINE','')
 if engine in ('astra','sol','terra'):
  env['PHONEDIVE_ENGINE']=engine
- env['PHONEDIVE_ASTRA_FULL']='1' if os.getenv('PHONEDIVE_ASTRA_FULL')=='1' else '0'
- env['PHONEDIVE_ASTRA_DELTA']='1' if os.getenv('PHONEDIVE_ASTRA_DELTA')=='1' else '0'
+ env['PHONEDIVE_ASTRA_DELTA']='1' if os.getenv('PHONEDIVE_ASTRA_DELTA','1')=='1' else '0'
  env['PHONEDIVE_ASTRA_FAST']='1' if os.getenv('PHONEDIVE_ASTRA_FAST')=='1' else '0'
  path=folder/'Info.plist'
  info=plistlib.loads(path.read_bytes())
