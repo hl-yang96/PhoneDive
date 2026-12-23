@@ -368,6 +368,7 @@ class NativeSessionTests(unittest.IsolatedAsyncioTestCase):
         with patch("phonedive.native_bridge.emit"):
             b = Bridge()
             b.audio_key = "test"
+            b.voice_installed = True
             b.device = Mock()
             c = b.conversation = Mock(listen=listen)
             await b.command({"kind": "speak"})

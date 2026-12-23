@@ -1,4 +1,5 @@
 import argparse
+import json
 import os
 import subprocess
 import sys
@@ -18,7 +19,9 @@ def main():
         description="PhoneDive · Skydive-inspired Android control"
     )
     sub = p.add_subparsers(dest="command", required=True)
-    sub.add_parser("setup", help="download and verify pinned scrcpy server")
+    setup_parser = sub.add_parser("setup", help="prepare scrcpy and optionally select a native model source")
+    setup_parser.add_argument("--source", choices=("codex", "openai", "deepseek"))
+    setup_parser.add_argument("--login", action="store_true", help="explicitly start official Codex login")
     sub.add_parser(
         "apps", help="list launchable application names and packages locally"
     ).add_argument("--serial")
@@ -32,6 +35,7 @@ def main():
         a = sub.add_parser(name)
         a.add_argument("--serial")
         if name == "doctor":
+            a.add_argument("--json", action="store_true", help="print non-secret setup diagnostics")
             continue
         a.add_argument("task")
         a.add_argument(
@@ -62,6 +66,18 @@ def main():
         if args.command == "replay":
             return replay(args.path)
         if args.command == "setup":
+            from . import onboarding
+
+            if args.login and args.source != "codex":
+                raise ValueError("--login requires --source codex")
+            if args.source:
+                onboarding.save_selection(args.source)
+            if args.login:
+                if not onboarding.launch_codex_login(terminal=False):
+                    raise RuntimeError("Official Codex login did not finish; retry codex login, then phonedive doctor")
+            if args.source == "codex":
+                state = onboarding.codex_status()
+                print(state["reason"])
             print(server(True))
             return
         if args.command == "apps":
@@ -73,9 +89,27 @@ def main():
                     print(f"{label}\t{pkg}")
             return
         if args.command == "doctor":
-            server()
-            select(args.serial)
-            print("Verified server and authorized ADB device")
+            from . import onboarding
+
+            source, engine, _ = onboarding.initial_selection(bool(onboarding.existing_key("deepseek")))
+            device, _ = onboarding.device_status(args.serial)
+            codex = onboarding.codex_status()
+            try:
+                server()
+                projection = dict(ready=True, reason="Pinned scrcpy server verified")
+            except (OSError, RuntimeError, ValueError):
+                projection = dict(ready=False, reason="Run phonedive setup to prepare the pinned scrcpy server")
+            configured = codex["state"] == "ready" if source == "codex" else bool(source and onboarding.existing_key(source))
+            result = dict(source=source, engine=engine, configured=configured, codex=codex, device=device, projection=projection)
+            if args.json:
+                print(json.dumps(result, ensure_ascii=False))
+            else:
+                print("Model: " + (source or "not selected; run phonedive setup --source codex"))
+                print(codex["reason"])
+                print("Device: " + device["state"])
+                for step in device["steps"]:
+                    print(step)
+                print(projection["reason"])
             return
         if args.trace:
             with open(args.trace, "x"):
