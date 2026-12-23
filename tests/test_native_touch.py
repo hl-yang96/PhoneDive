@@ -176,3 +176,41 @@ class TouchTests(unittest.IsolatedAsyncioTestCase):
             with self.assertRaises(Handoff):
                 await d.act(shot, op, lambda: True, send)
             send.assert_not_called()
+
+    async def test_fixed_control_needs_label_and_stable_page_through_dispatch(self):
+        from unittest.mock import AsyncMock
+
+        from phonedive.native_android import Android, Observation
+
+        page = Image.new("RGB", (500, 1000), "white")
+        old = Frame(1, 1, page, "app/page")
+        video = page.copy()
+        ImageDraw.Draw(video).rectangle((0, 0, 500, 405), fill="black")
+        changed = video.copy()
+        ImageDraw.Draw(changed).rectangle((390, 780, 480, 850), fill="red")
+        mid = Frame(2, 2, video, old.window)
+        rows = [
+            {"text": name, "bounds": (x, y, x + 70, y + 40)}
+            for name, x, y in [
+                ("筛选信息", 40, 530),
+                ("查看详情", 400, 790),
+                ("周末优惠", 240, 680),
+            ]
+        ]
+        for end, labels, expected in [
+            (video, rows, True),
+            (changed, rows, False),
+            (video, rows[:2], False),
+        ]:
+            d = Android(None, None)
+            d.touch = Mock(human=False, gesture=AsyncMock(return_value=True))
+            d.capture = AsyncMock(side_effect=[mid, Frame(3, 3, end, old.window)])
+            d.inspect = Mock(return_value=labels)
+            send = Mock()
+            await d.act(
+                Observation(old, rows, "app", (), {}),
+                "T 870 810 查看详情",
+                lambda: True,
+                send,
+            )
+            self.assertEqual(send.called, expected)

@@ -34,6 +34,35 @@ def on_target(before, after, pos=None, *, prior=(), rows=()):
     )
 
 
+def static_control(before, after, pos, labels):
+    """A labeled control in an unchanged half opposite moving media."""
+    if (
+        not pos
+        or not before.window
+        or before.window != after.window
+        or before.image.size != after.image.size
+        or after.seq < before.seq
+        or after.stamp < before.stamp
+    ):
+        return False
+    x, y = pos
+    w, h = before.image.size
+    if not (0.06 * h < y < 0.94 * h and abs(y - h / 2) > 0.17 * h):
+        return False
+    if not any(
+        l < x < r and t < y < b and len(row["text"].strip()) >= 2
+        for row in labels
+        if row.get("bounds")
+        for l, t, r, b in [row["bounds"]]
+    ):
+        return False
+    top = 0 if y < h / 2 else h // 2
+    area = (0, top, w, top + h // 2)
+    return (
+        compare(before.image.crop(area), after.image.crop(area), (x, y - top)) is None
+    )
+
+
 def stable_navigation(before, after, prior, rows):
     """Allow a coordinate-free Back only on the same identifiable page.
 

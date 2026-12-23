@@ -9,7 +9,7 @@ from .agent import PRIVATE_FORM, protect, shield_suggestions
 from .app_inventory import inventory
 from .duplex import Frame
 from .motion_guard import skip_control
-from .native_touch import Touch, on_target, point, stable_navigation
+from .native_touch import Touch, on_target, point, stable_navigation, static_control
 from .speech_run import image_block, navigation_anchors
 from .vision import inspect_screen, vision_tool
 
@@ -297,7 +297,12 @@ class Android:
                 return reject("window")
         elif op not in ("A", "H", "R") and not on_target(old, current, target):
             back = op == "B" and not shot.private
-            if not back and (target is None or not skip_control(old, shot.rows)):
+            fixed = op == "T" and static_control(old, current, target, shot.rows)
+            if (
+                not back
+                and not fixed
+                and (target is None or not skip_control(old, shot.rows))
+            ):
                 return reject("visual")
             rows = await asyncio.to_thread(self.inspect, current)
             if rows is None:
@@ -305,10 +310,26 @@ class Android:
             if back:
                 if not stable_navigation(old, current, shot.rows, rows):
                     return reject("page")
+            elif fixed:
+                if not stable_navigation(
+                    old, current, shot.rows, rows
+                ) or not static_control(old, current, target, rows):
+                    return reject("page")
+                try:
+                    protect(rows, f"T {pos[0]} {pos[1]}")
+                except RuntimeError:
+                    return "需要接管 · 请确认并亲自操作该控件，之后继续说话。"
             elif not on_target(old, current, target, prior=shot.rows, rows=rows):
                 return reject("skip")
             last = await self.capture()
-            if not last or not on_target(current, last, target):
+            if fixed:
+                if (
+                    not last
+                    or not static_control(current, last, target, rows)
+                    or not static_control(old, last, target, shot.rows)
+                ):
+                    return reject("recheck")
+            elif not last or not on_target(current, last, target):
                 # Video can continue to paint during OCR. Recheck that the
                 # matching labels are still at their original positions.
                 if not back or not last or last.window != current.window:
