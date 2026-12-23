@@ -36,3 +36,13 @@ jobs:
       - run: python -m unittest discover -s tests -p test_studio_ui.py
         env:
           PHONEDIVE_UI_TEST: '1'
+  mac-gestures:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Type-check native Mac window
+        run: swiftc -swift-version 5 -parse-as-library -target "$(uname -m)-apple-macos14.0" -typecheck mac/PhoneDive.swift mac/Gesture.swift
+      - name: Check mirror geometry and action hints
+        run: |
+          swiftc -swift-version 5 -parse-as-library -target "$(uname -m)-apple-macos14.0" mac/tests/GestureChecks.swift mac/Gesture.swift -o "$RUNNER_TEMP/gesture-checks"
+          "$RUNNER_TEMP/gesture-checks"
