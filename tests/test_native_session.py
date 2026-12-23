@@ -328,3 +328,65 @@ class NativeSessionTests(unittest.IsolatedAsyncioTestCase):
         c.pause()
         self.assertFalse(c.evidence)
         await c.close()
+
+    async def test_both_tracks_distinguish_old_and_fresh_unchanged_frames(self):
+        import time
+
+        from PIL import Image
+
+        from phonedive.duplex import Frame
+
+        im = Image.new("RGB", (100, 200), "black")
+        shot = SimpleNamespace(
+            label="应用",
+            anchors=[],
+            image={"type": "image_url"},
+            frame=Frame(1, time.monotonic(), im, "screen"),
+        )
+
+        async def act(shot, raw, fresh, sent):
+            sent("点击 关闭")
+            return "已派发"
+
+        device = SimpleNamespace(
+            apps="",
+            observe=AsyncMock(return_value=shot),
+            act=AsyncMock(side_effect=act),
+            refreshed=AsyncMock(),
+        )
+        c = Conversation(device, lambda *a, **kw: None, None)
+        c.client = AsyncMock()
+        c.wait = AsyncMock()
+        prompts = {"actor": [], "planner": []}
+
+        async def reply(messages, lane):
+            prompts[lane].append(str(messages))
+            if lane == "planner":
+                return "核对"
+            return "T 110 250 关闭" if len(prompts["actor"]) == 1 else "V"
+
+        c.request = reply
+        c.update("关闭弹窗", False)
+        await c.step()
+        await c.plan
+        c.last_plan = 0
+        await c.step()
+        await c.plan
+        c.update("关闭弹窗，继续查询", True)
+        shot.frame = Frame(2, time.monotonic(), im, "screen")
+        c.last_plan = 0
+        await c.step()
+        await c.plan
+        for lane in prompts:
+            self.assertNotIn("距派发", prompts[lane][0])
+            self.assertIn("采集于派发前", prompts[lane][1])
+            self.assertIn("点击 关闭", prompts[lane][2])
+            self.assertIn("等待加载1次", prompts[lane][2])
+            self.assertIn("0.0%", "".join(prompts[lane][2:]))
+        shot.frame = Frame(3, time.monotonic(), im, "new")
+        self.assertIn("窗口已变", c.feedback(shot, time.monotonic()))
+        c.takeover("鼠标")
+        self.assertEqual(c.feedback(shot, time.monotonic()), "")
+        self.assertEqual(c.waits, 0)
+        device.act.assert_awaited_once()
+        await c.close()
