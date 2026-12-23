@@ -1,0 +1,50 @@
+import asyncio
+import unittest
+from types import SimpleNamespace
+from unittest.mock import Mock
+
+from PIL import Image, ImageDraw
+
+from phonedive.duplex import Frame
+from phonedive.native_touch import Touch, on_target, point
+
+
+class TouchTests(unittest.IsolatedAsyncioTestCase):
+    async def test_mouse_preempts_drag_without_late_up(self):
+        sock = Mock()
+        t = Touch(SimpleNamespace(_control=sock))
+        size = (720, 1280)
+        job = asyncio.create_task(t.gesture(size, (400, 300), (200, 200)))
+        await asyncio.sleep(0)
+        t.mouse("down", size, (90, 310))
+        self.assertFalse(await job)
+        self.assertTrue(t.human)
+        t.mouse("move", size, (99, 330))
+        t.mouse("up", size, (99, 330))
+        self.assertEqual(
+            [m.args[0][1] for m in sock.sendall.call_args_list], [0, 1, 0, 2, 1]
+        )
+        self.assertEqual(point(size, 1000, 1000), (719, 1279))
+
+    def test_banner_window_target_and_countdown(self):
+        im = Image.new("RGB", (400, 800), "white")
+        ImageDraw.Draw(im).rectangle((115, 450, 285, 510), fill="black")
+        old = Frame(1, 1, im, "app")
+        new = im.copy()
+        ImageDraw.Draw(new).rectangle((0, 105, 400, 180), fill="blue")
+        self.assertTrue(on_target(old, Frame(2, 2, new, "app"), (200, 480)))
+        self.assertFalse(on_target(old, Frame(2, 2, new, "app"), (200, 125)))
+        self.assertFalse(on_target(old, Frame(2, 2, im, "other"), (200, 480)))
+        rows = lambda sec: [{"text": f"跳过{sec}", "bounds": (320, 70, 390, 110)}]
+        ImageDraw.Draw(new).rectangle((320, 70, 390, 110), fill="black")
+        for sec, expected in [(3, True), (5, False), (None, False)]:
+            self.assertEqual(
+                on_target(
+                    old,
+                    Frame(2, 2, new, "app"),
+                    (355, 90),
+                    prior=rows(4),
+                    rows=rows(sec) if sec else [],
+                ),
+                expected,
+            )
