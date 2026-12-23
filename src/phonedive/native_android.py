@@ -154,6 +154,18 @@ class Android:
             if len(packages) != 1:
                 return "启动名称不可用，请查看桌面或用列表原名"
             package = packages[0]
+            raw = await asyncio.to_thread(
+                self.p.adb,
+                "shell",
+                "cmd",
+                "package",
+                "resolve-activity",
+                "--brief",
+                package,
+            )
+            component = raw.decode().strip().split("\n")[-1]
+            if not re.fullmatch(re.escape(package) + r"/[.a-zA-Z0-9_$]+", component):
+                return "系统找不到入口，请从桌面操作"
             label = "打开 " + rest
         elif op == "I":
             if not rest or not re.fullmatch(r"[^\r\n\x00]{1,256}", rest):
@@ -207,8 +219,8 @@ class Android:
                 "android.intent.category.LAUNCHER",
                 "-f",
                 "0x10200000",
-                "-p",
-                package,
+                "-n",
+                component,
             )
         elif op == "I":
             await asyncio.to_thread(self.v.clipboard, rest)

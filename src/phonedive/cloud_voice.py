@@ -182,7 +182,7 @@ class BailianVoice:
                     and not item.get("heartbeat")
                     and active
                     and not held
-                    and not wav
+                    and (live or not wav)
                 ):
                     if live:
                         yield "final", sentence.final(), elapsed
