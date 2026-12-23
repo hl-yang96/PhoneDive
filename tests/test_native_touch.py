@@ -34,7 +34,14 @@ class TouchTests(unittest.IsolatedAsyncioTestCase):
         device.touch.gesture.assert_not_awaited()
         shot.rows = [metric]
         await device.act(shot, "T 150 189 标题", lambda: True, send)
-        send.assert_called_once_with("点击 标题")
+        send.assert_called_once_with(
+            "点击 标题",
+            gesture={
+                "size": f.image.size,
+                "start": device.touch.gesture.await_args.args[1],
+                "end": None,
+            },
+        )
 
     async def test_mouse_preempts_drag_without_late_up(self):
         sock = Mock()
@@ -388,6 +395,10 @@ class RowTests(unittest.IsolatedAsyncioTestCase):
         ]:
             await d.act(shot, raw, lambda: True, sent)
             self.assertEqual(d.touch.gesture.await_args.args[1:], (pos, end))
+            self.assertEqual(
+                sent.call_args.kwargs["gesture"],
+                {"size": (576, 1280), "start": pos, "end": end},
+            )
 
     def test_downsampling_is_after_redaction_and_keeps_source(self):
         import base64

@@ -159,11 +159,11 @@ class Direct:
         def fresh():
             return gen == self.generation and not self.stopped
 
-        def sent(label):
+        def sent(label, **display):
             now = time.monotonic()
             gap = None if self.previous is None else round(now - self.previous, 3)
             self.previous = now
-            self.emit("dispatch", op=raw[0], text=label, gap=gap)
+            self.emit("dispatch", op=raw[0], text=label, gap=gap, **display)
 
         try:
             result = await self.device.act(shot, raw, fresh, sent)

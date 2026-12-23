@@ -523,7 +523,7 @@ class Conversation:
 
         dispatch_time = None
 
-        def sent(label):
+        def sent(label, **display):
             nonlocal dispatch_time
             now = dispatch_time = time.monotonic()
             self.before_action = None
@@ -542,7 +542,7 @@ class Conversation:
                 else round(now - self.prev_dispatch, 3)
             )
             self.prev_dispatch = now
-            self.emit("dispatch", text=label, op=op, revision=rev, gap=dt)
+            self.emit("dispatch", text=label, op=op, revision=rev, gap=dt, **display)
             self.waits = 0
             self.last_input = None
             frame = getattr(shot, "frame", None)

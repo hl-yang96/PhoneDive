@@ -584,7 +584,9 @@ class Android:
             sent(label)
             self.touch.key({"B": 4, "H": 3, "R": 187}[op])
         else:
-            sent(label)
+            # Mirror only the checked, resolved gesture in the video frame's
+            # coordinate system. Never expose or infer positions from a proposal.
+            sent(label, gesture={"size": size, "start": pos, "end": end})
             ok = await self.touch.gesture(
                 size, pos, end, hold=0.58 if op == "L" else 0, double=op == "D"
             )
