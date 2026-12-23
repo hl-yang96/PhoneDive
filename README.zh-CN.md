@@ -2,7 +2,7 @@
 
 **把 Skydive 的连续交互带到 Android。** 一台 Mac 接上真机或模拟器，普通视觉模型就能连续看屏、翻页、跨 App 查证。独立开源项目，MIT 许可。
 
-[English](README.md) · [免密钥回放](#离线回放) · [连接手机](#连接手机) · [速度明细](bench/live/fixed-pairs.json) · [四方评测](bench/paired/README.md)
+[English](README.md) · [免密钥回放](#离线回放) · [连接手机](#连接手机) · [速度明细](bench/live/fixed-pairs.json) · [四方评测](bench/paired/README.md) · [原生 Mac 窗口](docs/native.md)
 
 ## 一句话还没说完，手机已经打开了猫眼
 

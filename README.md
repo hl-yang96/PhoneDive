@@ -2,7 +2,7 @@
 
 **Continuous screen observation. Native Android gestures. Standard vision models.** Run on a Mac with a USB phone or emulator. Open source under MIT, independently built and inspired by [OpenAI Skydive](https://openai.com/index/meet-skydive/).
 
-[简体中文](README.zh-CN.md) · [Offline demo](#try-the-replay) · [Connect Android](#connect-android) · [Speed data](bench/live/fixed-pairs.json) · [Four-agent scores](bench/paired/README.md)
+[简体中文](README.zh-CN.md) · [Offline demo](#try-the-replay) · [Connect Android](#connect-android) · [Speed data](bench/live/fixed-pairs.json) · [Four-agent scores](bench/paired/README.md) · [Native macOS app](docs/native.md)
 
 ## The app opens before the voice turn ends
 
