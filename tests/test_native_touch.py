@@ -445,6 +445,10 @@ class RowTests(unittest.IsolatedAsyncioTestCase):
         from phonedive.native_android import Android, sparse_loading
 
         im = Image.new("RGB", (144, 288), "white")
+        self.assertTrue(sparse_loading(im))
+        editor = im.copy()
+        ImageDraw.Draw(editor).rectangle((10, 6, 65, 16), fill="black")
+        self.assertFalse(sparse_loading(editor))
         for y in range(32, 256, 16):
             ImageDraw.Draw(im).rectangle((12, y, 105, y + 4), fill=(234, 234, 234))
         self.assertTrue(sparse_loading(im))

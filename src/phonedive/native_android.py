@@ -136,7 +136,12 @@ def sparse_loading(image):
     from .readiness import placeholders
     from .runtime import grid
 
-    sample = grid(image).crop((0, 24, 144, 264))
+    reduced = grid(image)
+    # Some transitions paint a solid white surface before even a skeleton
+    # exists. Include the header and footer so an empty editor is not blank.
+    if reduced.getextrema()[0] >= 240:
+        return True
+    sample = reduced.crop((0, 24, 144, 264))
     if sum(sample.histogram()[:164]) > sample.width * sample.height * 0.0025:
         return False
     return placeholders(image)
