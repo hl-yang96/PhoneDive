@@ -498,3 +498,23 @@ class NativeSessionTests(unittest.IsolatedAsyncioTestCase):
         c.takeover("鼠标")
         self.assertIsNone(c.before_action)
         await c.close()
+
+    async def test_loading_token_rechecks_if_submitted_frame_was_replaced(self):
+        from unittest.mock import Mock
+
+        shot = SimpleNamespace(label="页面", anchors=[], image={}, frame=object())
+        d = SimpleNamespace(
+            apps="",
+            observe=AsyncMock(return_value=shot),
+            advanced=Mock(side_effect=[True, False]),
+        )
+        c = Conversation(d, lambda *a, **kw: None, None)
+        c.client = AsyncMock()
+        c.request = AsyncMock(return_value="V")
+        c.wait = AsyncMock()
+        c.update("查看结果", True)
+        await c.step()
+        c.wait.assert_not_called()
+        await c.step()
+        c.wait.assert_awaited_once_with(0.22)
+        await c.close()

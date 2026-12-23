@@ -426,6 +426,12 @@ class Conversation:
             if rev != self.rev:
                 return
             if op == "V":
+                # V refers to the submitted frame. A new page may already
+                # have arrived during inference. Re-observe it immediately.
+                advanced = getattr(self.device, "advanced", None)
+                if advanced and advanced(shot.frame):
+                    self.emit("loading_changed")
+                    return
                 await self.wait(0.22)
                 return
             if not self.finished:

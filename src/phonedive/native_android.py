@@ -131,6 +131,17 @@ def thumbnail(im):
     return im.resize((72, 160)).convert("L").crop((0, 8, 72, 154))
 
 
+def sparse_loading(image):
+    """Bounded scheduling hint only. Dense content and real controls win."""
+    from .readiness import placeholders
+    from .runtime import grid
+
+    sample = grid(image).crop((0, 24, 144, 264))
+    if sum(sample.histogram()[:164]) > sample.width * sample.height * 0.0025:
+        return False
+    return placeholders(image)
+
+
 def private_screen():
     """A synthetic placeholder contains no pixels, text or coordinates from the form."""
     from PIL import Image
@@ -156,6 +167,7 @@ class Android:
         self.human_until = 0
         self.audit = None
         self.tap_region = None
+        self.loading_until = 0
 
     def load(self):
         self.tool = vision_tool()
@@ -208,12 +220,39 @@ class Android:
         shield_suggestions(frame.image, rows)
         return rows
 
+    def advanced(self, frame, threshold=0.03):
+        if self.v is None:
+            return False
+        latest = self.v.latest()
+        if not latest or latest[0] <= frame.seq or latest[1] <= frame.stamp:
+            return False
+        return (
+            latest[2].size != frame.image.size
+            or screen_delta(thumbnail(frame.image), thumbnail(latest[2])) >= threshold
+        )
+
     async def observe(self):
         if self.touch.human or time.monotonic() < self.human_until or not self.tool:
             return
         f = await self.capture()
         if not f:
             return
+        deadline, self.loading_until = self.loading_until, 0
+        if deadline > time.monotonic() and sparse_loading(f.image):
+            # The display can settle on a skeleton. Sample the video only,
+            # then acquire focus and inspect the replacement from scratch.
+            while time.monotonic() < deadline:
+                if self.touch.human or time.monotonic() < self.human_until:
+                    return
+                if self.advanced(f):
+                    break
+                await asyncio.sleep(0.04)
+            f = await self.capture()
+            if not f:
+                return
+        return await self.prepare(f, refresh=True)
+
+    async def prepare(self, f, *, refresh):
         package = f.window.split()[-1].split("/")[0]
         if package in {
             "com.android.systemui",
@@ -233,6 +272,15 @@ class Android:
             return Observation(
                 f, [], self.names.get(package, package), (), private_screen(), True
             )
+        # A substantial page replacement during the local audit makes a
+        # cloud decision on those pixels stale. Retry once, even on video.
+        if refresh and self.advanced(f, 0.12):
+            if self.touch.human or time.monotonic() < self.human_until:
+                return
+            fresh = await self.capture()
+            if not fresh:
+                return
+            return await self.prepare(fresh, refresh=False)
         anchors = navigation_anchors(f.image, rows)
         # Reduce bytes only on the cloud copy. Keep phone pixels and local checks intact.
         quality = 55 if os.environ.get("PHONEDIVE_LIGHT_JPEG") == "1" else 89
@@ -267,6 +315,7 @@ class Android:
 
     async def refreshed(self, shot, dispatched):
         """Sample on the display clock. Speech arriving in between stays queued."""
+        self.loading_until = dispatched + 0.90
         old = thumbnail(shot.frame.image)
         prev = old
         box, self.tap_region = self.tap_region, None

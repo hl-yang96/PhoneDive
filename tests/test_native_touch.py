@@ -411,3 +411,60 @@ class RowTests(unittest.IsolatedAsyncioTestCase):
             await d.refreshed(Observation(Frame(1, 0, a, "app"), [], "app", (), {}), 1)
         self.assertEqual(v.latest.call_count, 5)
         self.assertIsNone(d.tap_region)
+
+    async def test_replace_frame_during_audit_once_and_recheck_protection(self):
+        from unittest.mock import AsyncMock
+
+        from phonedive.native_android import Android, Handoff
+
+        im = Image.new("RGB", (200, 400), "white")
+        changed = Image.new("RGB", im.size, "black")
+        delivered = Frame(2, 2, changed, "app/.New")
+        video = Mock()
+        video.latest.return_value = (2, 2, changed)
+        d = Android(None, video, edge=720)
+        d.tool = "test"
+        old = Frame(1, 1, im, "app/.Old")
+        d.capture = AsyncMock(side_effect=[old, delivered])
+        d.inspect = Mock(side_effect=[[], []])
+        shot = await d.observe()
+        self.assertIs(shot.frame, delivered)
+        self.assertEqual(d.inspect.call_count, 2)
+        d.capture = AsyncMock(
+            side_effect=[old, Frame(3, 3, changed, "com.android.systemui/.Lock")]
+        )
+        d.inspect = Mock(return_value=[])
+        with self.assertRaises(Handoff):
+            await d.observe()
+        d.inspect.assert_called_once()
+
+    async def test_sparse_skeleton_wait_is_bounded_and_skippable(self):
+        import time
+        from unittest.mock import AsyncMock, patch
+
+        from phonedive.native_android import Android, sparse_loading
+
+        im = Image.new("RGB", (144, 288), "white")
+        for y in range(32, 256, 16):
+            ImageDraw.Draw(im).rectangle((12, y, 105, y + 4), fill=(234, 234, 234))
+        self.assertTrue(sparse_loading(im))
+        populated = im.copy()
+        ImageDraw.Draw(populated).rectangle((12, 40, 130, 90), fill="black")
+        self.assertFalse(sparse_loading(populated))
+        d = Android(None, Mock())
+        d.tool = "test"
+        old = Frame(1, 1, im, "app/.Old")
+        d.capture = AsyncMock(return_value=old)
+        d.inspect = Mock(return_value=[])
+        d.v.latest.return_value = (2, 2, im)
+        self.assertFalse(d.advanced(old))
+        d.loading_until = time.monotonic() + 0.02
+        shot = await asyncio.wait_for(d.observe(), 1)
+        self.assertIs(shot.frame, old)
+        self.assertEqual(d.loading_until, 0)
+        d.loading_until = time.monotonic() + 1
+        with patch(
+            "phonedive.native_android.asyncio.sleep",
+            side_effect=lambda _: setattr(d.touch, "human", True),
+        ):
+            self.assertIsNone(await d.observe())
