@@ -192,6 +192,10 @@ class Bridge:
                 self.key,
                 gpt_live=self.gpt_live,
                 astra=self.astra,
+                compact=not (
+                    self.astra and os.environ.get("PHONEDIVE_ASTRA_FULL") == "1"
+                ),
+                delta=self.astra and os.environ.get("PHONEDIVE_ASTRA_DELTA") == "1",
                 fast=self.astra and os.environ.get("PHONEDIVE_ASTRA_FAST") == "1",
             )
         self.conversation = c

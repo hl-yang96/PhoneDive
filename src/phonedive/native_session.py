@@ -121,6 +121,7 @@ class Conversation:
         gpt_live=False,
         astra=False,
         fast=False,
+        delta=False,
     ):
         self.device = device
         self.emit = emit
@@ -141,6 +142,7 @@ class Conversation:
         self.gpt_live = gpt_live
         self.astra = astra
         self.fast = fast
+        self.delta = astra and delta
         self.configure(key)
         self.advice_rev = 0
         self.last_plan = 0
@@ -153,6 +155,12 @@ class Conversation:
 
     def configure(self, key):
         if self.client or not key:
+            return
+        if self.delta:
+            from .astra import AstraSession
+
+            self.client = AstraSession(key, self.provider, fast=self.fast)
+            self.client.preconnect()
             return
         if self.gpt_live or self.astra:
             from .gpt_live import LiveController
@@ -170,11 +178,10 @@ class Conversation:
         self.request_id += 1
         seq = self.request_id
         self.emit("send", request=seq, lane=lane, revision=self.rev)
-        if lane == "review":
-            return await self.client.complete_messages(messages, seq, max_tokens=1400)
-        if lane in ("planner", "memory"):
-            return await self.client.complete_messages(messages, seq, max_tokens=700)
-        return await self.client.complete_messages(messages, seq)
+        budget = {"review": 1400, "planner": 700, "memory": 700}.get(lane, 350)
+        if self.delta:
+            return await self.client.complete_lane(messages, seq, lane, budget)
+        return await self.client.complete_messages(messages, seq, max_tokens=budget)
 
     def update(self, words, final, *, typed=False):
         if not words.strip():

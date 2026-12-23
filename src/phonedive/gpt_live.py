@@ -208,8 +208,24 @@ class LiveController:
             headers={"Authorization": "Bearer " + key}, timeout=30, http2=True
         )
 
-    async def complete_messages(self, messages, serial, *, max_tokens=350):
-        body = {
+    def record_usage(self, info, serial):
+        usage = info.get("usage") or {}
+        self.emit(
+            "openai_usage",
+            request=serial,
+            model=info.get("model"),
+            tier=info.get("service_tier"),
+            written=(usage.get("input_tokens_details") or {}).get("cache_write_tokens"),
+            reasoning=(usage.get("output_tokens_details") or {}).get(
+                "reasoning_tokens"
+            ),
+            tokens=usage.get("input_tokens"),
+            output=usage.get("output_tokens"),
+            cached=(usage.get("input_tokens_details") or {}).get("cached_tokens"),
+        )
+
+    def body(self, messages, max_tokens):
+        return {
             "model": ASTRA if self.astra else VISION,
             "instructions": messages[0]["content"],
             "input": convert(messages),
@@ -219,8 +235,12 @@ class LiveController:
             **({"service_tier": "fast"} if self.fast else {}),
             "max_output_tokens": max_tokens,
         }
+
+    async def complete_messages(self, messages, serial, *, max_tokens=350):
         async with self.client.stream(
-            "POST", "https://api.openai.com/v1/responses", json=body
+            "POST",
+            "https://api.openai.com/v1/responses",
+            json=self.body(messages, max_tokens),
         ) as r:
             r.raise_for_status()
             parts = []
@@ -239,24 +259,7 @@ class LiveController:
                     parts.append(e["delta"])
                 elif e["type"] == "response.completed":
                     info = e["response"]
-                    usage = info.get("usage") or {}
-                    self.emit(
-                        "openai_usage",
-                        request=serial,
-                        model=info.get("model"),
-                        tier=info.get("service_tier"),
-                        written=(usage.get("input_tokens_details") or {}).get(
-                            "cache_write_tokens"
-                        ),
-                        reasoning=(usage.get("output_tokens_details") or {}).get(
-                            "reasoning_tokens"
-                        ),
-                        tokens=usage.get("input_tokens"),
-                        output=usage.get("output_tokens"),
-                        cached=(usage.get("input_tokens_details") or {}).get(
-                            "cached_tokens"
-                        ),
-                    )
+                    self.record_usage(info, serial)
                     text = "".join(parts).strip()
                     if text and info.get("status") == "completed":
                         return text

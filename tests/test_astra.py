@@ -1,0 +1,68 @@
+import unittest
+from unittest.mock import AsyncMock
+
+from phonedive.astra import AstraSession
+from phonedive.native_session import message
+
+
+class AstraTransportTest(unittest.IsolatedAsyncioTestCase):
+    async def asyncSetUp(self):
+        self.c = AstraSession("dummy", lambda *a, **k: None)
+        self.addAsyncCleanup(self.c.close)
+        self.actor = self.c.links["actor"] = AsyncMock()
+        self.planner = self.c.links["planner"] = AsyncMock()
+        self.initial = [{"role": "system", "content": "rules"}, message("start")]
+        self.c.complete_messages = AsyncMock(return_value="fallback")
+
+    async def send(self, history, serial, lane="actor"):
+        link = self.c.links[lane]
+        link.receive.side_effect = [
+            {"type": "response.output_text.delta", "delta": "W"},
+            {
+                "type": "response.completed",
+                "response": {"id": str(serial), "status": "completed"},
+            },
+        ]
+        self.assertEqual(await self.c.complete_lane(history, serial, lane, 350), "W")
+        return link.send.await_args.args[0]
+
+    async def test_append_then_compaction(self):
+        first = await self.send(self.initial, 1)
+        self.assertNotIn("previous_response_id", first)
+        self.assertFalse(first["store"])
+        second = await self.send(self.initial + [message("next")], 2)
+        self.assertEqual(second["previous_response_id"], "1")
+        self.assertEqual(len(second["input"]), 1)
+        third = await self.send([self.initial[0], message("new history")], 3)
+        self.assertNotIn("previous_response_id", third)
+
+    async def test_separate_plan(self):
+        await self.send(self.initial, 1)
+        plan = await self.send(self.initial + [message("plan")], 2, "planner")
+        self.assertNotIn("previous_response_id", plan)
+        self.assertIn("plan", plan["instructions"])
+        body = await self.send(self.initial + [message("updated")], 3)
+        self.assertEqual(body["previous_response_id"], "1")
+
+    async def test_no_replay_after_partial_output(self):
+        await self.send(self.initial, 1)
+        self.actor.receive.side_effect = [
+            {"type": "response.output_text.delta", "delta": "T 123"},
+            OSError(),
+        ]
+        with self.assertRaises(OSError):
+            await self.c.complete_lane(
+                self.initial + [message("next")], 2, "actor", 350
+            )
+        self.c.complete_messages.assert_not_called()
+        self.assertNotIn("actor", self.c.parents)
+
+    async def test_failure_before_output_recovers_full_input(self):
+        await self.send(self.initial, 1)
+        self.actor.receive.side_effect = OSError()
+        history = self.initial + [message("new")]
+        self.assertEqual(
+            await self.c.complete_lane(history, 2, "actor", 350), "fallback"
+        )
+        self.c.complete_messages.assert_awaited_once_with(history, 2, max_tokens=350)
+        self.assertNotIn("actor", self.c.parents)

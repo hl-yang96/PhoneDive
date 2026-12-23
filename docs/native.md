@@ -38,6 +38,8 @@ open "build/PhoneDive Astra.app"
 
 默认沿用 API 项目服务档位。构建时另设 `PHONEDIVE_ASTRA_FAST=1` 可为每次请求指定 [Fast 档](https://developers.openai.com/api/docs/guides/fast-mode)，价格更高。实际档位以 API 返回值为准。构建产物不包含密钥。
 
+构建时可添加 `PHONEDIVE_ASTRA_DELTA=1` 试用增量传输。动作和规划分别通过 WebSocket 续接上一条已完成的回复，沿用连续的历史时只上传新增条目。服务端上下文包含先前的模型提议。历史截断后重新发送当前窗口，最终核对和摘要仍使用独立请求。传输字节数减少不代表上下文计费归零。短程实验可同时指定 `PHONEDIVE_ASTRA_FULL=1` 停用滚动截断与摘要，重放期间保留全部历史。长对话可能超出模型窗口，增加费用和最终核对的等待时间。
+
 ## 可选的 GPT-Live 语音模式
 
 在上述环境就绪后，将 OpenAI 密钥保存在仅本人可读的 `~/.config/phonedive/openai.key` 或设置运行时环境变量 `OPENAI_API_KEY`。构建一个独立的应用，退出已连接同一部手机的其他控制器再启动。
