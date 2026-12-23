@@ -372,3 +372,30 @@ class RowTests(unittest.IsolatedAsyncioTestCase):
             self.assertGreater(decoded.getpixel((100, 580))[0], 245)
             self.assertLess(decoded.getpixel((100, 360))[0], 10)
         self.assertEqual(image.getpixel((100, 100)), (0, 0, 0))
+
+    async def test_small_change_at_tap_must_settle_after_dispatch(self):
+        from unittest.mock import patch
+
+        from phonedive.native_android import Android, Observation
+
+        a = Image.new("RGB", (576, 1280), "white")
+        b = a.copy()
+        ImageDraw.Draw(b).rectangle((101, 101, 130, 130), fill="black")
+        unrelated = a.copy()
+        ImageDraw.Draw(unrelated).rectangle((401, 201, 430, 230), fill="black")
+        v = Mock()
+        v.latest.side_effect = [
+            (2, 0.9, b),
+            (3, 1.1, unrelated),
+            (4, 1.2, unrelated),
+            (5, 1.3, b),
+            (6, 1.4, b),
+        ]
+        d = Android(None, v)
+        d.tap_region = (90, 90, 160, 160)
+        with patch(
+            "phonedive.native_android.time", Mock(monotonic=Mock(return_value=1.41))
+        ):
+            await d.refreshed(Observation(Frame(1, 0, a, "app"), [], "app", (), {}), 1)
+        self.assertEqual(v.latest.call_count, 5)
+        self.assertIsNone(d.tap_region)

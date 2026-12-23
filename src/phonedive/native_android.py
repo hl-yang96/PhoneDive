@@ -155,6 +155,7 @@ class Android:
         self.tool = None
         self.human_until = 0
         self.audit = None
+        self.tap_region = None
 
     def load(self):
         self.tool = vision_tool()
@@ -268,6 +269,9 @@ class Android:
         """Sample on the display clock. Speech arriving in between stays queued."""
         old = thumbnail(shot.frame.image)
         prev = old
+        box, self.tap_region = self.tap_region, None
+        local = shot.frame.image.crop(box).convert("L") if box else None
+        previous_crop = local
         while True:
             now = time.monotonic()
             if now >= dispatched + 0.48 or self.touch.human:
@@ -283,10 +287,28 @@ class Android:
                 and screen_delta(prev, current) < 0.03
             ):
                 return
+            if (
+                local is not None
+                and frame[0] > shot.frame.seq
+                and frame[1] > dispatched
+                and frame[2].size == shot.frame.image.size
+            ):
+                crop = frame[2].crop(box).convert("L")
+                # Toggles can occupy <1% of the display. Wait for a stable local
+                # change, never use remote animation as evidence of that tap.
+                if (
+                    time.monotonic() - dispatched >= 0.18
+                    and screen_delta(prev, current) < 0.01
+                    and screen_delta(local, crop) >= 0.03
+                    and screen_delta(previous_crop, crop) < 0.01
+                ):
+                    return
+                previous_crop = crop
             prev = current
 
     async def act(self, shot, line, fresh, sent):
         self.last_rejection = None
+        self.tap_region = None
         old = shot.frame
         size = old.image.size
         if not line or "\n" in line:
@@ -497,4 +519,9 @@ class Android:
             )
             if not ok:
                 return "用户已接手"
+            if op == "T":
+                x, y = pos
+                dx = max(8, round(min(size) / 12))
+                dy = max(6, round(min(size) / 18))
+                self.tap_region = (x - dx, y - dy, x + dx, y + dy)
         return "已派发 " + label + "，请依据画面核实结果"
