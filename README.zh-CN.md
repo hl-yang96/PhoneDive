@@ -4,7 +4,7 @@
 
 [English](README.md) · [开始试用](#连接手机试用) · [原生窗口与配置](docs/native.md)
 
-![PhoneDive 携程完整原生回放，85.93秒，1×原速未加速，静音](docs/media/ctrip-live.gif)
+![PhoneDive 携程测试机完整原生回放，85.93秒，1×原速未加速，静音](docs/media/ctrip-live.gif)
 
 完整演示 · **85.93 秒** · **1× 原速，未加速** · 静音 · 原生界面事件回放。81.38 秒为原声开始至最终答复，整段另含首尾停留。[来源与指标](bench/live/native-ctrip.md)。
 
