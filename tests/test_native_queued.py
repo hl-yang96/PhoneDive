@@ -123,6 +123,72 @@ class QueuedActionTests(unittest.IsolatedAsyncioTestCase):
                 with self.subTest(op=op, reason=reason):
                     await self.scenario(op, reason)
 
+    async def test_entry_generation_and_close_cover_every_capture(self):
+        for op in ("A 目标", "I 搜索词", "B", "T 500 500 按钮", "S 500 700 500 300"):
+            for at in ((1, 2) if op.startswith("I ") else (1,)):
+                for change in ("closed", "released_touch"):
+                    with self.subTest(op=op, capture=at, change=change):
+                        image = Image.new("RGB", (576, 1280), "white")
+                        frame = Frame(1, 1, image, "app/page")
+                        writes = []
+
+                        def adb(*args):
+                            if "resolve-activity" in args:
+                                return b"com.example/.Main"
+                            if "input_method" in args:
+                                return b"mInputShown=true"
+                            writes.append("launch")
+                            return b""
+
+                        video = SimpleNamespace(
+                            _control=Mock(),
+                            clipboard=lambda text: writes.append("clipboard"),
+                            edit_shortcut=lambda key: writes.append("paste"),
+                        )
+                        device = Android(SimpleNamespace(adb=adb), video)
+                        device.names = {"com.example": "目标"}
+                        captures = 0
+
+                        async def capture():
+                            nonlocal captures
+                            captures += 1
+                            if captures == at:
+                                if change == "closed":
+                                    device.close()
+                                else:
+                                    device.touch.mouse("down", image.size, (10, 10))
+                                    device.touch.mouse("up", image.size, (10, 10))
+                                # Ignore the intentional manual packets; only
+                                # subsequent stale automation is prohibited.
+                                video._control.reset_mock()
+                            return frame
+
+                        device.capture = capture
+                        sent = Mock()
+                        result = await device.act(
+                            Observation(frame, [], "app", (), {}), op,
+                            lambda: True, sent,
+                        )
+                        self.assertFalse(result.startswith("已派发"))
+                        self.assertEqual(writes, ["clipboard"] if at == 2 else [])
+                        self.assertNotIn("paste", writes)
+                        sent.assert_not_called()
+                        video._control.sendall.assert_not_called()
+
+    async def test_close_interrupts_inflight_hold_and_drag(self):
+        for hold, end in ((0.5, None), (0, (400, 200))):
+            with self.subTest(hold=hold, drag=end is not None):
+                video = SimpleNamespace(_control=Mock())
+                device = Android(None, video)
+                action = asyncio.create_task(device.touch.gesture(
+                    (576, 1280), (200, 400), end, hold=hold,
+                ))
+                await asyncio.sleep(0)
+                device.close()
+                after_close = video._control.sendall.call_count
+                self.assertFalse(await action)
+                self.assertEqual(video._control.sendall.call_count, after_close)
+
     async def test_committed_notification_after_takeover_cannot_restore_old_state(self):
         shot = SimpleNamespace(label="app", anchors=[], image={}, frame=None)
         device = SimpleNamespace(apps="目标", observe=AsyncMock(return_value=shot))
@@ -136,7 +202,7 @@ class QueuedActionTests(unittest.IsolatedAsyncioTestCase):
             # The physical transport was entered just before manual takeover;
             # its event-loop notification is delivered just afterwards.
             conversation.takeover("鼠标")
-            sent("打开 目标")
+            sent("打开 目标", superseded=True)
             return "已派发 打开 目标"
 
         device.act = act

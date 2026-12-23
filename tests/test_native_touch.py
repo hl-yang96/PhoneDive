@@ -416,7 +416,7 @@ class RowTests(unittest.IsolatedAsyncioTestCase):
         )
         d = Android(None, None)
         d.capture = AsyncMock(return_value=Frame(2, 2, image, "b"))
-        d.touch = SimpleNamespace(human=False, gesture=AsyncMock(return_value=True))
+        d.touch = SimpleNamespace(human=False, generation=0, gesture=AsyncMock(return_value=True))
         sent = Mock()
         for cmd in ["J 0", "J 2", "J 1\nB", "J 1 T", "J 1"]:
             await d.act(shot, cmd, lambda: True, sent)
@@ -445,7 +445,7 @@ class RowTests(unittest.IsolatedAsyncioTestCase):
         )
         d = Android(None, None)
         d.capture = AsyncMock(return_value=frame)
-        d.touch = SimpleNamespace(human=False, gesture=AsyncMock(return_value=True))
+        d.touch = SimpleNamespace(human=False, generation=0, gesture=AsyncMock(return_value=True))
         sent = Mock()
         for raw in ("T 324 30 名称", "S 0 0 323 720", "T -1 5 名称"):
             await d.act(shot, raw, lambda: True, sent)

@@ -474,6 +474,17 @@ class Android:
     async def act(self, shot, line, fresh, sent):
         self.last_rejection = None
         self.tap_region = None
+        permitted = fresh
+        generation = self.touch.generation
+
+        def fresh():
+            return (
+                not self.closed
+                and generation == self.touch.generation
+                and not self.touch.human
+                and permitted()
+            )
+
         if self.closed:
             self.last_rejection = "closed"
             return "连接已关闭，未执行。"
@@ -643,6 +654,11 @@ class Android:
             return reject("takeover")
         if op == "A":
             # package came from the on-device launcher inventory, never model text.
+            def started():
+                # The transport was entered, but its event-loop notification
+                # may arrive after close or a manually released gesture.
+                sent(label, **({} if fresh() else {"superseded": True}))
+
             applied = await self.effect(
                 fresh,
                 self.p.adb,
@@ -657,7 +673,7 @@ class Android:
                 "0x10200000",
                 "-n",
                 component,
-                started=lambda: sent(label),
+                started=started,
             )
             if not applied:
                 return reject("closed" if self.closed else "takeover")

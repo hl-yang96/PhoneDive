@@ -550,7 +550,8 @@ class Conversation:
         def sent(label, **display):
             nonlocal dispatch_time
             now = dispatch_time = time.monotonic()
-            if gen != self.generation or self.idle:
+            superseded = display.pop("superseded", False)
+            if superseded or gen != self.generation or self.idle:
                 # A worker may have committed just before takeover. Log that
                 # real attempt without restoring superseded controller state.
                 self.emit(
