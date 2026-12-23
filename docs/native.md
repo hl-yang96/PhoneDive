@@ -23,9 +23,20 @@ open build/PhoneDive.app
 
 ## 数据与配置
 
-文字和语音两种模式均使用 DeepSeek。可将密钥保存到仅本人可读的 `~/.config/phonedive/deepseek.key`，或在 macOS 钥匙串中使用服务 `org.phonedive.mac`、账户 `DEEPSEEK_API_KEY`。语音使用百炼配置 `~/.bailian/config.json` 中的 `api_key`。也可从已经设置 DEEPSEEK_API_KEY 和 DASHSCOPE_API_KEY 的终端直接启动 `build/PhoneDive.app/Contents/MacOS/PhoneDive`。请勿将密钥放进仓库。
+默认配置下，文字和语音两种模式均使用 DeepSeek。可将密钥保存到仅本人可读的 `~/.config/phonedive/deepseek.key`，或在 macOS 钥匙串中使用服务 `org.phonedive.mac`、账户 `DEEPSEEK_API_KEY`。语音使用百炼配置 `~/.bailian/config.json` 中的 `api_key`。也可从已经设置 DEEPSEEK_API_KEY 和 DASHSCOPE_API_KEY 的终端直接启动 `build/PhoneDive.app/Contents/MacOS/PhoneDive`。请勿将密钥放进仓库。
 
 麦克风开启后会将声音流发送给百炼。操作期间，屏幕图像、可启动应用名称、对话和操作记录会发送给 DeepSeek 用于决策、核对和整理历史。较长会话保留开头观察、最近画面和异步摘要。摘要可能遗漏细节。不要展示敏感信息。窗口不会自动将操作录屏保存到磁盘。
+
+## 可选的 GPT-6.3 Astra 双轨模式
+
+语音仍由百炼实时转写。屏幕、转写结果、应用名称与操作历史交由 OpenAI Responses API，动作、规划、历史摘要和最终核对都使用 `gpt-6.3-astra`，推理强度为 `low`。将 OpenAI 密钥保存在仅本人可读的 `~/.config/phonedive/openai.key`。若直接运行应用内的可执行文件，也可使用环境变量 `OPENAI_API_KEY`。
+
+```sh
+PHONEDIVE_ENGINE=astra PYTHON="$VIRTUAL_ENV/bin/python" bash mac/build.sh "build/PhoneDive Astra.app"
+open "build/PhoneDive Astra.app"
+```
+
+默认沿用 API 项目服务档位。构建时另设 `PHONEDIVE_ASTRA_FAST=1` 可为每次请求指定 [Fast 档](https://developers.openai.com/api/docs/guides/fast-mode)，价格更高。实际档位以 API 返回值为准。构建产物不包含密钥。
 
 ## 可选的 GPT-Live 语音模式
 

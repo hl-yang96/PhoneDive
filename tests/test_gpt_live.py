@@ -78,6 +78,72 @@ class GPTLiveTests(unittest.IsolatedAsyncioTestCase):
             await b.command({"kind": "setup", "key": "test-other"})
             self.assertEqual((b.key, b.audio_key), ("test-openai", "test-openai"))
 
+    async def test_astra_separates_asr_and_dispatches_with_explicit_fast_tier(self):
+        import httpx
+
+        from phonedive.native_bridge import Bridge
+        from phonedive.native_session import Conversation
+
+        with patch.dict(
+            "os.environ",
+            PHONEDIVE_ENGINE="astra",
+            OPENAI_API_KEY="test-openai",
+            DASHSCOPE_API_KEY="test-asr",
+            DEEPSEEK_API_KEY="test-legacy",
+        ):
+            b = Bridge()
+            await b.command({"kind": "setup", "key": "test-other"})
+            self.assertEqual((b.key, b.audio_key), ("test-openai", "test-asr"))
+            self.assertFalse(b.gpt_live)
+            events = []
+            c = Conversation(
+                None,
+                lambda k, **e: events.append((k, e)),
+                b.key,
+                astra=b.astra,
+                fast=True,
+            )
+        await c.client.close()
+
+        def serve(req):
+            body = json.loads(req.content)
+            self.assertEqual(body["model"], "gpt-6.3-astra")
+            self.assertEqual(body["reasoning"], {"effort": "low"})
+            self.assertEqual(body["service_tier"], "fast")
+            self.assertFalse(body["store"])
+            resp = {
+                "status": "completed",
+                "service_tier": "default",
+                "usage": {
+                    "input_tokens": 1200,
+                    "input_tokens_details": {
+                        "cached_tokens": 900,
+                        "cache_write_tokens": 150,
+                    },
+                },
+            }
+            stream = [
+                {"type": "response.output_text.delta", "delta": "W"},
+                {"type": "response.completed", "response": resp},
+            ]
+            return httpx.Response(
+                200, text="".join("data: " + json.dumps(e) + "\n\n" for e in stream)
+            )
+
+        c.client.client = httpx.AsyncClient(transport=httpx.MockTransport(serve))
+        try:
+            for lane in ["actor", "planner", "review", "memory"]:
+                self.assertEqual(
+                    await c.request(
+                        [{"role": "system", "content": "test"}, message("ok")], lane
+                    ),
+                    "W",
+                )
+                self.assertEqual(events[-1][1]["tier"], "default")
+                self.assertEqual(events[-1][1]["written"], 150)
+        finally:
+            await c.close()
+
     async def test_partial_action_never_executes_or_leaks_in_error(self):
         import httpx
 

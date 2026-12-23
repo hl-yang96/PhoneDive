@@ -19,6 +19,7 @@ from .voice import RATE, mic_blocks, wav_blocks
 LIVE_URL = "wss://api.openai.com/v1/live/sessions"
 LIVE_MODEL = "gpt-live-1.2"
 VISION = "gpt-6.1-terra"
+ASTRA = "gpt-6.3-astra"
 
 
 def api_key():
@@ -199,7 +200,9 @@ def convert(messages):
 
 
 class LiveController:
-    def __init__(self, key, emit):
+    def __init__(self, key, emit, *, astra=False, fast=False):
+        self.astra = astra
+        self.fast = fast
         self.emit = emit
         self.client = httpx.AsyncClient(
             headers={"Authorization": "Bearer " + key}, timeout=30, http2=True
@@ -207,12 +210,13 @@ class LiveController:
 
     async def complete_messages(self, messages, serial, *, max_tokens=350):
         body = {
-            "model": VISION,
+            "model": ASTRA if self.astra else VISION,
             "instructions": messages[0]["content"],
             "input": convert(messages),
             "stream": True,
             "store": False,
-            "reasoning": {"effort": "none"},
+            "reasoning": {"effort": "low" if self.astra else "none"},
+            **({"service_tier": "fast"} if self.fast else {}),
             "max_output_tokens": max_tokens,
         }
         async with self.client.stream(
@@ -240,6 +244,13 @@ class LiveController:
                         "openai_usage",
                         request=serial,
                         model=info.get("model"),
+                        tier=info.get("service_tier"),
+                        written=(usage.get("input_tokens_details") or {}).get(
+                            "cache_write_tokens"
+                        ),
+                        reasoning=(usage.get("output_tokens_details") or {}).get(
+                            "reasoning_tokens"
+                        ),
                         tokens=usage.get("input_tokens"),
                         output=usage.get("output_tokens"),
                         cached=(usage.get("input_tokens_details") or {}).get(

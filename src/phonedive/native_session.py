@@ -111,7 +111,17 @@ class Journal:
 
 
 class Conversation:
-    def __init__(self, device, emit, key, *, compact=True, gpt_live=False):
+    def __init__(
+        self,
+        device,
+        emit,
+        key,
+        *,
+        compact=True,
+        gpt_live=False,
+        astra=False,
+        fast=False,
+    ):
         self.device = device
         self.emit = emit
         self.mem = Journal(compact, emit)
@@ -129,6 +139,8 @@ class Conversation:
         self.request_id = 0
         self.client = None
         self.gpt_live = gpt_live
+        self.astra = astra
+        self.fast = fast
         self.configure(key)
         self.advice_rev = 0
         self.last_plan = 0
@@ -142,10 +154,12 @@ class Conversation:
     def configure(self, key):
         if self.client or not key:
             return
-        if self.gpt_live:
+        if self.gpt_live or self.astra:
             from .gpt_live import LiveController
 
-            self.client = LiveController(key, self.provider)
+            self.client = LiveController(
+                key, self.provider, astra=self.astra, fast=self.fast
+            )
             return
         self.client = Flash("https://api.deepseek.com", key, DEEPSEEK, self.provider)
 

@@ -66,16 +66,19 @@ class Bridge:
         self.audio_key = os.environ.pop("DASHSCOPE_API_KEY", "")
         self.direct = os.environ.get("PHONEDIVE_ENGINE") == "live-video"
         self.gpt_live = self.direct or os.environ.get("PHONEDIVE_ENGINE") == "gpt-live"
-        if self.gpt_live:
+        self.astra = os.environ.get("PHONEDIVE_ENGINE") == "astra"
+        if self.astra or self.gpt_live:
             from .gpt_live import api_key
 
-            self.key = self.audio_key = api_key()
+            self.key = api_key()
+            if self.gpt_live:
+                self.audio_key = self.key
         self.ready = False
 
     async def command(self, msg):
         kind = msg["kind"]
         if kind == "setup":
-            if not self.gpt_live:
+            if not self.gpt_live and not self.astra:
                 self.key = msg.get("key") or self.key
             if self.key and self.conversation:
                 self.conversation.configure(self.key)
@@ -183,7 +186,14 @@ class Bridge:
 
             c = Direct(d, emit, self.key)
         else:
-            c = Conversation(d, emit, self.key, gpt_live=self.gpt_live)
+            c = Conversation(
+                d,
+                emit,
+                self.key,
+                gpt_live=self.gpt_live,
+                astra=self.astra,
+                fast=self.astra and os.environ.get("PHONEDIVE_ASTRA_FAST") == "1",
+            )
         self.conversation = c
         actor = None if self.direct else asyncio.create_task(c.run())
         prepare = asyncio.create_task(asyncio.to_thread(d.load))
