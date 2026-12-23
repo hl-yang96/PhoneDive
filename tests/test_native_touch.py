@@ -214,3 +214,65 @@ class TouchTests(unittest.IsolatedAsyncioTestCase):
                 send,
             )
             self.assertEqual(send.called, expected)
+
+
+class SearchInputTests(unittest.IsolatedAsyncioTestCase):
+    IME = b"""  mInputShown=false
+  mActive=true mRestartOnNextWindowFocus=false
+  mServedView=android.EditText{a01 V}
+  mNextServedView=android.EditText{a01 V}
+  mServedConnecting=false
+  mCurrentEditorInfo:
+    inputType=0x1 imeOptions=0x3 privateImeOptions=null
+    packageName=sample.app
+  mServedInputConnection=RemoteInputConnectionImpl{mDeactivateRequested=false mServedView=android.EditText{a01 V}}
+"""
+
+    def test_hidden_search_requires_live_editor_for_foreground_app(self):
+        from phonedive.native_android import focused_search
+
+        win = "abc u0 sample.app/.Page"
+        self.assertTrue(focused_search(self.IME, win))
+        self.assertIsNone(focused_search(self.IME, "other/.Page"))
+        for old, new in [
+            (b"inputType=0x1", b"inputType=0x81"),
+            (b"imeOptions=0x3", b"imeOptions=0x4"),
+            (b"mActive=true", b"mActive=false"),
+            (b"mDeactivateRequested=false", b"mDeactivateRequested=true"),
+            (b"mServedConnecting=false", b"mServedConnecting=true"),
+            (
+                b"mNextServedView=android.EditText{a01",
+                b"mNextServedView=android.EditText{a02",
+            ),
+            (b"mCurrentEditorInfo:", b"history:"),
+        ]:
+            with self.subTest(old=old):
+                self.assertIsNone(focused_search(self.IME.replace(old, new), win))
+        self.assertIsNone(focused_search(self.IME * 2, win))
+
+    async def test_hidden_editor_is_rechecked_after_clipboard(self):
+        from unittest.mock import AsyncMock
+
+        from phonedive.native_android import Android
+
+        shot = SimpleNamespace(
+            frame=Frame(1, 1, Image.new("RGB", (100, 200)), "sample.app/.Page"),
+            rows=[],
+            private=False,
+        )
+        for change in (False, True):
+            phone = Mock()
+            phone.adb.side_effect = [
+                self.IME,
+                self.IME.replace(b"a01", b"b02") if change else self.IME,
+            ]
+            d = Android(phone, Mock())
+            d.capture = AsyncMock(return_value=shot.frame)
+            sent = Mock()
+            await d.act(shot, "I 1999", lambda: True, sent)
+            self.assertEqual(sent.called, not change)
+            self.assertEqual(d.last_rejection, "editor" if change else None)
+            if change:
+                d.v.edit_shortcut.assert_not_called()
+            else:
+                d.v.edit_shortcut.assert_called_once_with("paste")

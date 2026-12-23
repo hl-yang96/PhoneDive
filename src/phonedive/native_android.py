@@ -39,6 +39,44 @@ def permission_prompt(rows):
     ) or ("拒绝" in labels and "允许" in labels)
 
 
+def focused_search(ime, window):
+    """Return only an active search editor identity, never the editor's contents."""
+    if not window or "/" not in window:
+        return None
+    package = window.split()[-1].partition("/")[0].encode()
+    # Android reports historical editors as well. Only inspect the current
+    # client block, and bind it to both the focused view and its connection.
+    blocks = re.split(rb"(?m)^  mActive=", ime)
+    if len(blocks) != 2 or not blocks[1].startswith(b"true "):
+        return None
+    client = blocks[1]
+    served = re.search(rb"(?m)^  mServedView=([^\s{]+\{[\da-fA-F]+) ", client)
+    nxt = re.search(rb"(?m)^  mNextServedView=([^\s{]+\{[\da-fA-F]+) ", client)
+    editor = re.search(rb"(?m)^  mCurrentEditorInfo:\s*\n((?:    [^\n]*\n)+)", client)
+    connection = re.search(rb"(?m)^  mServedInputConnection=(.+)$", client)
+    if (
+        not served
+        or not nxt
+        or served[1] != nxt[1]
+        or not editor
+        or not connection
+        or b"mServedConnecting=false" not in client
+        or b"mDeactivateRequested=false" not in connection[1]
+        or b"mServedView=" + served[1] + b" " not in connection[1]
+    ):
+        return None
+    owner = re.search(rb"\bpackageName=(\S+)", editor[1])
+    flags = re.search(
+        rb"\binputType=(0x[\da-fA-F]+) imeOptions=(0x[\da-fA-F]+)", editor[1]
+    )
+    if not owner or owner[1] != package or not flags:
+        return None
+    # TYPE_CLASS_TEXT, normal variation, IME_ACTION_SEARCH.
+    if int(flags[1], 16) & 0xFFF != 1 or int(flags[2], 16) & 0xFF != 3:
+        return None
+    return package, served[1]
+
+
 def screen_delta(a, b):
     from PIL import ImageChops
 
@@ -257,8 +295,11 @@ class Android:
             ime = await asyncio.to_thread(
                 self.p.adb, "shell", "dumpsys", "input_method"
             )
-            if b"mInputShown=true" not in ime:
-                return "先点击搜索输入框"
+            hidden = b"mInputShown=true" not in ime
+            editor = focused_search(ime, old.window) if hidden else None
+            if hidden and not editor:
+                self.last_rejection = "no_editor"
+                return "未确认搜索框焦点，请先点搜索框"
         elif op in ("N", "P"):
             pos, end = point(size, 500, 747), point(size, 500, 264)
             if op == "P":
@@ -362,9 +403,20 @@ class Android:
             )
         elif op == "I":
             await asyncio.to_thread(self.v.clipboard, rest)
+            if hidden:
+                latest = await asyncio.to_thread(
+                    self.p.adb, "shell", "dumpsys", "input_method"
+                )
+                if focused_search(latest, old.window) != editor:
+                    return reject("editor")
             current = await self.capture()
-            if not current or not fresh() or not on_target(old, current):
-                return stale
+            if (
+                not current
+                or not fresh()
+                or self.touch.human
+                or not on_target(old, current)
+            ):
+                return reject("paste_target")
             sent(label)
             self.v.edit_shortcut("paste")
         elif op in ("B", "H", "R"):

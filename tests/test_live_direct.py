@@ -88,3 +88,14 @@ class DirectTests(unittest.IsolatedAsyncioTestCase):
             await b.command({"kind": "end"})
             self.assertTrue(c.stopped)
             self.assertIsNone(b.voice)
+
+    def test_distinct_parenthesized_labels_require_model_disambiguation(self):
+        self.shot.rows = [
+            {"text": "标题（1999）", "bounds": (10, 10, 30, 70)},
+            {"text": "标题(2014)", "bounds": (10, 110, 30, 170)},
+        ]
+        self.assertIsNone(command("点标题", self.shot, []))
+        self.assertEqual(command("点标题(1999)", self.shot, []), "T 200 200 标题(1999)")
+        self.assertEqual(
+            command("点标题（2014）", self.shot, []), "T 200 700 标题（2014）"
+        )
