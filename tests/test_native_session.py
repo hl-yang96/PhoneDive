@@ -636,3 +636,22 @@ class NativeSessionTests(unittest.IsolatedAsyncioTestCase):
                 job.cancel()
                 await asyncio.gather(job, return_exceptions=True)
                 await c.close()
+
+    async def test_unstructured_draft_is_not_a_receipt_or_a_final_answer(self):
+        shot = SimpleNamespace(label="页面", anchors=[], image={})
+        device = SimpleNamespace(
+            apps="", observe=AsyncMock(return_value=shot), act=AsyncMock()
+        )
+        c = Conversation(device, lambda *a, **kw: None, None)
+        c.client = AsyncMock()
+        c.last_plan = asyncio.get_running_loop().time()
+        c.request = AsyncMock(
+            side_effect=["**未经核实**\n价格是500元", "+ 还需核实价格"]
+        )
+        c.update("查价格", True)
+        await c.step()
+        self.assertEqual(c.request.await_args.args[1], "review")
+        self.assertNotIn("500元", str(c.request.await_args))
+        device.act.assert_not_awaited()
+        self.assertFalse(c.idle)
+        await c.close()

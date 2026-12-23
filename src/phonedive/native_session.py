@@ -438,8 +438,13 @@ class Conversation:
             self.actor = None
         if self.idle or gen != self.generation:
             return
-        self.emit("proposal", op=raw[:1])
         op = raw.split(" ", 1)[0]
+        if "\n" in raw and not re.match(r"^[A-Z](?:\s|$)", raw):
+            # Prose is not an action. Discard it, and ask the independent
+            # reviewer to decide from evidence (including whether to continue).
+            self.emit("prose_review")
+            op = raw = "F"
+        self.emit("proposal", op=raw[:1])
         # Some models echo the completion gloss without the space. This
         # requests verification only, never an executable gesture or a stop.
         if re.fullmatch(r"F[：:，。]?交规划核对[。]?", raw):
