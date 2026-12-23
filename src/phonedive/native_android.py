@@ -9,7 +9,7 @@ from .agent import PRIVATE_FORM, protect, shield_suggestions
 from .app_inventory import inventory
 from .duplex import Frame
 from .motion_guard import skip_control
-from .native_touch import Touch, on_target, point
+from .native_touch import Touch, on_target, point, stable_navigation
 from .speech_run import image_block, navigation_anchors
 from .vision import inspect_screen, vision_tool
 
@@ -193,6 +193,7 @@ class Android:
             prev = current
 
     async def act(self, shot, line, fresh, sent):
+        self.last_rejection = None
         old = shot.frame
         size = old.image.size
         if not line or "\n" in line:
@@ -274,26 +275,45 @@ class Android:
             except RuntimeError:
                 return "需要接管 · 请确认并亲自操作该控件，之后继续说话。"
         current = await self.capture()
-        if not current or not fresh() or self.touch.human:
+
+        def reject(reason):
+            self.last_rejection = reason
             return stale
+
+        if not current:
+            return reject("no_focus")
+        if not fresh() or self.touch.human:
+            return reject("takeover")
+        if old.window != current.window:
+            return reject("window")
         target = pos if op in ("T", "D", "L", "K") else None
         if not on_target(old, current, target):
-            if (
-                target is None
-                or not skip_control(old, shot.rows)
-                or old.window != current.window
-            ):
-                return stale
+            back = op == "B" and not shot.private
+            if not back and (target is None or not skip_control(old, shot.rows)):
+                return reject("visual")
             rows = await asyncio.to_thread(self.inspect, current)
             if rows is None:
-                return stale
-            if not on_target(old, current, target, prior=shot.rows, rows=rows):
-                return stale
+                return reject("form")
+            if back:
+                if not stable_navigation(old, current, shot.rows, rows):
+                    return reject("page")
+            elif not on_target(old, current, target, prior=shot.rows, rows=rows):
+                return reject("skip")
             last = await self.capture()
             if not last or not on_target(current, last, target):
-                return stale
+                # Video can continue to paint during OCR. Recheck that the
+                # matching labels are still at their original positions.
+                if not back or not last or last.window != current.window:
+                    return reject("recheck")
+                final_rows = await asyncio.to_thread(self.inspect, last)
+                if not final_rows or not stable_navigation(
+                    old, last, shot.rows, final_rows
+                ):
+                    return reject("recheck")
+                if (await asyncio.to_thread(self.window)) != last.window:
+                    return reject("window")
         if not fresh() or self.touch.human:
-            return stale
+            return reject("takeover")
         if op == "A":
             # package came from the on-device launcher inventory, never model text.
             sent(label)

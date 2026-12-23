@@ -105,3 +105,38 @@ class TouchTests(unittest.IsolatedAsyncioTestCase):
         ):
             await d.refreshed(shot, 0)
         self.assertEqual(v.latest.call_count, 3)
+
+    async def test_back_on_animated_content_rechecks_window_and_anchors(self):
+        from unittest.mock import AsyncMock
+
+        from phonedive.native_android import Android, Observation
+
+        a, b, c = [
+            Frame(i, i, Image.new("RGB", (500, 1000), color), "app/page")
+            for i, color in enumerate(("white", "blue", "black"))
+        ]
+        labels = [
+            {"text": str(i) + "控件", "bounds": (x, y, x + 40, y + 30)}
+            for i, (x, y) in enumerate([(40, 420), (410, 810), (200, 710)])
+        ]
+        left = [
+            {**s, "bounds": (30, s["bounds"][1], 70, s["bounds"][3])} for s in labels
+        ]
+        for prior, now, win, op, applied in [
+            (labels, labels, "app/page", "B", True),
+            (labels, labels, "app/other", "B", False),
+            (labels, labels, "app/page", "T 501 442 浏览", False),
+            (labels, labels[:2], "app/page", "B", False),
+            (left, left, "app/page", "B", False),
+            (labels, labels + labels, "app/page", "B", False),
+        ]:
+            d = Android(None, None)
+            d.capture = AsyncMock(side_effect=[b, c])
+            d.inspect = Mock(return_value=now)
+            d.window = Mock(return_value=win)
+            d.touch = Mock(human=False)
+            shot = Observation(a, prior, "app", (), {})
+            send = Mock()
+            await d.act(shot, op, lambda: True, send)
+            self.assertEqual(send.called, applied)
+            self.assertEqual(d.touch.key.called, applied)

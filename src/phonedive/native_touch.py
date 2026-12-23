@@ -1,7 +1,9 @@
 """One ordered control socket shared by Mac gestures and visual actions."""
 
 import asyncio
+import re
 import struct
+from collections import Counter
 from dataclasses import dataclass
 
 from .guard import compare
@@ -30,6 +32,50 @@ def on_target(before, after, pos=None, *, prior=(), rows=()):
     return remote_band(before, after, f"T {x} {y}") or (
         bool(rows) and same_skip(before, after, prior, rows, x, y)
     )
+
+
+def stable_navigation(before, after, prior, rows):
+    """Allow a coordinate-free Back only on the same identifiable page.
+
+    Labels must be anchored in both dimensions. Repeated list cells, status
+    bars and empty space cannot on their own identify the original surface.
+    """
+    if (
+        not before.window
+        or before.window != after.window
+        or before.seq > after.seq
+        or before.stamp > after.stamp
+        or before.image.size != after.image.size
+    ):
+        return False
+    w, h = before.image.size
+
+    def points(labels):
+        pairs = []
+        for row in labels:
+            if not row.get("bounds"):
+                continue
+            l, t, r, b = row["bounds"]
+            key = re.sub(r"[^A-Za-z0-9一-鿿]", "", row["text"])
+            if len(key) < 3 or not (0.07 * h < t < b < 0.93 * h):
+                continue
+            pairs.append((key, ((l + r) / 2, (t + b) / 2)))
+        counts = Counter(k for k, _ in pairs)
+        return {k: pt for k, pt in pairs if counts[k] == 1}
+
+    original = points(prior)
+    latest = points(rows)
+    matches = [
+        (x, y)
+        for key, (x, y) in original.items()
+        if key in latest
+        and abs(x - latest[key][0]) < max(4, w * 0.016)
+        and abs(y - latest[key][1]) < max(4, h * 0.008)
+    ]
+    if len(matches) < 3:
+        return False
+    xs, ys = zip(*matches)
+    return min(xs) < w * 0.34 and max(xs) > w * 0.66 and max(ys) - min(ys) > h * 0.16
 
 
 @dataclass

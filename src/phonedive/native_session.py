@@ -385,7 +385,12 @@ class Conversation:
             return
         self.last_action = result
         self.mem.add("执行回执 " + result)
-        self.emit("receipt", applied=result.startswith("已派发"), op=op)
+        self.emit(
+            "receipt",
+            applied=result.startswith("已派发"),
+            op=op,
+            rejection=getattr(self.device, "last_rejection", None),
+        )
         if result.startswith("需要接管"):
             self.emit("question", text=result)
             self.idle = rev == self.rev
