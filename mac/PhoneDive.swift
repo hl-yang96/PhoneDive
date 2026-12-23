@@ -123,6 +123,7 @@ final class Session: ObservableObject {
   @Published var hearing = ""
   @Published var transcript = ""
   @Published var answer = ""
+  @Published var resultID = 0
   @Published var question = false
   @Published var notes = ""
   @Published var speechFinal = false
@@ -335,6 +336,7 @@ final class Session: ObservableObject {
       hearing = mic ? "连接语音中" : ""
     case "guide", "continue": notes = value
     case "answer", "question":
+      resultID += 1
       answer = value
       state = m["kind"] as? String == "question" ? "等待确认" : "等待指令"
       question = m["kind"] as? String == "question"
@@ -383,10 +385,72 @@ extension View {
   }
 }
 
+// One automatic expansion per delivered result; a manual choice always wins.
+struct ResultPresentation {
+  private(set) var id = -1
+  private(set) var expanded = false
+  private var decided = false
+
+  mutating func receive(_ result: Int) {
+    guard result != id else { return }
+    id = result
+    expanded = false
+    decided = false
+  }
+  mutating func measure(_ result: Int, content: CGFloat, visible: CGFloat, final: Bool) {
+    receive(result)
+    guard final, !decided, content > 0, visible > 0 else { return }
+    if content > visible + 1 {
+      expanded = true
+      decided = true
+    }
+  }
+  mutating func toggle() {
+    expanded.toggle()
+    decided = true
+  }
+  mutating func resume() {
+    expanded = false
+    decided = true
+  }
+}
+
+private struct ResultExtent: Equatable {
+  var id: Int
+  var height: CGFloat
+  var bottom: CGFloat = 0
+}
+private struct ResultContent: PreferenceKey {
+  static var defaultValue: ResultExtent? = nil
+  static func reduce(value: inout ResultExtent?, nextValue: () -> ResultExtent?) {
+    value = nextValue() ?? value
+  }
+}
+private struct ResultViewport: PreferenceKey {
+  static var defaultValue: ResultExtent? = nil
+  static func reduce(value: inout ResultExtent?, nextValue: () -> ResultExtent?) {
+    value = nextValue() ?? value
+  }
+}
+
 struct Studio: View {
   @ObservedObject var s: Session
   var replay = false
-  @State private var expandedResult = false
+  @State private var result = ResultPresentation()
+  @State private var contentExtent: ResultExtent?
+  @State private var viewportExtent: ResultExtent?
+  private var expandedResult: Bool { result.expanded }
+  private var moreResultBelow: Bool {
+    guard let contentExtent, let viewportExtent,
+      contentExtent.id == s.resultID, viewportExtent.id == s.resultID else { return false }
+    return contentExtent.bottom > viewportExtent.height + 2
+  }
+  private func measureResult() {
+    guard let contentExtent, let viewportExtent,
+      contentExtent.id == s.resultID, viewportExtent.id == s.resultID else { return }
+    result.measure(s.resultID, content: contentExtent.height, visible: viewportExtent.height,
+                   final: !s.running && !s.question)
+  }
   @Environment(\.colorScheme) var scheme
   static let stamp: DateFormatter = {
     let f = DateFormatter()
@@ -472,18 +536,45 @@ struct Studio: View {
         )
         .font(.headline).foregroundStyle(s.running ? subdued : accent)
         Spacer()
-        Button(expandedResult ? "收起" : "展开全文") { expandedResult.toggle() }
-          .font(.callout).buttonStyle(.plain).foregroundStyle(blue)
+        Button { result.toggle() } label: {
+          Text(expandedResult ? "收起看记录" : "展开全文")
+            .padding(.horizontal, 8).padding(.vertical, 6)
+            .contentShape(Rectangle())
+        }.font(.callout).buttonStyle(.plain).foregroundStyle(blue)
+          .help(expandedResult ? "缩回结果并显示操作记录" : "为结果腾出更多阅读空间")
       }
       ScrollView {
         resultText.font(.system(size: 15)).lineSpacing(4).frame(
           maxWidth: .infinity, alignment: .leading
         )
         .textSelection(.enabled)
-      }.id(s.answer)
+        .background(GeometryReader { geo in
+          Color.clear.preference(key: ResultContent.self,
+            value: ResultExtent(id: s.resultID, height: geo.size.height,
+                                bottom: geo.frame(in: .named("result-scroll")).maxY))
+        })
+      }.id(s.resultID)
+        .scrollIndicators(.visible)
+        .coordinateSpace(name: "result-scroll")
         .frame(maxHeight: expandedResult ? .infinity : (s.running ? 63 : 380))
         .fixedSize(horizontal: false, vertical: !expandedResult)
-    }.padding(16)
+        .background(GeometryReader { geo in
+          Color.clear.preference(key: ResultViewport.self,
+            value: ResultExtent(id: s.resultID, height: geo.size.height))
+        })
+      if moreResultBelow {
+        Label("向下滚动查看其余内容", systemImage: "chevron.down")
+          .font(.caption).foregroundStyle(subdued)
+          .frame(maxWidth: .infinity)
+      }
+    }.onPreferenceChange(ResultContent.self) { value in
+      contentExtent = value
+      measureResult()
+    }.onPreferenceChange(ResultViewport.self) { value in
+      viewportExtent = value
+      measureResult()
+    }.onChange(of: s.resultID) { _, id in result.receive(id) }
+      .padding(16)
       .background(accent.opacity(s.running ? 0.015 : 0.065), in: RoundedRectangle(cornerRadius: 18))
       .overlay(RoundedRectangle(cornerRadius: 18).strokeBorder(accent.opacity(0.22)))
       .panel()
@@ -642,7 +733,7 @@ struct Studio: View {
           ).foregroundStyle(subdued)
         }
         composer
-      }.onChange(of: s.running) { _, active in if active { expandedResult = false } }
+      }.onChange(of: s.running) { _, active in if active { result.resume() } }
         .frame(minWidth: 349, idealWidth: 412, maxWidth: .infinity).padding(.trailing, 23).padding(
           .vertical, 20)
     }.background(backdrop).frame(minWidth: 738, minHeight: 646).onAppear { if !replay { s.start() } }
