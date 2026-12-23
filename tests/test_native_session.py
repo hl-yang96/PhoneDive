@@ -246,3 +246,33 @@ class NativeSessionTests(unittest.IsolatedAsyncioTestCase):
             ["已核实两项"],
         )
         await c.close()
+
+    async def test_rapid_mic_restart_and_close(self):
+        from unittest.mock import Mock, patch
+
+        from phonedive.native_bridge import Bridge
+
+        starts = []
+
+        async def listen(source):
+            starts.append(source)
+            await asyncio.Event().wait()
+
+        with patch("phonedive.native_bridge.emit"):
+            b = Bridge()
+            b.audio_key = "test"
+            b.device = Mock()
+            c = b.conversation = Mock(listen=listen)
+            await b.command({"kind": "speak"})
+            await asyncio.sleep(0)
+            await b.command({"kind": "end"})
+            await b.command({"kind": "speak"})
+            await asyncio.sleep(0)
+            self.assertEqual(len(starts), 2)
+            self.assertTrue(b.mic)
+            await b.command({"kind": "close"})
+            await asyncio.gather(b.voice, return_exceptions=True)
+            self.assertTrue(b.stop.is_set())
+            self.assertFalse(b.mic)
+            self.assertEqual(c.pause.call_count, 2)
+            self.assertEqual(b.device.touch.interrupt.call_count, 2)

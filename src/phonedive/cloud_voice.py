@@ -154,7 +154,9 @@ class BailianVoice:
                 if not draining:
                     done, _ = await asyncio.wait(
                         [reader, worker],
-                        timeout=15,
+                        # Silence is normal between requests. WebSocket ping
+                        # and the upload worker still detect a broken transport.
+                        timeout=None if live else 15,
                         return_when=asyncio.FIRST_COMPLETED,
                     )
                     if not done:

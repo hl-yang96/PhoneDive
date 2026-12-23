@@ -68,9 +68,6 @@ class Bridge:
 
     async def command(self, msg):
         kind = msg["kind"]
-        if kind == "close":
-            self.stop.set()
-            return
         if kind == "setup":
             self.key = msg.get("key") or self.key
             if self.key and self.conversation:
@@ -79,14 +76,22 @@ class Bridge:
             self.ready = True
             return
         c = self.conversation
-        if kind == "end":
+        if kind in ("end", "close"):
             self.mic = False
             if self.voice:
                 self.voice.cancel()
             if c:
                 c.pause()
                 self.device.touch.interrupt()
+            if kind == "close":
+                self.stop.set()
+                return
             emit("mic", on=False)
+            # A queued speak must see a finished listener. Otherwise it can
+            # report a hot microphone while the only reader is shutting down.
+            if self.voice:
+                await asyncio.gather(self.voice, return_exceptions=True)
+                self.voice = None
             return
         if not c:
             emit("error", text="正在连接手机")

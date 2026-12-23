@@ -35,6 +35,12 @@ class ASRTest(unittest.IsolatedAsyncioTestCase):
         self.assertIsNone(target("不要打开猫眼。", apps))
 
     async def test_one_clip_several_sentences(self):
+        await self.run_clip(False)
+
+    async def test_live_session_allows_silence_between_commands(self):
+        await self.run_clip(True)
+
+    async def run_clip(self, live):
         q = asyncio.Queue()
 
         class Socket:
@@ -85,12 +91,28 @@ class ASRTest(unittest.IsolatedAsyncioTestCase):
                 f.setparams((1, 2, 16000, 0, "NONE", "NONE"))
                 f.writeframes(buf)
             socket = Socket()
+            wait = asyncio.wait
+            waits = []
+
+            async def monitor(*args, **kwargs):
+                waits.append(kwargs["timeout"])
+                return await wait(*args, **kwargs)
+
+            self.enterContext(patch("phonedive.cloud_voice.asyncio.wait", monitor))
             events = [
                 (k, v)
                 async for k, v, _ in BailianVoice().events(
-                    socket, asyncio.Event(), False, False, path
+                    socket, asyncio.Event(), False, live, path
                 )
             ]
             self.assertEqual(socket.audio, buf)
+            self.assertTrue(waits)
+            if live:
+                self.assertEqual(set(waits), {None})
+                self.assertEqual(
+                    [v for k, v in events if k == "final" and v], ["打开", "相册"]
+                )
+                return
+            self.assertEqual(set(waits), {15})
             self.assertEqual(events[-1], ("final", "打开相册"))
             self.assertEqual(sum(k == "final" for k, _ in events), 1)
