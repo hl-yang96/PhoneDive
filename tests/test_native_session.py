@@ -441,3 +441,60 @@ class NativeSessionTests(unittest.IsolatedAsyncioTestCase):
             if len(m["content"]) > 1
         ]
         self.assertEqual(frames, [0, 17])
+
+    async def test_review_detail_is_redacted_and_never_enters_live_journal(self):
+        import base64
+        import io
+
+        from PIL import Image
+
+        from phonedive.duplex import Frame
+        from phonedive.native_android import Observation
+
+        image = Image.new("RGB", (576, 1280), "black")
+        image.info["phonedive_hidden"] = [(0.7, 0.9)]
+        shot = Observation(
+            Frame(1, 1, image, "app"),
+            [{"text": "123456789", "bounds": (0, 0, 320, 320)}],
+            "页面",
+            (),
+            {"type": "image_url", "n": 1},
+            pixels=(324, 720),
+        )
+
+        async def act(shot, raw, fresh, sent):
+            sent("点击")
+            return "已派发 点击"
+
+        d = SimpleNamespace(
+            apps="",
+            observe=AsyncMock(return_value=shot),
+            act=act,
+            refreshed=AsyncMock(),
+        )
+        c = Conversation(d, lambda *a, **kw: None, None, engine="terra", delta=True)
+        c.client = AsyncMock()
+        c.last_plan = asyncio.get_running_loop().time()
+        c.request = AsyncMock(side_effect=["T 90 100 详情", "F", "= 已核实"])
+        c.update("查看详情", True)
+        await c.step()
+        self.assertIs(c.before_action, shot)
+        await c.step()
+        review, lane = c.request.await_args.args
+        self.assertEqual(lane, "review")
+        detail = review[-2]["content"]
+        self.assertIn("非当前屏幕", detail[0]["text"])
+        with Image.open(
+            io.BytesIO(base64.b64decode(detail[1]["image_url"]["url"].split(",")[1]))
+        ) as decoded:
+            self.assertEqual(decoded.size, image.size)
+            self.assertGreater(decoded.getpixel((100, 100))[0], 245)
+            self.assertGreater(decoded.getpixel((100, 1000))[0], 245)
+            self.assertLess(decoded.getpixel((100, 500))[0], 10)
+        self.assertIsNone(c.before_action)
+        self.assertNotIn("高清历史证据", str(c.mem.log))
+        self.assertNotIn("base64", str(c.mem.log))
+        c.before_action = shot
+        c.takeover("鼠标")
+        self.assertIsNone(c.before_action)
+        await c.close()

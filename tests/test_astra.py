@@ -99,3 +99,22 @@ class AstraTransportTest(unittest.IsolatedAsyncioTestCase):
         result = await self.c.complete_lane(history, 3, "review", 100)
         self.assertEqual(result, "fallback")
         self.c.complete_messages.assert_awaited_once()
+
+    async def test_native_review_keeps_planning_prefix_and_switches_in_tail(self):
+        from phonedive.native_session import PLAN_STEP, SHARED_PLANNER, Conversation
+
+        c = Conversation(None, lambda *a, **kw: None, None, engine="terra", delta=True)
+        c.mem.add("早期要求")
+        plan = await self.send(
+            c.mem.wire(SHARED_PLANNER, False) + [message(PLAN_STEP)], 1, "planner"
+        )
+        c.mem.add("当前观察")
+        self.c.links["review"] = self.planner
+        check = await self.send(c.review_messages("F"), 2, "review")
+        self.assertEqual(check["instructions"], plan["instructions"])
+        self.assertEqual(check["previous_response_id"], "1")
+        self.assertEqual(check["input"][0]["content"][0]["text"], "当前观察")
+        self.assertIn("最终核对请求", check["input"][-1]["content"][0]["text"])
+        self.assertNotIn("planner", self.c.parents)
+        self.c.links.pop("review")
+        await c.close()
