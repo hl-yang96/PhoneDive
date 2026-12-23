@@ -1,6 +1,7 @@
 import AVFoundation
 import AppKit
 import Security
+import LocalAuthentication
 import SwiftUI
 
 struct Line: Identifiable {
@@ -111,8 +112,111 @@ struct PhoneView: NSViewRepresentable {
   func updateNSView(_ view: Mirror, context: Context) {}
 }
 
+struct ModelSource: Identifiable {
+  let id: String
+  var title: String { Self.title(id) }
+  let available: Bool
+  let configured: Bool
+  let recommended: Bool
+  var reason = ""
+  static func title(_ id: String) -> String {
+    switch id {
+    case "codex": return "本机 Codex 登录"
+    case "openai": return "OpenAI API"
+    case "deepseek": return "DeepSeek API"
+    default: return "选择模型来源"
+    }
+  }
+}
+
+struct SetupSnapshot {
+  var known = false
+  var selected = ""
+  var engine = ""
+  var selectionOrigin = ""
+  var configured = false
+  var sources: [ModelSource] = []
+  var codexInstalled = false
+  var codexAuthenticated = false
+  var codexAuthKind = "unknown"
+  var codexReason = ""
+  var busy = false
+  var message = "正在检查本机配置"
+  var deviceState = "missing"
+  var deviceSteps: [String] = []
+  var voiceAvailable = false
+  var needsChoice: Bool { known && !configured }
+  var preferredSource: String {
+    if sources.contains(where: { $0.id == selected }) { return selected }
+    return sources.first(where: { $0.recommended })?.id ?? "codex"
+  }
+  func source(_ id: String) -> ModelSource {
+    sources.first(where: { $0.id == id }) ?? ModelSource(
+      id: id, available: false, configured: false, recommended: false)
+  }
+  var deviceTitle: String {
+    switch deviceState {
+    case "unauthorized": return "在手机上允许 USB 调试"
+    case "offline": return "手机已连接，等待恢复"
+    case "multiple": return "检测到多台安卓设备"
+    case "missing_adb", "adb_missing": return "先安装 Android 平台工具"
+    case "setup_required": return "先安装手机投屏组件"
+    case "ready", "connected": return "手机已连接"
+    default: return "连接你的安卓手机"
+    }
+  }
+  var instructions: [String] {
+    if !deviceSteps.isEmpty { return Array(deviceSteps.prefix(4)) }
+    switch deviceState {
+    case "unauthorized":
+      return ["解锁手机，查看「允许 USB 调试」弹窗", "确认这台 Mac 后，勾选始终允许并点「允许」", "没有弹窗时，重新插拔数据线再检测"]
+    case "offline":
+      return ["保持手机解锁，重新插拔 USB 数据线", "关闭其他手机控制工具后，点重新检测"]
+    case "multiple":
+      return ["先只连接一台手机，或在启动配置中指定设备", "模拟器也会计入设备数量"]
+    case "setup_required":
+      return ["在安装 PhoneDive 的同一 Python 环境运行 phonedive setup", "安装完成后，点重新检测"]
+    case "missing_adb", "adb_missing":
+      return ["在 Mac 安装 Android 平台工具（ADB）", "安装完成后，重新检测连接"]
+    default:
+      return ["手机设置 → 关于手机，连续点按版本号开启开发者模式", "在开发者选项中打开 USB 调试", "用数据线连接 Mac，解锁手机并允许这台电脑调试"]
+    }
+  }
+  init() {}
+  init(_ packet: [String: Any]) {
+    known = true
+    selected = ["codex", "openai", "deepseek"].contains(packet["selected"] as? String ?? "")
+      ? packet["selected"] as! String : ""
+    engine = packet["engine"] as? String ?? ""
+    selectionOrigin = packet["selection_origin"] as? String ?? ""
+    configured = packet["configured"] as? Bool ?? false
+    busy = packet["busy"] as? Bool ?? false
+    message = packet["text"] as? String ?? "选择模型来源后即可开始"
+    sources = (packet["sources"] as? [[String: Any]] ?? []).compactMap { row in
+      guard let id = row["id"] as? String, ["codex", "openai", "deepseek"].contains(id) else { return nil }
+      return ModelSource(id: id, available: row["available"] as? Bool ?? false,
+        configured: row["configured"] as? Bool ?? false,
+        recommended: row["recommended"] as? Bool ?? false, reason: row["reason"] as? String ?? "")
+    }
+    let codex = packet["codex"] as? [String: Any] ?? [:]
+    codexInstalled = codex["installed"] as? Bool ?? false
+    codexAuthenticated = codex["authenticated"] as? Bool ?? false
+    codexAuthKind = codex["auth_kind"] as? String ?? "unknown"
+    codexReason = codex["reason"] as? String ?? ""
+    let device = packet["device"] as? [String: Any] ?? [:]
+    deviceState = device["state"] as? String ?? "missing"
+    deviceSteps = device["steps"] as? [String] ?? []
+    voiceAvailable = (packet["voice"] as? [String: Any])?["available"] as? Bool ?? false
+  }
+}
+
 final class Session: ObservableObject {
-  @Published var state = "连接中"
+  @Published var setup = SetupSnapshot()
+  @Published var showSettings = false
+  @Published var showVoiceHelp = false
+  @Published var codexModel = ""
+  @Published var setupIssue = ""
+  @Published var state = "正在检查连接"
   @Published var device = "连接安卓手机"
   @Published var connected = false
   @Published var mic = false
@@ -185,12 +289,13 @@ final class Session: ObservableObject {
     }
     // A locked login keychain can take minutes to answer. The mirror and
     // local controls have no dependency on a cloud credential.
-    send(["kind": "setup"])
-    if !live && modelName.isEmpty {
+    let checkLegacyKey = !live && modelName.isEmpty && engine != "codex"
+    send(["kind": "setup", "key_pending": checkLegacyKey])
+    if checkLegacyKey {
       DispatchQueue.global(qos: .userInitiated).async { [weak self] in
         let token = Self.readKey()
-        if !token.isEmpty {
-          DispatchQueue.main.async { self?.send(["kind": "setup", "key": token]) }
+        DispatchQueue.main.async {
+          self?.send(["kind": "setup", "key": token, "key_pending": false])
         }
       }
     }
@@ -233,11 +338,14 @@ final class Session: ObservableObject {
       (try? String(contentsOf: pathKey, encoding: .utf8))?.trimmingCharacters(
         in: .whitespacesAndNewlines) ?? ""
     var saved: CFTypeRef?
+    let context = LAContext()
+    context.interactionNotAllowed = true
     let query: [String: Any] = [
       kSecClass as String: kSecClassGenericPassword,
       kSecAttrService as String: "org.phonedive.mac",
       kSecAttrAccount as String: "DEEPSEEK_API_KEY",
       kSecReturnData as String: true,
+      kSecUseAuthenticationContext as String: context,
     ]
     var token = key
     if token.isEmpty && ProcessInfo.processInfo.environment["DEEPSEEK_API_KEY"] == nil
@@ -265,6 +373,27 @@ final class Session: ObservableObject {
   func receive(_ m: [String: Any], at timestamp: Date = Date()) {
     let value = m["text"] as? String ?? ""
     switch m["kind"] as? String {
+    case "setup_status":
+      setup = SetupSnapshot(m)
+      configured = setup.configured
+      if setup.selected != "codex" { setupIssue = "" }
+      if setup.selected == "codex" {
+        modelName = "Codex"
+        direct = false
+        live = false
+      } else if setup.selected == "deepseek" {
+        modelName = "DeepSeek"
+        direct = false
+        live = false
+      } else if setup.selected == "openai" {
+        direct = setup.engine == "live-video"
+        live = direct || setup.engine == "gpt-live"
+        modelName = ["astra", "sol", "terra"].contains(setup.engine) ? setup.engine.capitalized : "OpenAI"
+      }
+    case "codex_ready":
+      modelName = "Codex"
+      codexModel = m["model"] as? String ?? ""
+      setupIssue = ""
     case "video": videoActive = m["on"] as? Bool ?? false
     case "configured": configured = true
     case "connected":
@@ -297,7 +426,7 @@ final class Session: ObservableObject {
       if let id = m["request"] as? Int { drainingActors.insert(id) }
     case "actor_tail_done":
       if let id = m["request"] as? Int { drainingActors.remove(id) }
-    case "openai_usage", "flash_usage":
+    case "openai_usage", "flash_usage", "codex_usage":
       if let count = m["tokens"] as? Int, let id = m["request"] as? Int,
         id == actorRequest || drainingActors.contains(id)
       {
@@ -311,9 +440,21 @@ final class Session: ObservableObject {
     case "compacted", "memory_fallback", "compression_failed":
       memoryBusy = false
       memoryEpoch = m["epoch"] as? Int ?? memoryEpoch
-    case "state", "error":
-      state = value
-      running = m["kind"] as? String == "state" && !["等待指令", "等待补充"].contains(value)
+    case "state", "error", "codex_unavailable":
+      let error = m["kind"] as? String != "state"
+      if error, let code = m["code"] as? String {
+        switch code {
+        case "incompatible_cli": setupIssue = "当前 Codex 版本不支持手机视觉会话。请更新官方 Codex CLI 后重新打开应用，也可以在设置中选择已有 API 来源。"
+        case "model_unavailable": setupIssue = "这个 Codex 账号目前没有可用的图像模型。请检查账号权限，或在设置中选择其他已配置来源。"
+        case "not_logged_in": setupIssue = "Codex 登录已不可用。请到设置重新完成官方登录，再刷新检测。"
+        case "not_installed": setupIssue = "未找到可运行的 Codex。请安装官方 Codex CLI 后重新检测，或切回已配置的 API 来源。"
+        default: break
+        }
+      }
+      let internalTerms = ["traceback", "exception", "error", "api_key", "bearer ", "/users/"]
+      state = error && (value.isEmpty || internalTerms.contains(where: { value.lowercased().contains($0) }))
+        ? "暂时无法完成，请检查连接或在设置中重新检测。" : value
+      running = !error && !["等待指令", "等待补充"].contains(value)
     case "handoff_cleared":
       answer = ""
       question = false
@@ -355,11 +496,26 @@ final class Session: ObservableObject {
     default: break
     }
   }
+  func refreshSetup() { send(["kind": "refresh_setup"]) }
+  func chooseSource(_ source: String) {
+    guard ["codex", "openai", "deepseek"].contains(source) else { return }
+    var packet: [String: Any] = ["kind": "configure", "source": source, "consent": true]
+    if source == "openai" && ["astra", "sol", "terra"].contains(setup.engine) {
+      packet["engine"] = setup.engine
+    }
+    send(packet)
+  }
+  func loginCodex() { send(["kind": "login_codex", "consent": true]) }
   func speak() {
     if mic {
       send(["kind": "end"])
       return
     }
+    if setup.known && !setup.voiceAvailable {
+      showVoiceHelp = true
+      return
+    }
+    guard connected && configured else { return }
     AVCaptureDevice.requestAccess(for: .audio) { [weak self] allowed in
       DispatchQueue.main.async {
         if allowed { self?.send(["kind": "speak"]) } else { self?.state = "请在系统设置中允许麦克风" }
@@ -367,7 +523,7 @@ final class Session: ObservableObject {
     }
   }
   func submit() {
-    guard !input.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
+    guard connected, configured, !input.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
     send(["kind": "text", "text": input])
     input = ""
   }
@@ -382,6 +538,173 @@ extension View {
     return background(.regularMaterial, in: shape)
       .overlay(shape.strokeBorder(.white.opacity(0.25), lineWidth: 0.8))
       .shadow(color: .black.opacity(0.045), radius: 9, y: 3)
+  }
+}
+
+struct SetupPrimaryStyle: ButtonStyle {
+  @Environment(\.isEnabled) private var enabled
+  func makeBody(configuration: Configuration) -> some View {
+    configuration.label.font(.system(size: 14, weight: .semibold))
+      .foregroundStyle(.white).padding(.horizontal, 15).padding(.vertical, 10)
+      .background((enabled ? blue : Color.gray).opacity(configuration.isPressed ? 0.78 : 1),
+                  in: RoundedRectangle(cornerRadius: 10))
+  }
+}
+
+struct DeviceSetupCard: View {
+  @ObservedObject var s: Session
+  var body: some View {
+    VStack(alignment: .leading, spacing: 20) {
+      HStack {
+        Image(systemName: s.setup.deviceState == "unauthorized" ? "checkmark.shield" : "cable.connector")
+          .font(.system(size: 28, weight: .medium)).foregroundStyle(blue)
+          .frame(width: 58, height: 58).background(blue.opacity(0.08), in: RoundedRectangle(cornerRadius: 18))
+        Spacer()
+      }
+      VStack(alignment: .leading, spacing: 8) {
+        Text(s.setup.deviceTitle).font(.system(size: 19, weight: .semibold))
+        Text("设置好后，手机画面会出现在这里。")
+          .font(.callout).foregroundStyle(subdued).fixedSize(horizontal: false, vertical: true)
+      }
+      VStack(alignment: .leading, spacing: 17) {
+        ForEach(Array(s.setup.instructions.enumerated()), id: \.offset) { row in
+          HStack(alignment: .top, spacing: 9) {
+            Text("\(row.offset + 1)").font(.caption.weight(.semibold))
+              .frame(width: 21, height: 21).background(blue.opacity(0.09), in: Circle()).foregroundStyle(blue)
+            Text(row.element).font(.system(size: 12)).foregroundStyle(subdued)
+              .fixedSize(horizontal: false, vertical: true)
+          }
+        }
+      }
+      Button { s.refreshSetup() } label: {
+        Label("重新检测", systemImage: "arrow.clockwise")
+      }.buttonStyle(.bordered).controlSize(.regular)
+      Text("模拟器通过本机 ADB 连接，无需 USB。")
+        .font(.caption).foregroundStyle(subdued).fixedSize(horizontal: false, vertical: true)
+    }.padding(23).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
+  }
+}
+
+struct ModelSetupCard: View {
+  @ObservedObject var s: Session
+  var settings = false
+  @State private var selection = ""
+  private var chosen: String { selection.isEmpty ? s.setup.preferredSource : selection }
+  private var current: ModelSource { s.setup.source(chosen) }
+  private var codexReady: Bool {
+    s.setup.codexAuthenticated && s.setup.codexAuthKind == "chatgpt"
+  }
+  private func status(_ source: ModelSource) -> String {
+    if source.id == "codex" {
+      if !s.setup.codexInstalled { return "尚未安装" }
+      if codexReady { return "已登录" }
+      return s.setup.codexAuthKind == "api_key" ? "需 ChatGPT 登录" : "待登录"
+    }
+    return source.configured ? "已配置" : "需要 API Key"
+  }
+  private func sourceRow(_ id: String) -> some View {
+    let source = s.setup.source(id)
+    return Button { selection = id } label: {
+      HStack(spacing: 11) {
+        Image(systemName: chosen == id ? "largecircle.fill.circle" : "circle")
+          .font(.system(size: 18)).foregroundStyle(chosen == id ? blue : subdued)
+        VStack(alignment: .leading, spacing: 3) {
+          HStack(spacing: 6) {
+            Text(source.title).font(.system(size: 14, weight: .medium)).foregroundStyle(.primary)
+            if source.recommended {
+              Text("推荐").font(.system(size: 10, weight: .medium)).foregroundStyle(blue)
+                .padding(.horizontal, 5).padding(.vertical, 2).background(blue.opacity(0.08), in: Capsule())
+            }
+          }
+          Text(id == "codex" ? "沿用本机官方 Codex，无需另填 API Key" : "使用你自己的服务密钥")
+            .font(.system(size: 11)).foregroundStyle(subdued)
+        }
+        Spacer(minLength: 0)
+        Text(status(source)).font(.system(size: 11)).foregroundStyle(source.configured || (id == "codex" && codexReady) ? Color.green : subdued)
+      }.padding(12).frame(maxWidth: .infinity, alignment: .leading)
+        .background(chosen == id ? blue.opacity(0.045) : Color.clear, in: RoundedRectangle(cornerRadius: 13))
+        .overlay(RoundedRectangle(cornerRadius: 13).strokeBorder(chosen == id ? blue.opacity(0.42) : Color.secondary.opacity(0.18)))
+        .contentShape(RoundedRectangle(cornerRadius: 13))
+    }.buttonStyle(.plain)
+  }
+  @ViewBuilder private var action: some View {
+    if s.setup.configured && chosen == s.setup.selected && settings {
+      Button("完成") { s.showSettings = false }
+        .buttonStyle(SetupPrimaryStyle())
+    } else if chosen == "codex" && !s.setup.codexInstalled {
+      Link("安装官方 Codex CLI", destination: URL(string: "https://developers.openai.com/codex/cli/")!)
+        .buttonStyle(SetupPrimaryStyle())
+    } else if chosen == "codex" && !codexReady {
+      Button("登录并使用 Codex") { s.loginCodex() }
+        .buttonStyle(SetupPrimaryStyle()).disabled(s.setup.busy)
+    } else if current.configured || (chosen == "codex" && codexReady) {
+      Button(chosen == "codex" ? "使用本机 Codex" : "使用 \(current.title)") {
+        s.chooseSource(chosen)
+        s.showSettings = false
+      }.buttonStyle(SetupPrimaryStyle()).disabled(s.setup.busy)
+    } else {
+      Button("配置后重新检测") { s.refreshSetup() }
+        .buttonStyle(SetupPrimaryStyle()).disabled(s.setup.busy)
+    }
+  }
+  var body: some View {
+    VStack(alignment: .leading, spacing: 16) {
+      if !settings {
+        VStack(alignment: .leading, spacing: 6) {
+          Text("用你已有的账号开始").font(.system(size: 21, weight: .semibold))
+          Text("选择模型来源，随后即可输入文字操作手机。")
+            .font(.callout).foregroundStyle(subdued).fixedSize(horizontal: false, vertical: true)
+        }
+      }
+      VStack(spacing: 8) {
+        sourceRow("codex")
+        sourceRow("openai")
+        sourceRow("deepseek")
+      }
+      if chosen == "codex" {
+        Text("经你确认后使用本机 Codex 的 ChatGPT 登录。任务与所选手机画面将交给该服务，按账号可用模型、额度和服务规则运行。")
+          .font(.system(size: 11)).foregroundStyle(subdued).fixedSize(horizontal: false, vertical: true)
+      } else {
+        VStack(alignment: .leading, spacing: 5) {
+          Text(chosen == "openai" ? "设置 OPENAI_API_KEY，或将密钥保存到：" : "设置 DEEPSEEK_API_KEY，或将密钥保存到：")
+          Text("~/.config/phonedive/\(chosen == "openai" ? "openai" : "deepseek").key")
+            .font(.system(size: 11, design: .monospaced)).textSelection(.enabled)
+          Text("密钥留在本机，不写入应用包。使用环境变量时，从已配置的终端重新启动。")
+        }.font(.system(size: 11)).foregroundStyle(subdued).fixedSize(horizontal: false, vertical: true)
+      }
+      HStack {
+        action
+        Spacer(minLength: 0)
+        Button { s.refreshSetup() } label: { Image(systemName: "arrow.clockwise") }
+          .buttonStyle(.plain).foregroundStyle(subdued).help("刷新本机配置")
+      }
+      if s.setup.busy || !s.setup.message.isEmpty {
+        HStack(alignment: .top, spacing: 8) {
+          if s.setup.busy { ProgressView().controlSize(.small) }
+          Text(s.setup.message.isEmpty ? "正在检查或等待官方 Codex 登录，请完成授权后刷新。" : s.setup.message)
+            .font(.caption).foregroundStyle(subdued).fixedSize(horizontal: false, vertical: true)
+        }
+      }
+      if chosen == "codex" && !codexReady && !s.setup.codexReason.isEmpty {
+        Text(s.setup.codexReason).font(.caption).foregroundStyle(subdued)
+          .fixedSize(horizontal: false, vertical: true)
+      }
+      if settings && s.setup.selectionOrigin == "environment" {
+        Text("启动配置指定了模型。此处可切换本次来源，重新打开仍优先使用启动配置。要永久更改，请移除 PHONEDIVE_ENGINE 后重新构建。")
+          .font(.caption).foregroundStyle(subdued).fixedSize(horizontal: false, vertical: true)
+      }
+      if settings && s.running {
+        Text("切换模型来源会停止当前操作。")
+          .font(.caption).foregroundStyle(subdued)
+      }
+      Divider()
+      Label(s.setup.voiceAvailable ? "语音已配置，也可以直接打字" : "语音可选，输入文字不需要语音密钥", systemImage: "text.bubble")
+        .font(.system(size: 11)).foregroundStyle(subdued)
+      if settings && !s.setup.voiceAvailable {
+        Text("如需麦克风，安装可选 voice 依赖并配置百炼转写。")
+          .font(.caption).foregroundStyle(subdued)
+      }
+    }.padding(18).panel()
   }
 }
 
@@ -436,6 +759,7 @@ private struct ResultViewport: PreferenceKey {
 struct Studio: View {
   @ObservedObject var s: Session
   var replay = false
+  var startsSession = true
   @State private var result = ResultPresentation()
   @State private var contentExtent: ResultExtent?
   @State private var viewportExtent: ResultExtent?
@@ -475,7 +799,7 @@ struct Studio: View {
     } label: {
       Image(systemName: icon).font(.system(size: 14, weight: .medium)).frame(width: 46, height: 32)
         .contentShape(Rectangle())
-    }.buttonStyle(.plain).help(hint).accessibilityLabel(hint)
+    }.buttonStyle(.plain).help(hint).accessibilityLabel(hint).disabled(!s.connected)
   }
   var phone: some View {
     VStack(spacing: 15) {
@@ -495,10 +819,9 @@ struct Studio: View {
           Color.black
           PhoneView(mirror: s.mirror)
           if !s.hasScreen {
-            VStack(spacing: 14) {
-              Image(systemName: "cable.connector").font(.largeTitle)
-              Text("连接已授权的安卓手机").font(.callout)
-            }.foregroundStyle(.white.opacity(0.8))
+            DeviceSetupCard(s: s)
+              .frame(maxWidth: .infinity, maxHeight: .infinity)
+              .background(Color(nsColor: .windowBackgroundColor))
           }
         }.frame(width: width, height: width / ratio)
           .clipShape(RoundedRectangle(cornerRadius: 21, style: .continuous))
@@ -633,8 +956,9 @@ struct Studio: View {
   }
   var composer: some View {
     HStack(spacing: 10) {
-      TextField(s.mic ? "随时说话，也可以打字" : "告诉我想做什么", text: $s.input)
+      TextField(s.mic ? "随时说话，也可以打字" : (!s.connected ? "连接手机后即可输入" : (!s.configured ? "先选择模型来源" : "告诉我想做什么")), text: $s.input)
         .textFieldStyle(.plain).onSubmit { s.submit() }.font(.system(size: 15))
+        .disabled(!s.configured)
       if (s.running || s.videoActive) && !s.mic {
         Button {
           s.send(["kind": "end"])
@@ -672,15 +996,20 @@ struct Studio: View {
           Text("PhoneDive").font(.system(size: 20, weight: .semibold))
           if !s.modelName.isEmpty || s.live {
             Text(s.modelName.isEmpty ? "GPT-Live" : s.modelName).font(.callout).foregroundStyle(
-              subdued)
+              subdued).help(s.codexModel.isEmpty ? s.modelName : s.codexModel)
           }
         }
         Text(
           s.configured
-            ? s.state : (s.live || !s.modelName.isEmpty ? "请配置 OpenAI 密钥" : "请配置 DeepSeek 密钥")
+            ? s.state : "选择模型来源后即可开始"
         ).font(.callout).foregroundStyle(subdued).lineLimit(2)
       }
       Spacer(minLength: 0)
+      if s.setup.known {
+        Button { s.showSettings = true } label: {
+          Image(systemName: "slider.horizontal.3").font(.system(size: 15)).frame(width: 30, height: 30)
+        }.buttonStyle(.plain).foregroundStyle(subdued).help("模型与语音设置")
+      }
       if s.mic || replay {
         Label(replay ? "原速回放" : s.hearing, systemImage: "waveform").foregroundStyle(blue).font(.callout)
           .padding(.vertical, 6).padding(.horizontal, 10).background(
@@ -693,6 +1022,16 @@ struct Studio: View {
       phone.frame(minWidth: 290, idealWidth: 344, maxWidth: 510)
       VStack(alignment: .leading, spacing: 14) {
         header
+        if !s.setupIssue.isEmpty {
+          VStack(alignment: .leading, spacing: 10) {
+            Label("需要检查模型设置", systemImage: "info.circle").font(.headline)
+            Text(s.setupIssue).font(.callout).fixedSize(horizontal: false, vertical: true)
+            HStack {
+              Button("打开设置") { s.showSettings = true }
+              Button("重新检测") { s.refreshSetup() }
+            }.buttonStyle(.bordered)
+          }.padding(15).frame(maxWidth: .infinity, alignment: .leading).panel()
+        }
         if !s.transcript.isEmpty {
           VStack(alignment: .leading, spacing: 6) {
             Label(
@@ -712,7 +1051,10 @@ struct Studio: View {
             }.frame(maxHeight: 78)
           }.font(.callout).tint(blue)
         }
-        if !expandedResult || s.answer.isEmpty {
+        if s.setup.needsChoice {
+          ModelSetupCard(s: s)
+          Spacer(minLength: 0)
+        } else if !expandedResult || s.answer.isEmpty {
           timeline.frame(minHeight: 82, maxHeight: .infinity)
         }
         if s.lastContext > 0 {
@@ -736,7 +1078,24 @@ struct Studio: View {
       }.onChange(of: s.running) { _, active in if active { result.resume() } }
         .frame(minWidth: 349, idealWidth: 412, maxWidth: .infinity).padding(.trailing, 23).padding(
           .vertical, 20)
-    }.background(backdrop).frame(minWidth: 738, minHeight: 646).onAppear { if !replay { s.start() } }
+    }.background(backdrop).frame(minWidth: 738, minHeight: 646)
+      .sheet(isPresented: $s.showSettings) {
+        VStack(alignment: .leading, spacing: 16) {
+          HStack {
+            Text("模型与语音").font(.title2.weight(.semibold))
+            Spacer()
+            Button("完成") { s.showSettings = false }.keyboardShortcut(.cancelAction)
+          }
+          ModelSetupCard(s: s, settings: true)
+        }.padding(24).frame(width: 430)
+      }
+      .alert("语音是可选项", isPresented: $s.showVoiceHelp) {
+        Button("知道了", role: .cancel) {}
+        Button("查看设置") { s.showSettings = true }
+      } message: {
+        Text("可以直接打字使用手机助手。开启麦克风前，需另行配置语音转写服务。")
+      }
+      .onAppear { if !replay && startsSession { s.start() } }
   }
 }
 #if !REPLAY

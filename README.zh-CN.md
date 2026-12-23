@@ -30,28 +30,26 @@
 
 ## 连接手机试用
 
-需要 **macOS 14+、Python 3.12、Swift 命令行工具、[ADB](https://developer.android.com/tools/releases/platform-tools)**，以及有对应模型权限的 API 账户。真机需要解锁并授权 USB 调试，模拟器通过本机 ADB 连接。关闭其他手机控制器。
+需要 **macOS 14+、Python 3.12、Swift 命令行工具、[ADB](https://developer.android.com/tools/releases/platform-tools)**。可以使用本机[官方 Codex CLI](https://developers.openai.com/codex/cli/) 的 ChatGPT 登录，无需另填 API Key，也可选择 OpenAI / DeepSeek API。
 
 ```bash
 git clone https://github.com/hl-yang96/PhoneDive.git
 cd PhoneDive
 python3.12 -m venv .venv
 source .venv/bin/activate
-python -m pip install '.[voice]'
+python -m pip install .
 phonedive setup
-phonedive doctor
+PYTHON="$VIRTUAL_ENV/bin/python" bash mac/build.sh
+open build/PhoneDive.app
 ```
 
-在当前终端私下设置 `OPENAI_API_KEY`。使用麦克风还需设置百炼 `DASHSCOPE_API_KEY`。然后构建并启动 Terra 原生窗口：
+首次打开，选择 **本机 Codex → 登录并使用 Codex**。已有 ChatGPT 登录可直接确认使用，未登录时由官方 CLI 完成授权。实际模型和额度取决于账号与服务规则，不承诺订阅免费调用。已配置的用户直接进入操作界面，随时可从右上角设置切换来源或重新检测。
 
-```bash
-PHONEDIVE_ENGINE=terra PYTHON="$VIRTUAL_ENV/bin/python" bash mac/build.sh
-./build/PhoneDive.app/Contents/MacOS/PhoneDive
-```
+手机先开启 **开发者模式 → USB 调试**，用数据线连接 Mac，解锁后允许这台电脑调试。未连接、未授权或离线时，窗口会显示对应步骤和重新检测按钮。模拟器通过本机 ADB 连接。关闭其他手机控制器。
 
-先输入 **“读出屏幕上的时间，不要点击。”** 验证读屏，再点麦克风说需求。允许 macOS 麦克风权限。点 × 停止当前操作和收音。多设备、密钥文件、DeepSeek 或其他引擎、Fast 档位见[完整原生配置](docs/native.md)。上面的命令沿用默认 API 服务档位，不启用实测所用的 Fast 选项。此开发构建依赖当前源码和 Python 环境，移动目录后需重新构建。
+先输入 **“读出屏幕上的时间，不要点击。”** 验证读屏。文字不需要语音密钥。麦克风为可选功能，另装 `python -m pip install '.[voice]'`、配置百炼转写并允许 macOS 麦克风权限。点 × 停止当前操作和收音。[完整原生配置](docs/native.md)包含 API 密钥文件、登录恢复、Codex 版本要求和多设备说明。开发构建依赖当前源码和 Python 环境，移动目录后需重新构建。
 
-没有手机或密钥，可以先运行 `python3 demo.py`，在浏览器体验已有公开画面组成的离线回放。无需安装依赖。它是历史 Studio 演示，与上面的携程实测分开。
+没有手机或账号，可以运行 `python3 demo.py`，在浏览器体验已有公开画面的离线回放。无需安装依赖，它是与携程实测分开的历史 Studio 演示。
 
 ## 历史同题选例
 
@@ -68,7 +66,7 @@ PhoneDive 为后续开发选例，Freefall、Linger 为我们适配并修复后�
 
 ## 使用边界与更多资料
 
-目前是需要人在场的 Alpha。屏幕、应用名称和对话会交给所选模型。开启语音后，音频会交给转写服务，调用会产生费用。隐私遮挡和视觉复核可能漏判，只在你允许的公开页面试用。登录、验证、权限和交易由本人处理。已进入手机传输的动作无法撤回，补充语音也不保证每次都及时改变当前动作。
+目前是需要人在场的 Alpha。屏幕、应用名称和对话会交给所选模型。开启语音后，音频会交给转写服务。所选服务按各自规则计费或扣减额度。隐私遮挡和视觉复核可能漏判，只在你允许的公开页面试用。登录、验证、权限和交易由本人处理。已进入手机传输的动作无法撤回，补充语音也不保证每次都及时改变当前动作。
 
 [原生架构、上下文与接管](docs/native.md) · [双轨历史实验](docs/dual-track.md) · [历史规划实现](docs/planning.md) · [浏览器 Studio 指南](docs/guide.zh-CN.md) · [实验边界](docs/measurement.md) · [安全](SECURITY.md) · [贡献](CONTRIBUTING.md)
 

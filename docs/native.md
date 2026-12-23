@@ -1,13 +1,12 @@
 # PhoneDive 原生 Mac 窗口
 
-连接一台已授权 USB 调试的 Android 手机。Mac 需要 macOS 14 或更新版本、Xcode 命令行工具、ADB 和 Python 3.10+。在项目根目录运行以下命令。
+连接一台已授权 USB 调试的 Android 手机。Mac 需要 macOS 14 或更新版本、Xcode 命令行工具、ADB 和 Python 3.12。在项目根目录运行以下命令。
 
 ```sh
 python3 -m venv .venv
 source .venv/bin/activate
-python -m pip install '.[voice]'
+python -m pip install .
 phonedive setup
-phonedive doctor
 PYTHON="$VIRTUAL_ENV/bin/python" bash mac/build.sh
 open build/PhoneDive.app
 ```
@@ -27,15 +26,36 @@ open build/PhoneDive.app
 
 普通补充语音保留进行中的动作推理，打断已过时的最终核对。明确停止或人工接管会更新控制代次；每次操作从入口到各次观察及实际传输前都重新检查代次、关闭和接管状态。排队的应用启动与剪贴板写入会在工作线程真正进入传输前再次复核。窗口关闭时先撤销控制，再取消后台任务。已经进入 ADB 或 socket 传输的操作可能仍到达手机，不能保证撤回。应用启动的时间线事件由工作线程通知主循环，记录的是通知送达时刻，不能当作精确的底层发送时间。
 
-## 数据与配置
+## 模型选择、登录与配置
 
-默认配置下，文字和语音两种模式均使用 DeepSeek。可将密钥保存到仅本人可读的 `~/.config/phonedive/deepseek.key`，或在 macOS 钥匙串中使用服务 `org.phonedive.mac`、账户 `DEEPSEEK_API_KEY`。语音使用百炼配置 `~/.bailian/config.json` 中的 `api_key`。也可从已经设置 DEEPSEEK_API_KEY 和 DASHSCOPE_API_KEY 的终端直接启动 `build/PhoneDive.app/Contents/MacOS/PhoneDive`。请勿将密钥放进仓库。
+首次打开时推荐本机官方 Codex CLI，点击「登录并使用 Codex」才会选择并授权该来源。已有 ChatGPT 登录时直接启用，否则在 Terminal 中打开官方 CLI 登录，完成后自动更新。PhoneDive 不嵌入凭据，也不读取或展示账号授权文件。API-key 类型的 CLI 登录不能当作 ChatGPT 登录使用，不会自动退出或替你切换账号。[官方安装](https://developers.openai.com/codex/cli/) · [官方登录说明](https://developers.openai.com/codex/auth/)
 
-麦克风开启后会将声音流发送给百炼。操作期间，屏幕图像、可启动应用名称、对话和操作记录会发送给 DeepSeek 用于决策、核对和整理历史。较长会话保留开头观察、最近画面和异步摘要。摘要可能遗漏细节。不要展示敏感信息。窗口不会自动将操作录屏保存到磁盘。
+Codex 路径不要求另填 API Key。可用图像模型由本机 CLI 返回，不固定承诺模型名称、订阅权限、免费调用或额度。需要支持 `app-server` 和隔离动态工具会话的官方 CLI，服务端必须明确确认隔离能力。版本不兼容时会停止并提示更新 CLI，不退回未经确认的工具环境，也不自动切换付费 API。更新后重新打开应用。可设置 `PHONEDIVE_CODEX_BIN` 指定官方可执行文件，再重新构建。
+
+右上角设置按钮始终可用。可以选择 Codex、OpenAI 或 DeepSeek，配置后点刷新，切换会停止当前操作。已配置用户不会再次出现首次选择页。构建时显式指定的 `PHONEDIVE_ENGINE` 优先于保存的来源，设置可切换当前会话，重启仍优先启动配置。永久更改需移除该设置后重新构建。
+
+OpenAI / DeepSeek 使用你自己的 API 密钥。保存到仅本人可读的 `~/.config/phonedive/openai.key` / `~/.config/phonedive/deepseek.key`，然后在设置中选择对应来源并刷新。也可从已设置 `OPENAI_API_KEY` / `DEEPSEEK_API_KEY` 的终端运行 `build/PhoneDive.app/Contents/MacOS/PhoneDive`。构建不会把密钥写入应用包。旧版 DeepSeek 钥匙串配置（服务 `org.phonedive.mac`、账户 `DEEPSEEK_API_KEY`）仍可使用。
+
+登录失效时，在设置中重新完成官方登录并刷新。未安装 CLI 时可点官方安装链接，再刷新检测，也可以切换到已配置的 API 来源。API 凭据错误需在本机更新相应密钥，再刷新重试，界面不会显示底层异常或自动换来源。诊断可在终端运行 `phonedive doctor`，请勿将密钥或原始私人诊断贴到公开 issue。
+
+文字输入不需要语音配置。需要麦克风时另装 `python -m pip install '.[voice]'`，配置百炼 `DASHSCOPE_API_KEY` 或 `~/.bailian/config.json` 中的 `api_key`，再允许 macOS 麦克风权限。语音不可用时仍能打字。麦克风开启后音频发送给转写服务，屏幕、应用名称、转写与操作记录发送给所选模型服务，按各自服务规则运行和计费。窗口不会自动把操作录屏保存到磁盘。
+
+## 手机未连接时
+
+| 窗口状态 | 处理步骤 |
+|---|---|
+| 未连接 | 手机设置 → 关于手机，连续点按版本号开启开发者模式 → 开发者选项开启 USB 调试。用可传输数据的 USB 线连接 Mac，保持解锁。 |
+| 未授权 | 在手机上确认「允许 USB 调试」，确认电脑后允许。没有弹窗时重新插拔，再点重新检测。 |
+| 离线 | 保持解锁，重新插拔数据线，关闭其他占用手机的控制器，再检测。 |
+| 多台设备 | 暂时只连接一台，或构建前设置 `PHONEDIVE_SERIAL`。模拟器也计入数量。 |
+| 缺少投屏组件 | 在同一 Python 环境运行 `phonedive setup`，校验成功后重新检测。使用自定义 `PHONEDIVE_HOME` 时安装与启动需保持一致。 |
+| 缺少 ADB | 安装 [Android 平台工具](https://developer.android.com/tools/releases/platform-tools)，确认 `adb` 可从构建终端找到，重新构建或检测。 |
+
+模拟器使用本机 ADB 连接，无需 USB 线。不要清除应用数据来恢复连接。系统权限、设备风险提示和账号验证需要本人处理。
 
 双轨模式构建时可设置 `PHONEDIVE_LIGHT_JPEG=1`，将发送给模型的 JPEG 质量从 89 调为 55。像素尺寸、触控坐标、原始投屏和本地识别不变。仅减少传输量，不能据此估算图像 token 降幅。小字和复杂纹理可能受损，默认关闭。
 
-## 可选的 OpenAI 双轨模式
+## OpenAI API 双轨模式
 
 语音仍由百炼实时转写。屏幕、转写结果、应用名称与操作历史交由 OpenAI Responses API，动作、规划、历史摘要和最终核对都使用 `gpt-6.3-astra`，推理强度为 `low`。将 OpenAI 密钥保存在仅本人可读的 `~/.config/phonedive/openai.key`。若直接运行应用内的可执行文件，也可使用环境变量 `OPENAI_API_KEY`。
 

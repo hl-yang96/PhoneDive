@@ -30,28 +30,26 @@ Inspired by [OpenAI Skydive](https://openai.com/index/meet-skydive/)'s continuou
 
 ## Connect Android
 
-You need **macOS 14+, Python 3.12, Swift command-line tools, [ADB](https://developer.android.com/tools/releases/platform-tools)** and API access to the selected model. Unlock and authorize USB debugging on a physical phone, or connect an emulator over local ADB. Close other phone controllers.
+You need **macOS 14+, Python 3.12, Swift command-line tools and [ADB](https://developer.android.com/tools/releases/platform-tools)**. Reuse the ChatGPT login in your local [official Codex CLI](https://developers.openai.com/codex/cli/) without entering another API key, or choose OpenAI / DeepSeek API.
 
 ```bash
 git clone https://github.com/hl-yang96/PhoneDive.git
 cd PhoneDive
 python3.12 -m venv .venv
 source .venv/bin/activate
-python -m pip install '.[voice]'
+python -m pip install .
 phonedive setup
-phonedive doctor
+PYTHON="$VIRTUAL_ENV/bin/python" bash mac/build.sh
+open build/PhoneDive.app
 ```
 
-Set `OPENAI_API_KEY` privately in this terminal. Microphone input also needs a Bailian `DASHSCOPE_API_KEY`. Build and launch the Terra native app:
+On first launch, choose **local Codex → sign in and use Codex**. Confirm an existing ChatGPT login, or authorize through the official CLI. Available models, usage limits and charges depend on your account and service terms. Existing configurations open directly into the workspace. The settings button at the top right lets you change providers or refresh detection.
 
-```bash
-PHONEDIVE_ENGINE=terra PYTHON="$VIRTUAL_ENV/bin/python" bash mac/build.sh
-./build/PhoneDive.app/Contents/MacOS/PhoneDive
-```
+On your phone, enable **Developer options → USB debugging**, connect a data cable to your Mac, unlock the phone and allow this computer to debug it. The window shows specific steps and a refresh button for missing, unauthorized or offline devices. Emulators connect through local ADB. Close other phone controllers.
 
-Start with **“Read the time on screen. Do not tap.”** Then enable the microphone to speak. Grant macOS microphone access when prompted. × stops the current operation and listening. See [native configuration](docs/native.md) for multiple devices, key files, DeepSeek, other engines and Fast mode. The commands above use your default API service tier, without the measured run's Fast option. This development build depends on the current source directory and Python environment. Rebuild after moving them.
+Start with **“Read the time on screen. Do not tap.”** Text needs no speech key. Microphone input is optional: install `python -m pip install '.[voice]'`, configure Bailian transcription and grant macOS microphone access. × stops the operation and listening. See [native configuration](docs/native.md) for API key files, login recovery, Codex version requirements and multiple devices. This development build depends on the current source directory and Python environment. Rebuild after moving them.
 
-Without a phone or key, run `python3 demo.py` to explore the existing public-frame replay in a browser. No dependencies required. It is a historical Studio demo, separate from the Ctrip run above.
+Without a phone or account, run `python3 demo.py` for a browser replay of existing public frames. No dependencies required. It is a historical Studio demo, separate from the Ctrip run above.
 
 ## Selected historical runs on the same tasks
 
