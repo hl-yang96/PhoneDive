@@ -85,6 +85,7 @@ class Conversation:
         self.waits = 0
         self.last_action = "尚无动作"
         self.voice_open = False
+        self.pending_handoff = None
 
     def configure(self, key):
         if self.client or not key:
@@ -152,6 +153,7 @@ class Conversation:
             revision=self.rev,
             number=self.utterance,
             typed=typed,
+            handoff=self.pending_handoff is not None,
         )
         if final:
             self.turns.append(words)
@@ -179,6 +181,7 @@ class Conversation:
         self.last_plan = 0
 
     def pause(self):
+        self.pending_handoff = None
         self.interrupt_action()
         self.generation += 1
         self.last_input = None
@@ -353,14 +356,21 @@ class Conversation:
                 await self.wake.wait()
                 continue
             self.wake.clear()
+            generation = self.generation
             try:
                 await self.step()
             except Exception as exc:  # noqa: BLE001 - isolate device or model failure from the session
                 from .native_android import Handoff
 
                 if isinstance(exc, Handoff):
-                    self.emit("question", text=str(exc))
-                    self.idle = True
+                    if generation != self.generation:
+                        continue
+                    if self.pending_handoff != str(exc):
+                        self.pending_handoff = str(exc)
+                        self.emit("question", text=str(exc))
+                    # Keep listening. A new transcript rechecks the screen,
+                    # but the same OS sheet must not replace the card repeatedly.
+                    self.idle = not self.wake.is_set()
                     continue
                 self.emit(
                     "error",
@@ -377,7 +387,8 @@ class Conversation:
             self.idle = True
             return
         gen = self.generation
-        self.emit("state", text="观察屏幕")
+        if not self.pending_handoff:
+            self.emit("state", text="观察屏幕")
         before = time.monotonic()
         shot = await self.device.observe()
         if shot:
@@ -387,6 +398,10 @@ class Conversation:
         if shot is None:
             await self.wait(0.15)
             return
+        if self.pending_handoff:
+            self.pending_handoff = None
+            self.emit("handoff_cleared")
+            self.emit("state", text="观察屏幕")
         self.wake.clear()
         rev, turn = self.rev, self.utterance
         status = "定稿" if self.finished else "仍在说"

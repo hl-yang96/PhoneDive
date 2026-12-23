@@ -7,6 +7,48 @@ from phonedive.native_session import Conversation, Journal
 
 
 class NativeSessionTests(unittest.IsolatedAsyncioTestCase):
+    async def test_same_permission_sheet_asks_once_while_transcript_updates(self):
+        from phonedive.native_android import Handoff
+
+        events = []
+        shot = SimpleNamespace(label="page", anchors=[], image={"type": "image_url"})
+        device = SimpleNamespace(
+            apps="",
+            observe=AsyncMock(
+                side_effect=[Handoff("权限"), Handoff("权限"), shot, Handoff("权限")]
+            ),
+        )
+        c = Conversation(device, lambda name, **kw: events.append((name, kw)), None)
+        c.client = AsyncMock()
+        c.request = AsyncMock(
+            side_effect=lambda m, lane: "F" if lane == "actor" else "已核对"
+        )
+        job = asyncio.create_task(c.run())
+        try:
+            for i in range(4):
+                c.update(str(i), True)
+                for _ in range(100):
+                    await asyncio.sleep(0)
+                    if c.idle:
+                        break
+                self.assertTrue(c.idle)
+            self.assertEqual(
+                [
+                    e
+                    for e, _ in events
+                    if e in {"question", "handoff_cleared", "answer"}
+                ],
+                ["question", "handoff_cleared", "answer", "question"],
+            )
+            self.assertEqual(
+                [v["handoff"] for e, v in events if e == "asr"],
+                [False, True, True, False],
+            )
+        finally:
+            job.cancel()
+            await asyncio.gather(job, return_exceptions=True)
+            await c.close()
+
     async def test_two_goals_no_launcher_or_listener_reset(self):
         events = []
         shot = SimpleNamespace(

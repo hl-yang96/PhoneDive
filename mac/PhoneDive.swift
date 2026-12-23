@@ -305,16 +305,22 @@ final class Session: ObservableObject {
     case "state", "error":
       state = value
       running = m["kind"] as? String == "state" && !["等待指令", "等待补充"].contains(value)
+    case "handoff_cleared":
+      answer = ""
+      question = false
     case "asr":
-      if question {
+      let handoff = m["handoff"] as? Bool == true
+      if question && !handoff {
         answer = ""
         question = false
       }
       speechFinal = m["final"] as? Bool ?? true
       transcript = value
       notes = ""
-      state = "已收到"
-      running = true
+      if !handoff {
+        state = "已收到"
+        running = true
+      }
     case "listening": hearing = value
     case "mic":
       mic = m["on"] as? Bool ?? false
