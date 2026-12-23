@@ -10,6 +10,32 @@ from phonedive.native_touch import Touch, on_target, point
 
 
 class TouchTests(unittest.IsolatedAsyncioTestCase):
+    async def test_nearby_count_rejects_one_proposal_without_requiring_handoff(self):
+        from unittest.mock import AsyncMock
+
+        from phonedive.native_android import Android, Observation
+
+        device = Android(None, Mock(), edge=720)
+        f = Frame(1, 1, Image.new("RGB", (576, 1280)), "app")
+        metric = {"text": "673点评 · 6116收藏", "bounds": (184, 414, 434, 434)}
+        shot = Observation(f, [metric], "app", (), {}, pixels=(324, 720))
+        device.capture = AsyncMock(return_value=f)
+        device.touch = Mock(human=False, gesture=AsyncMock(return_value=True))
+        send = Mock()
+        for op in ("T", "L", "D"):
+            reason = await device.act(shot, op + " 157 222 详情", lambda: True, send)
+            self.assertEqual(device.last_rejection, "metric")
+            self.assertIn("未点击", reason)
+        for name in ("收藏", "提交订单", "支付"):
+            shot.rows = [metric, dict(metric, text=name)]
+            reason = await device.act(shot, "T 157 222 详情", lambda: True, send)
+            self.assertTrue(reason.startswith("需要接管"))
+        send.assert_not_called()
+        device.touch.gesture.assert_not_awaited()
+        shot.rows = [metric]
+        await device.act(shot, "T 150 189 标题", lambda: True, send)
+        send.assert_called_once_with("点击 标题")
+
     async def test_mouse_preempts_drag_without_late_up(self):
         sock = Mock()
         t = Touch(SimpleNamespace(_control=sock))

@@ -6,7 +6,7 @@ import re
 import time
 from dataclasses import dataclass
 
-from .agent import PRIVATE_FORM, protect, shield_suggestions
+from .agent import PRIVATE_FORM, MetricOverlap, protect, shield_suggestions
 from .app_inventory import inventory
 from .duplex import Frame
 from .motion_guard import skip_control
@@ -371,6 +371,17 @@ class Android:
                 previous_crop = crop
             prev = current
 
+    def check_touch(self, rows, pos):
+        try:
+            protect(rows, f"T {pos[0]} {pos[1]}")
+        except MetricOverlap:
+            self.last_rejection = "metric"
+            return "未点击，落点靠近统计数字，请看新图，另选远离数字和操作按钮的目标。"
+        except RuntimeError:
+            self.last_rejection = "protected"
+            return "需要接管 · 请确认并亲自操作该控件，之后继续说话。"
+        return None
+
     async def act(self, shot, line, fresh, sent):
         self.last_rejection = None
         self.tap_region = None
@@ -465,11 +476,8 @@ class Android:
             r"不再询问|拒绝授权|拒绝权限|允许通知", rest
         ):
             raise Handoff("权限由你选择，处理后请继续。")
-        if op in ("T", "D", "L", "K"):
-            try:
-                protect(shot.rows, f"T {pos[0]} {pos[1]}")
-            except RuntimeError:
-                return "需要接管 · 请确认并亲自操作该控件，之后继续说话。"
+        if op in ("T", "D", "L", "K") and (reason := self.check_touch(shot.rows, pos)):
+            return reason
         current = await self.capture()
 
         def reject(reason):
@@ -511,10 +519,8 @@ class Android:
                     old, current, shot.rows, rows
                 ) or not static_control(old, current, target, rows, prior=shot.rows):
                     return reject("page")
-                try:
-                    protect(rows, f"T {pos[0]} {pos[1]}")
-                except RuntimeError:
-                    return "需要接管 · 请确认并亲自操作该控件，之后继续说话。"
+                if reason := self.check_touch(rows, pos):
+                    return reason
             elif not on_target(old, current, target, prior=shot.rows, rows=rows):
                 return reject("skip")
             last = await self.capture()
