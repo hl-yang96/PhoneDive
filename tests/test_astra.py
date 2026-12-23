@@ -233,3 +233,82 @@ class AstraTransportTest(unittest.IsolatedAsyncioTestCase):
             await self.c.complete_lane(self.initial, 1, "actor", 100)
         self.assertIsNone(self.c.tail)
         self.c.complete_messages.assert_not_awaited()
+
+    async def start_visual_plan(self):
+        self.events = []
+        self.c.emit = lambda name, **kw: self.events.append((name, kw))
+        self.frames = self.initial + [
+            message("screen", {"type": "image_url", "image_url": {"url": "x" * 524288}})
+        ]
+        self.check = self.frames + [message("check")]
+        self.review = self.c.links["review"] = AsyncMock()
+        self.outbox = asyncio.Queue()
+        self.planner.receive.side_effect = self.outbox.get
+        plan = asyncio.create_task(
+            self.c.complete_lane(self.frames + [message("plan")], 1, "planner", 350)
+        )
+        await asyncio.sleep(0)
+        self.assertIn("planner", self.c.busy)
+        return plan
+
+    def respond(self, serial):
+        self.outbox.put_nowait({"type": "response.output_text.delta", "delta": "ok"})
+        self.outbox.put_nowait(
+            {
+                "type": "response.completed",
+                "response": {"id": str(serial), "status": "completed"},
+            }
+        )
+
+    async def test_review_can_continue_inflight_visual_prefix(self):
+        plan = await self.start_visual_plan()
+        check = asyncio.create_task(self.c.complete_lane(self.check, 2, "review", 350))
+        await asyncio.sleep(0)
+        self.review.send.assert_not_awaited()
+        self.respond(1)
+        self.respond(2)
+        self.assertEqual(await plan, "ok")
+        self.assertEqual(await asyncio.wait_for(check, 1), "ok")
+        body = self.planner.send.await_args.args[0]
+        self.assertEqual(body["previous_response_id"], "1")
+        self.assertEqual(len(body["input"]), 1)
+        self.assertTrue(
+            any(n == "review_prefix_wait" and k["ready"] for n, k in self.events)
+        )
+        self.assertIsNone(self.c.pending_plan)
+
+    async def test_review_timeout_preserves_planner(self):
+        plan = await self.start_visual_plan()
+        self.c.review_grace = 0.001
+        body = await self.send(self.check, 2, "review")
+        self.assertNotIn("previous_response_id", body)
+        self.assertEqual(len(body["input"]), 3)
+        self.assertTrue(
+            any(n == "review_prefix_wait" and not k["ready"] for n, k in self.events)
+        )
+        self.respond(1)
+        self.assertEqual(await plan, "ok")
+        self.assertEqual(self.c.parents["planner"][0], "1")
+
+    async def test_cancel_wait_does_not_interrupt_plan(self):
+        plan = await self.start_visual_plan()
+        check = asyncio.create_task(self.c.complete_lane(self.check, 2, "review", 350))
+        await asyncio.sleep(0)
+        check.cancel()
+        with self.assertRaises(asyncio.CancelledError):
+            await check
+        self.review.send.assert_not_awaited()
+        self.respond(1)
+        self.assertEqual(await plan, "ok")
+
+    async def test_mismatched_or_small_prefix_never_waits(self):
+        plan = await self.start_visual_plan()
+        await self.send(
+            self.initial + [message("different"), message("verify")], 2, "review"
+        )
+        self.c.min_saved_bytes = 1000000
+        await self.send(self.check, 3, "review")
+        self.assertFalse(any(n == "review_prefix_wait" for n, _ in self.events))
+        self.assertEqual(self.review.send.await_count, 2)
+        self.respond(1)
+        self.assertEqual(await plan, "ok")

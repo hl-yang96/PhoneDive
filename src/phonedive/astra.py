@@ -24,6 +24,11 @@ class AstraSession(LiveController):
     Local snapshots remain complete for compaction and transport recovery.
     """
 
+    # Bound the trade-off between a cold visual review and waiting for a
+    # reusable in-flight prefix. This never delays actor or planner requests.
+    review_grace = 0.75
+    min_saved_bytes = 512 * 1024
+
     def __init__(self, key, emit, *, engine="astra", fast=False):
         super().__init__(key, emit, engine=engine, fast=fast)
         self.links = {
@@ -33,10 +38,44 @@ class AstraSession(LiveController):
         self.busy = set()
         self.early = engine == "terra"
         self.tail = None
+        self.pending_plan = None
 
     def preconnect(self):
         for link in self.links.values():
             link.preconnect()
+
+    async def _await_prefix(self, messages, serial):
+        pending = self.pending_plan
+        if not pending:
+            return
+        prefix, ready = pending
+        if (
+            not prefix
+            or len(messages) <= len(prefix) + 1
+            or messages[1 : 1 + len(prefix)] != prefix
+        ):
+            return
+        saved = sum(
+            len(block["image_url"]["url"])
+            for entry in prefix
+            for block in entry["content"]
+            if block["type"] == "image_url"
+        )
+        if saved < self.min_saved_bytes:
+            return
+        clock = asyncio.get_running_loop().time
+        start = clock()
+        try:
+            await asyncio.wait_for(ready.wait(), self.review_grace)
+        except asyncio.TimeoutError:
+            pass
+        self.emit(
+            "review_prefix_wait",
+            request=serial,
+            image_bytes=saved,
+            elapsed=round(clock() - start, 4),
+            ready=ready.is_set(),
+        )
 
     async def complete_lane(self, messages, serial, lane, max_tokens):
         if lane == "actor" and self.tail:
@@ -44,16 +83,23 @@ class AstraSession(LiveController):
             await asyncio.shield(self.tail)
         channel = "planner" if lane == "review" else lane
         if lane == "review" and channel in self.busy:
-            # The planner can still be decoding. Start a full, independent
-            # verification with the exact HTTP input on its own warm socket.
+            # Only a matching, large visual journal can repay the wait. A
+            # cancelled review must never cancel the independent planner.
+            await self._await_prefix(messages, serial)
+        if lane == "review" and channel in self.busy:
             channel = "review"
         if channel not in self.links or channel in self.busy:
             return await self.complete_messages(messages, serial, max_tokens=max_tokens)
         self.busy.add(channel)
+        if lane == "planner":
+            self.pending_plan = (messages[1:-1], asyncio.Event())
         try:
             return await self._stream(messages, serial, lane, max_tokens, channel)
         finally:
             self.busy.discard(channel)
+            if lane == "planner":
+                self.pending_plan[1].set()
+                self.pending_plan = None
 
     async def _stream(self, messages, serial, lane, max_tokens, channel):
         link = self.links[channel]
