@@ -210,7 +210,47 @@ struct SetupSnapshot {
   }
 }
 
+// Only this small view observes level changes. Session never publishes PCM meters.
+final class AudioMeter: ObservableObject {
+  static let count = 30
+  @Published private(set) var levels = Array(repeating: 0.0, count: count)
+  private var generation: Int?
+  func clear() { if levels.contains(where: { $0 != 0 }) { levels = Array(repeating: 0, count: Self.count) } }
+  // Reset the generation only for a new bridge process, never for mic stop.
+  func resetForBridge() { generation = nil; clear() }
+  func receive(_ packet: [String: Any]) {
+    if let next = packet["generation"] as? Int {
+      if let generation, next < generation { return }
+      if generation != next { clear(); generation = next }
+    }
+    guard packet["ready"] as? Bool != false,
+      let batch = packet["levels"] as? [Double], !batch.isEmpty else { clear(); return }
+    let incoming = batch.suffix(4).map { $0.isFinite ? min(1, max(0, $0)) : 0 }
+    let next = Array((levels + incoming).suffix(Self.count))
+    if next != levels { levels = next }
+  }
+}
+
+struct AudioWaveform: View {
+  @ObservedObject var meter: AudioMeter
+  var body: some View {
+    Canvas { context, size in
+      let pitch = size.width / CGFloat(AudioMeter.count)
+      let width = min(2, pitch * 0.6)
+      for (index, level) in meter.levels.enumerated() {
+        let height = 2 + (size.height - 2) * level
+        let rect = CGRect(x: CGFloat(index) * pitch + (pitch - width) / 2,
+                          y: (size.height - height) / 2, width: width, height: height)
+        context.fill(Path(roundedRect: rect, cornerRadius: width / 2), with: .color(Color(nsColor: .systemBlue)))
+      }
+    }.frame(width: 100, height: 24)
+      .accessibilityLabel("输入音频波形").accessibilityValue("显示最近一秒半的声音强弱")
+      .allowsHitTesting(false)
+  }
+}
+
 final class Session: ObservableObject {
+  let audioMeter = AudioMeter()
   @Published var setup = SetupSnapshot()
   @Published var showSettings = false
   @Published var showVoiceHelp = false
@@ -254,6 +294,7 @@ final class Session: ObservableObject {
   private var closing = false
   func start() {
     if started { return }
+    audioMeter.resetForBridge()
     started = true
     mirror.send = { [weak self] obj in self?.send(obj) }
     guard let path = Bundle.main.path(forResource: "runtime", ofType: "plist"),
@@ -280,6 +321,7 @@ final class Session: ObservableObject {
           self.state = "服务已断开，请重新启动"
           self.connected = false
           self.mic = false
+          self.audioMeter.clear()
         }
       }
     }
@@ -367,12 +409,15 @@ final class Session: ObservableObject {
   }
   func close() {
     closing = true
+    audioMeter.clear()
     send(["kind": "close"])
     queue.sync { try? inputPipe.fileHandleForWriting.close() }
   }
   func receive(_ m: [String: Any], at timestamp: Date = Date()) {
     let value = m["text"] as? String ?? ""
     switch m["kind"] as? String {
+    case "audio_level":
+      if mic && connected && !closing { audioMeter.receive(m) }
     case "setup_status":
       setup = SetupSnapshot(m)
       configured = setup.configured
@@ -414,6 +459,7 @@ final class Session: ObservableObject {
       question = false
       running = false
     case "disconnected":
+      audioMeter.clear()
       connected = false
       hasScreen = false
       state = value
@@ -473,6 +519,7 @@ final class Session: ObservableObject {
       }
     case "listening": hearing = value
     case "mic":
+      audioMeter.clear()
       mic = m["on"] as? Bool ?? false
       hearing = mic ? "连接语音中" : ""
     case "guide", "continue": notes = value
@@ -994,15 +1041,20 @@ struct Studio: View {
       VStack(alignment: .leading, spacing: 3) {
         HStack(alignment: .firstTextBaseline, spacing: 7) {
           Text("PhoneDive").font(.system(size: 20, weight: .semibold))
+            .lineLimit(1).fixedSize(horizontal: true, vertical: false)
           if !s.modelName.isEmpty || s.live {
             Text(s.modelName.isEmpty ? "GPT-Live" : s.modelName).font(.callout).foregroundStyle(
-              subdued).help(s.codexModel.isEmpty ? s.modelName : s.codexModel)
+              subdued).lineLimit(1).truncationMode(.tail)
+              .help(s.codexModel.isEmpty ? s.modelName : s.codexModel)
           }
         }
-        Text(
-          s.configured
-            ? s.state : "选择模型来源后即可开始"
-        ).font(.callout).foregroundStyle(subdued).lineLimit(2)
+        HStack(spacing: 8) {
+          Text(s.configured ? (s.mic && s.state == "正在听" ? "" : s.state) : "选择模型来源后即可开始")
+            .font(.callout).foregroundStyle(subdued).lineLimit(1)
+            .truncationMode(.tail).help(s.state)
+          Spacer(minLength: 0)
+          if s.mic && s.connected { AudioWaveform(meter: s.audioMeter).layoutPriority(1) }
+        }.frame(minHeight: 24)
       }
       Spacer(minLength: 0)
       if s.setup.known {
@@ -1011,7 +1063,8 @@ struct Studio: View {
         }.buttonStyle(.plain).foregroundStyle(subdued).help("模型与语音设置")
       }
       if s.mic || replay {
-        Label(replay ? "原速回放" : s.hearing, systemImage: "waveform").foregroundStyle(blue).font(.callout)
+        Label(replay ? "原速回放" : "正在听", systemImage: "waveform").foregroundStyle(blue).font(.callout)
+          .help(replay ? "原速事件回放" : s.hearing)
           .padding(.vertical, 6).padding(.horizontal, 10).background(
             blue.opacity(0.09), in: Capsule())
       }
