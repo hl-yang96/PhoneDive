@@ -27,7 +27,7 @@ open build/PhoneDive.app
 
 麦克风开启后会将声音流发送给百炼。操作期间，屏幕图像、可启动应用名称、对话和操作记录会发送给 DeepSeek 用于决策、核对和整理历史。较长会话保留开头观察、最近画面和异步摘要。摘要可能遗漏细节。不要展示敏感信息。窗口不会自动将操作录屏保存到磁盘。
 
-## 可选的 GPT-6.3 Astra 双轨模式
+## 可选的 OpenAI 双轨模式
 
 语音仍由百炼实时转写。屏幕、转写结果、应用名称与操作历史交由 OpenAI Responses API，动作、规划、历史摘要和最终核对都使用 `gpt-6.3-astra`，推理强度为 `low`。将 OpenAI 密钥保存在仅本人可读的 `~/.config/phonedive/openai.key`。若直接运行应用内的可执行文件，也可使用环境变量 `OPENAI_API_KEY`。
 
@@ -35,6 +35,8 @@ open build/PhoneDive.app
 PHONEDIVE_ENGINE=astra PYTHON="$VIRTUAL_ENV/bin/python" bash mac/build.sh "build/PhoneDive Astra.app"
 open "build/PhoneDive Astra.app"
 ```
+
+也可以将构建命令中的 `PHONEDIVE_ENGINE` 改为 `terra`（GPT-6.1 Terra，推理强度 `none`）或 `sol`（GPT-6.2 Sol，推理强度 `low`）。三个引擎都支持下列选项。
 
 默认沿用 API 项目服务档位。构建时另设 `PHONEDIVE_ASTRA_FAST=1` 可为每次请求指定 [Fast 档](https://developers.openai.com/api/docs/guides/fast-mode)，价格更高。实际档位以 API 返回值为准。构建产物不包含密钥。
 

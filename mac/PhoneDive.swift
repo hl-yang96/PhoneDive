@@ -105,7 +105,7 @@ final class Session: ObservableObject {
   @Published var connected = false
   @Published var mic = false
   @Published var live = false
-  @Published var astra = false
+  @Published var modelName = ""
   @Published var direct = false
   @Published var videoActive = false
   @Published var hearing = ""
@@ -142,7 +142,8 @@ final class Session: ObservableObject {
     process.arguments = ["-u", "-m", "phonedive.native_bridge"]
     process.environment = ProcessInfo.processInfo.environment.merging(env) { _, new in new }
     direct = process.environment?["PHONEDIVE_ENGINE"] == "live-video"
-    astra = process.environment?["PHONEDIVE_ENGINE"] == "astra"
+    let engine = process.environment?["PHONEDIVE_ENGINE"] ?? ""
+    modelName = ["astra", "sol", "terra"].contains(engine) ? engine.capitalized : ""
     live = direct || process.environment?["PHONEDIVE_ENGINE"] == "gpt-live"
     process.standardOutput = outputPipe
     process.standardInput = inputPipe
@@ -163,7 +164,7 @@ final class Session: ObservableObject {
     // A locked login keychain can take minutes to answer. The mirror and
     // local controls have no dependency on a cloud credential.
     send(["kind": "setup"])
-    if !live && !astra {
+    if !live && modelName.isEmpty {
       DispatchQueue.global(qos: .userInitiated).async { [weak self] in
         let token = Self.readKey()
         if !token.isEmpty {
@@ -440,13 +441,13 @@ struct Studio: View {
       VStack(alignment: .leading, spacing: 18) {
         HStack {
           Image(systemName: "water.waves").foregroundStyle(mint).font(.title2)
-          Text(s.astra ? "PhoneDive · Astra" : s.direct ? "GPT-Live · 视频实验" : (s.live ? "PhoneDive Live" : "PhoneDive")).font(.system(size: 21, weight: .semibold))
+          Text(!s.modelName.isEmpty ? "PhoneDive · \(s.modelName)" : s.direct ? "GPT-Live · 视频实验" : (s.live ? "PhoneDive Live" : "PhoneDive")).font(.system(size: 21, weight: .semibold))
           Spacer()
           if s.mic {
             Label(s.hearing, systemImage: "waveform").foregroundStyle(mint).font(.callout)
           }
         }
-        Text(s.configured ? s.state : (s.live || s.astra ? "请配置 OpenAI 密钥" : "请配置 DeepSeek 密钥")).foregroundStyle(pale).lineLimit(2)
+        Text(s.configured ? s.state : (s.live || !s.modelName.isEmpty ? "请配置 OpenAI 密钥" : "请配置 DeepSeek 密钥")).foregroundStyle(pale).lineLimit(2)
         if !s.transcript.isEmpty {
           Text(s.transcript).font(.system(size: 17, weight: .medium)).lineSpacing(4).lineLimit(4)
             .textSelection(.enabled)

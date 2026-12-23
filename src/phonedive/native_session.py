@@ -119,7 +119,7 @@ class Conversation:
         *,
         compact=True,
         gpt_live=False,
-        astra=False,
+        engine=None,
         fast=False,
         delta=False,
     ):
@@ -140,9 +140,9 @@ class Conversation:
         self.request_id = 0
         self.client = None
         self.gpt_live = gpt_live
-        self.astra = astra
+        self.engine = engine
         self.fast = fast
-        self.delta = astra and delta
+        self.delta = bool(engine and delta)
         self.configure(key)
         self.advice_rev = 0
         self.last_plan = 0
@@ -159,14 +159,16 @@ class Conversation:
         if self.delta:
             from .astra import AstraSession
 
-            self.client = AstraSession(key, self.provider, fast=self.fast)
+            self.client = AstraSession(
+                key, self.provider, engine=self.engine, fast=self.fast
+            )
             self.client.preconnect()
             return
-        if self.gpt_live or self.astra:
+        if self.gpt_live or self.engine:
             from .gpt_live import LiveController
 
             self.client = LiveController(
-                key, self.provider, astra=self.astra, fast=self.fast
+                key, self.provider, engine=self.engine or "terra", fast=self.fast
             )
             return
         self.client = Flash("https://api.deepseek.com", key, DEEPSEEK, self.provider)

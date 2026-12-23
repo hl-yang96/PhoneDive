@@ -100,7 +100,7 @@ class GPTLiveTests(unittest.IsolatedAsyncioTestCase):
                 None,
                 lambda k, **e: events.append((k, e)),
                 b.key,
-                astra=b.astra,
+                engine=b.engine,
                 fast=True,
             )
         await c.client.close()

@@ -26,6 +26,20 @@ class AstraTransportTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(await self.c.complete_lane(history, serial, lane, 350), "W")
         return link.send.await_args.args[0]
 
+    async def test_native_model_routing(self):
+        for name, model, effort in (
+            ("terra", "gpt-6.1-terra", "none"),
+            ("sol", "gpt-6.2-sol", "low"),
+            ("astra", "gpt-6.3-astra", "low"),
+        ):
+            client = AstraSession("dummy", lambda *a, **k: None, engine=name)
+            self.addAsyncCleanup(client.close)
+            body = client.body(self.initial, 350)
+            self.assertEqual(
+                (body["model"], body["reasoning"]["effort"]), (model, effort)
+            )
+            self.assertNotIn("service_tier", body)
+
     async def test_append_then_compaction(self):
         first = await self.send(self.initial, 1)
         self.assertNotIn("previous_response_id", first)

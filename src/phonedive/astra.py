@@ -15,8 +15,8 @@ class AstraSession(LiveController):
     Local snapshots remain complete for compaction and transport recovery.
     """
 
-    def __init__(self, key, emit, *, fast=False):
-        super().__init__(key, emit, astra=True, fast=fast)
+    def __init__(self, key, emit, *, engine="astra", fast=False):
+        super().__init__(key, emit, engine=engine, fast=fast)
         self.links = {name: _Socket(key, emit) for name in ("actor", "planner")}
         self.parents = {}
 

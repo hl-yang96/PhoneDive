@@ -12,14 +12,14 @@ with (folder/'Info.plist').open('wb') as f:
  plistlib.dump(dict(CFBundleExecutable='PhoneDive',CFBundleIdentifier='org.phonedive.mac',CFBundleName='PhoneDive',CFBundlePackageType='APPL',CFBundleVersion='2',CFBundleShortVersionString='0.4',LSMinimumSystemVersion='14.0',NSHighResolutionCapable=True,NSMicrophoneUsageDescription='开启语音后调用麦克风，将语音交给百炼实时转写。点叉可停止。'),f)
 env={k:v for k,v in os.environ.items() if k in {'PHONEDIVE_OWNER','PHONEDIVE_LEASE','PHONEDIVE_HOME','PHONEDIVE_SERIAL'}}
 engine=os.getenv('PHONEDIVE_ENGINE','')
-if engine=='astra':
+if engine in ('astra','sol','terra'):
  env['PHONEDIVE_ENGINE']=engine
  env['PHONEDIVE_ASTRA_FULL']='1' if os.getenv('PHONEDIVE_ASTRA_FULL')=='1' else '0'
  env['PHONEDIVE_ASTRA_DELTA']='1' if os.getenv('PHONEDIVE_ASTRA_DELTA')=='1' else '0'
  env['PHONEDIVE_ASTRA_FAST']='1' if os.getenv('PHONEDIVE_ASTRA_FAST')=='1' else '0'
  path=folder/'Info.plist'
  info=plistlib.loads(path.read_bytes())
- info.update(CFBundleIdentifier='org.phonedive.mac.astra',CFBundleName='PhoneDive Astra')
+ info.update(CFBundleIdentifier='org.phonedive.mac.'+engine,CFBundleName='PhoneDive '+engine.title())
  path.write_bytes(plistlib.dumps(info))
 elif engine in ('gpt-live', 'live-video'):
  env['PHONEDIVE_ENGINE']=engine

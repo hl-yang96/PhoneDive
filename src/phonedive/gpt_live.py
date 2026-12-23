@@ -20,6 +20,7 @@ LIVE_URL = "wss://api.openai.com/v1/live/sessions"
 LIVE_MODEL = "gpt-live-1.2"
 VISION = "gpt-6.1-terra"
 ASTRA = "gpt-6.3-astra"
+MODELS = {"astra": ASTRA, "terra": VISION, "sol": "gpt-6.2-sol"}
 
 
 def api_key():
@@ -200,8 +201,8 @@ def convert(messages):
 
 
 class LiveController:
-    def __init__(self, key, emit, *, astra=False, fast=False):
-        self.astra = astra
+    def __init__(self, key, emit, *, engine="terra", fast=False):
+        self.model = MODELS[engine]
         self.fast = fast
         self.emit = emit
         self.client = httpx.AsyncClient(
@@ -226,12 +227,12 @@ class LiveController:
 
     def body(self, messages, max_tokens):
         return {
-            "model": ASTRA if self.astra else VISION,
+            "model": self.model,
             "instructions": messages[0]["content"],
             "input": convert(messages),
             "stream": True,
             "store": False,
-            "reasoning": {"effort": "low" if self.astra else "none"},
+            "reasoning": {"effort": "none" if self.model == VISION else "low"},
             **({"service_tier": "fast"} if self.fast else {}),
             "max_output_tokens": max_tokens,
         }
