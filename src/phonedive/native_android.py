@@ -287,7 +287,15 @@ class Android:
         if old.window != current.window:
             return reject("window")
         target = pos if op in ("T", "D", "L", "K") else None
-        if not on_target(old, current, target):
+        if op in ("A", "H", "R") and not on_target(old, current):
+            # Launch/Home/Recents do not target pixels in the foreground.
+            # Still reject foreground switches, verification and user handoff.
+            if current.seq < old.seq or current.stamp < old.stamp:
+                return reject("sequence")
+            await asyncio.to_thread(self.inspect, current)
+            if (await asyncio.to_thread(self.window)) != current.window:
+                return reject("window")
+        elif op not in ("A", "H", "R") and not on_target(old, current, target):
             back = op == "B" and not shot.private
             if not back and (target is None or not skip_control(old, shot.rows)):
                 return reject("visual")

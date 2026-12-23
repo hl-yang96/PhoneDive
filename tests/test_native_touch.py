@@ -140,3 +140,39 @@ class TouchTests(unittest.IsolatedAsyncioTestCase):
             await d.act(shot, op, lambda: True, send)
             self.assertEqual(send.called, applied)
             self.assertEqual(d.touch.key.called, applied)
+
+    async def test_navigation_without_coordinates_ignores_video_but_not_handoff(self):
+        from unittest.mock import AsyncMock
+
+        from phonedive.native_android import Android, Handoff, Observation
+
+        old = Frame(1, 1, Image.new("RGB", (500, 1000), "black"), "app/page")
+        frame = Frame(2, 2, Image.new("RGB", (500, 1000), "white"), "app/page")
+        shot = Observation(old, [], "app", (), {})
+        for op in ("A 目标", "H", "R"):
+            phone = Mock()
+            phone.adb.return_value = b"com.example/.Main"
+            d = Android(phone, None)
+            d.names = {"com.example": "目标"}
+            d.capture = AsyncMock(return_value=frame)
+            d.window = Mock(return_value="app/page")
+            d.inspect = Mock(return_value=[])
+            d.touch = Mock(human=False)
+            send = Mock()
+            await d.act(shot, op, lambda: True, send)
+            send.assert_called_once()
+            if op.startswith("A"):
+                self.assertIn("start", phone.adb.call_args.args)
+            else:
+                d.touch.key.assert_called_once()
+            send.reset_mock()
+            d.window.return_value = "other/page"
+            await d.act(shot, op, lambda: True, send)
+            d.window.return_value = "app/page"
+            d.inspect.side_effect = lambda frame, d=d: setattr(d.touch, "human", True)
+            await d.act(shot, op, lambda: True, send)
+            d.touch.human = False
+            d.inspect.side_effect = Handoff("验证")
+            with self.assertRaises(Handoff):
+                await d.act(shot, op, lambda: True, send)
+            send.assert_not_called()
