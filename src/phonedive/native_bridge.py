@@ -64,7 +64,8 @@ class Bridge:
         self.stop = asyncio.Event()
         self.key = os.environ.pop("DEEPSEEK_API_KEY", "")
         self.audio_key = os.environ.pop("DASHSCOPE_API_KEY", "")
-        self.gpt_live = os.environ.get("PHONEDIVE_ENGINE") == "gpt-live"
+        self.direct = os.environ.get("PHONEDIVE_ENGINE") == "live-video"
+        self.gpt_live = self.direct or os.environ.get("PHONEDIVE_ENGINE") == "gpt-live"
         if self.gpt_live:
             from .gpt_live import api_key
 
@@ -106,11 +107,20 @@ class Bridge:
             if not self.audio_key or not c.client:
                 emit("error", text="请先配置语音和模型密钥")
                 return
+            if self.direct and not self.mic and self.voice:
+                c.pause()
+                self.voice.cancel()
+                await asyncio.gather(self.voice, return_exceptions=True)
+                self.voice = None
             self.mic = True
             emit("mic", on=True)
             self.begin_listening()
         if kind == "text":
-            c.update(msg["text"], True, typed=True)
+            if self.direct:
+                c.text(msg["text"])
+                self.begin_listening()
+            else:
+                c.update(msg["text"], True, typed=True)
         if kind in ("mouse", "key"):
             if kind == "key" or msg.get("phase") == "down":
                 c.takeover("鼠标" if kind == "mouse" else "导航")
@@ -118,6 +128,10 @@ class Bridge:
 
     def begin_listening(self):
         if self.voice and not self.voice.done():
+            return
+
+        if self.direct:
+            self.voice = asyncio.create_task(self.run_direct(self.conversation))
             return
 
         def source():
@@ -130,6 +144,20 @@ class Bridge:
             return BailianVoice(key=self.audio_key)
 
         self.voice = asyncio.create_task(self.conversation.listen(source))
+
+    async def run_direct(self, c):
+        while not self.stop.is_set():
+            emit("video", on=True)
+            try:
+                await c.stream(voice=self.mic)
+            except Exception as exc:  # noqa: BLE001 - reconnect only while the user is listening
+                emit("error", text="Live 视频连接中断", reason=type(exc).__name__)
+            finally:
+                emit("video", on=False)
+            if not self.mic:
+                return
+            emit("listening", text="重新连接 Live 视频")
+            await asyncio.sleep(1)
 
     async def commands(self):
         loop = asyncio.get_running_loop()
@@ -150,9 +178,14 @@ class Bridge:
     async def connected(self, phone, v):
         d = Android(phone, v)
         self.device = d
-        c = Conversation(d, emit, self.key, gpt_live=self.gpt_live)
+        if self.direct:
+            from .live_direct import Direct
+
+            c = Direct(d, emit, self.key)
+        else:
+            c = Conversation(d, emit, self.key, gpt_live=self.gpt_live)
         self.conversation = c
-        actor = asyncio.create_task(c.run())
+        actor = None if self.direct else asyncio.create_task(c.run())
         prepare = asyncio.create_task(asyncio.to_thread(d.load))
         seq = -1
         try:
@@ -185,7 +218,8 @@ class Bridge:
             for j in jobs:
                 j.cancel()
             await asyncio.gather(*jobs, return_exceptions=True)
-            await c.close()
+            if not self.direct:
+                await c.close()
 
     async def run(self):
         commands = asyncio.create_task(self.commands())

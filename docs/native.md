@@ -39,3 +39,14 @@ open "build/PhoneDive Live.app"
 此模式只用 OpenAI。开启语音后，麦克风在一条 WebSocket 上连续向 GPT-Live 1.2 发送音频。输入转写片段一到就进入会话，约 720 毫秒没有新片段时合并成一句，后续可以继续改口。软件不播放返回的语音。点叉会停止采集和当前操作。输入文字无需打开麦克风。
 
 视觉操作、规划、复核和摘要由 GPT-6.1 Terra 通过 Responses API 分次处理，屏幕图像和对话会发给 OpenAI。GPT-Live 的委派事件只计入遥测，防止转写和委派触发重复执行。此实现没有通过 WebRTC 上传视频轨道。音频与视觉请求分别计费。转写和动作都可能有误，保持对手机的观察。
+
+## GPT-Live 直接看手机视频（实验）
+
+```bash
+python3 -m pip install -e '.[live-video]'
+PHONEDIVE_ENGINE=live-video PYTHON="$(command -v python3)" bash mac/build.sh "$HOME/Desktop/PhoneDive Video.app"
+```
+
+使用同一 OpenAI 密钥。启动后先本地投屏。发送文字或点麦克风会通过一条 WebRTC 连接共享手机画面给 GPT-Live 1.2。只有语音模式采集麦克风，返回音频不播放。共享期间按时长计费，答复后仍然保持连接，点 × 停止。切换到麦克风会新建连接。使用前请离开敏感页面，画面遮挡无法保证识别所有隐私信息。
+
+这条实验路径没有 Terra 或其他后台模型。H.264 以每秒 10 帧发送最近一张通过本地检查的图，可能重复，服务端会再采样。Live 的用户转写只用来展示和唤醒输入，操作由模型自己的输出字幕提出。客户端收齐短句后把点按目标解析成可见文字坐标，再检查窗口和手动接管状态。控件重名、图标无文字、字幕断句和转写错误都会导致漏操作或误操作，限低风险测试。请勿用于交易和账号操作。没有把委派事件当成点击，也没有使用官方的结构化工具调用。详见 [WebRTC 视频输入](https://developers.openai.com/api/docs/guides/voice-webrtc) 和 [委派机制](https://developers.openai.com/api/docs/guides/live-delegation)。

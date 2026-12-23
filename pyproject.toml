@@ -17,6 +17,7 @@ Documentation = "https://github.com/hl-yang96/PhoneDive/blob/main/docs/guide.md"
 
 [project.optional-dependencies]
 voice = ["sherpa-onnx>=2.0.4,<3", "sounddevice>=0.5.5,<1"]
+live-video = ["aiortc>=1.14,<2", "sounddevice>=0.5.5,<1"]
 bench = ["playwright>=1.49,<2"]
 mlx = ["mlx-vlm==0.8.5"]
 [project.scripts]

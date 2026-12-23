@@ -105,6 +105,8 @@ final class Session: ObservableObject {
   @Published var connected = false
   @Published var mic = false
   @Published var live = false
+  @Published var direct = false
+  @Published var videoActive = false
   @Published var hearing = ""
   @Published var transcript = ""
   @Published var answer = ""
@@ -138,7 +140,8 @@ final class Session: ObservableObject {
     process.executableURL = URL(fileURLWithPath: python)
     process.arguments = ["-u", "-m", "phonedive.native_bridge"]
     process.environment = ProcessInfo.processInfo.environment.merging(env) { _, new in new }
-    live = process.environment?["PHONEDIVE_ENGINE"] == "gpt-live"
+    direct = process.environment?["PHONEDIVE_ENGINE"] == "live-video"
+    live = direct || process.environment?["PHONEDIVE_ENGINE"] == "gpt-live"
     process.standardOutput = outputPipe
     process.standardInput = inputPipe
     process.standardError = FileHandle.nullDevice
@@ -235,6 +238,7 @@ final class Session: ObservableObject {
   func receive(_ m: [String: Any]) {
     let value = m["text"] as? String ?? ""
     switch m["kind"] as? String {
+    case "video": videoActive = m["on"] as? Bool ?? false
     case "configured": configured = true
     case "connected":
       connected = true
@@ -399,7 +403,7 @@ struct Studio: View {
       TextField(s.mic ? "随时说话，也可以打字" : "告诉我想做什么", text: $s.input).textFieldStyle(.plain).onSubmit {
         s.submit()
       }.font(.system(size: 15))
-      if s.running && !s.mic {
+      if (s.running || s.videoActive) && !s.mic {
         Button {
           s.send(["kind": "end"])
         } label: {
@@ -434,7 +438,7 @@ struct Studio: View {
       VStack(alignment: .leading, spacing: 18) {
         HStack {
           Image(systemName: "water.waves").foregroundStyle(mint).font(.title2)
-          Text(s.live ? "PhoneDive Live" : "PhoneDive").font(.system(size: 21, weight: .semibold))
+          Text(s.direct ? "GPT-Live · 视频实验" : (s.live ? "PhoneDive Live" : "PhoneDive")).font(.system(size: 21, weight: .semibold))
           Spacer()
           if s.mic {
             Label(s.hearing, systemImage: "waveform").foregroundStyle(mint).font(.callout)
@@ -449,6 +453,7 @@ struct Studio: View {
         if !s.notes.isEmpty { Text(s.notes).font(.callout).lineLimit(3).foregroundStyle(pale) }
         Divider()
         timeline.frame(maxHeight: .infinity)
+        if s.direct { Text(s.videoActive ? "正在向 GPT-Live 共享手机画面 · 点 × 停止" : "发送文字或开启语音即共享手机画面给 GPT-Live").font(.caption).foregroundStyle(pale) }
         composer
       }.frame(minWidth: 338, idealWidth: 390, maxWidth: .infinity).padding(24)
     }.background(Color(red: 0.078, green: 0.089, blue: 0.103)).preferredColorScheme(.dark)
