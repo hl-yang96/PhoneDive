@@ -127,7 +127,8 @@ class Bridge:
                 c.update(msg["text"], True, typed=True)
         if kind in ("mouse", "key"):
             if kind == "key" or msg.get("phase") == "down":
-                c.takeover("鼠标" if kind == "mouse" else "导航")
+                label = "唤醒屏幕" if msg.get("code") == 224 else "导航"
+                c.takeover("鼠标" if kind == "mouse" else label)
             self.device.mouse(msg)
 
     def begin_listening(self):

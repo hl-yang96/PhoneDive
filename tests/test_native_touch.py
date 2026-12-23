@@ -26,6 +26,18 @@ class TouchTests(unittest.IsolatedAsyncioTestCase):
         )
         self.assertEqual(point(size, 1000, 1000), (719, 1279))
 
+    def test_manual_wake_sends_wakeup_and_never_toggles_power(self):
+        import struct
+
+        sock = Mock()
+        touch = Touch(SimpleNamespace(_control=sock))
+        touch.key(224)
+        with self.assertRaises(ValueError):
+            touch.key(26)
+        sock.sendall.assert_called_once_with(
+            b"".join(struct.pack(">BBIII", 0, a, 224, 0, 0) for a in (0, 1))
+        )
+
     def test_banner_window_target_and_countdown(self):
         im = Image.new("RGB", (400, 800), "white")
         ImageDraw.Draw(im).rectangle((115, 450, 285, 510), fill="black")

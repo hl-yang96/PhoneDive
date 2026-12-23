@@ -157,7 +157,8 @@ class Touch:
                 self.human = False
 
     def key(self, code):
-        if code not in (3, 4, 187, 66):
+        # WAKEUP is idempotent. Never send the power toggle on an awake phone.
+        if code not in (3, 4, 187, 66, 224):
             raise ValueError("invalid navigation key")
         self.video._control.sendall(
             b"".join(struct.pack(">BBIII", 0, a, code, 0, 0) for a in (0, 1))

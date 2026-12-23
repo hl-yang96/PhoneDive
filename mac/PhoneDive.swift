@@ -378,6 +378,7 @@ struct Studio: View {
         nav("chevron.left", "返回", 4)
         nav("circle", "回到桌面", 3)
         nav("rectangle.on.rectangle", "最近任务", 187)
+        nav("sun.max", "唤醒手机屏幕", 224)
       }
     }.padding(.horizontal, 22).padding(.vertical, 17)
   }
