@@ -104,6 +104,7 @@ final class Session: ObservableObject {
   @Published var device = "连接安卓手机"
   @Published var connected = false
   @Published var mic = false
+  @Published var live = false
   @Published var hearing = ""
   @Published var transcript = ""
   @Published var answer = ""
@@ -137,6 +138,7 @@ final class Session: ObservableObject {
     process.executableURL = URL(fileURLWithPath: python)
     process.arguments = ["-u", "-m", "phonedive.native_bridge"]
     process.environment = ProcessInfo.processInfo.environment.merging(env) { _, new in new }
+    live = process.environment?["PHONEDIVE_ENGINE"] == "gpt-live"
     process.standardOutput = outputPipe
     process.standardInput = inputPipe
     process.standardError = FileHandle.nullDevice
@@ -156,10 +158,12 @@ final class Session: ObservableObject {
     // A locked login keychain can take minutes to answer. The mirror and
     // local controls have no dependency on a cloud credential.
     send(["kind": "setup"])
-    DispatchQueue.global(qos: .userInitiated).async { [weak self] in
-      let token = Self.readKey()
-      if !token.isEmpty {
-        DispatchQueue.main.async { self?.send(["kind": "setup", "key": token]) }
+    if !live {
+      DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+        let token = Self.readKey()
+        if !token.isEmpty {
+          DispatchQueue.main.async { self?.send(["kind": "setup", "key": token]) }
+        }
       }
     }
     let out = outputPipe.fileHandleForReading
@@ -430,13 +434,13 @@ struct Studio: View {
       VStack(alignment: .leading, spacing: 18) {
         HStack {
           Image(systemName: "water.waves").foregroundStyle(mint).font(.title2)
-          Text("PhoneDive").font(.system(size: 21, weight: .semibold))
+          Text(s.live ? "PhoneDive Live" : "PhoneDive").font(.system(size: 21, weight: .semibold))
           Spacer()
           if s.mic {
             Label(s.hearing, systemImage: "waveform").foregroundStyle(mint).font(.callout)
           }
         }
-        Text(s.configured ? s.state : "请配置 DeepSeek 密钥").foregroundStyle(pale).lineLimit(2)
+        Text(s.configured ? s.state : (s.live ? "请配置 OpenAI 密钥" : "请配置 DeepSeek 密钥")).foregroundStyle(pale).lineLimit(2)
         if !s.transcript.isEmpty {
           Text(s.transcript).font(.system(size: 17, weight: .medium)).lineSpacing(4).lineLimit(4)
             .textSelection(.enabled)

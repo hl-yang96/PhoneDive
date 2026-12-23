@@ -26,3 +26,16 @@ open build/PhoneDive.app
 文字和语音两种模式均使用 DeepSeek。可将密钥保存到仅本人可读的 `~/.config/phonedive/deepseek.key`，或在 macOS 钥匙串中使用服务 `org.phonedive.mac`、账户 `DEEPSEEK_API_KEY`。语音使用百炼配置 `~/.bailian/config.json` 中的 `api_key`。也可从已经设置 DEEPSEEK_API_KEY 和 DASHSCOPE_API_KEY 的终端直接启动 `build/PhoneDive.app/Contents/MacOS/PhoneDive`。请勿将密钥放进仓库。
 
 麦克风开启后会将声音流发送给百炼。操作期间，屏幕图像、可启动应用名称、对话和操作记录会发送给 DeepSeek 用于决策、核对和整理历史。较长会话保留开头观察、最近画面和异步摘要。摘要可能遗漏细节。不要展示敏感信息。窗口不会自动将操作录屏保存到磁盘。
+
+## 可选的 GPT-Live 语音模式
+
+在上述环境就绪后，将 OpenAI 密钥保存在仅本人可读的 `~/.config/phonedive/openai.key` 或设置运行时环境变量 `OPENAI_API_KEY`。构建一个独立的应用，退出已连接同一部手机的其他控制器再启动。
+
+```sh
+PHONEDIVE_ENGINE=gpt-live PYTHON="$VIRTUAL_ENV/bin/python" bash mac/build.sh "build/PhoneDive Live.app"
+open "build/PhoneDive Live.app"
+```
+
+此模式只用 OpenAI。开启语音后，麦克风在一条 WebSocket 上连续向 GPT-Live 1.2 发送音频。输入转写片段一到就进入会话，约 720 毫秒没有新片段时合并成一句，后续可以继续改口。软件不播放返回的语音。点叉会停止采集和当前操作。输入文字无需打开麦克风。
+
+视觉操作、规划、复核和摘要由 GPT-6.1 Terra 通过 Responses API 分次处理，屏幕图像和对话会发给 OpenAI。GPT-Live 的委派事件只计入遥测，防止转写和委派触发重复执行。此实现没有通过 WebRTC 上传视频轨道。音频与视觉请求分别计费。转写和动作都可能有误，保持对手机的观察。
