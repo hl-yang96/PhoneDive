@@ -306,6 +306,7 @@ final class Session: ObservableObject {
     case "guide", "continue": notes = value
     case "answer", "question":
       answer = value
+      state = m["kind"] as? String == "question" ? "等待确认" : "等待指令"
       question = m["kind"] as? String == "question"
       running = false
       notes = ""
@@ -384,6 +385,14 @@ struct Studio: View {
     let lines = s.answer.count / 20 + s.answer.filter { $0 == "\n" }.count
     return CGFloat(min(155, 44 + lines * 24))
   }
+  var resultText: Text {
+    if var formatted = try? AttributedString(markdown: s.answer,
+        options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace)) {
+      formatted.link = nil
+      return Text(formatted)
+    }
+    return Text(verbatim: s.answer)
+  }
   var answer: some View {
     VStack(alignment: .leading, spacing: 10) {
       Label(
@@ -391,7 +400,7 @@ struct Studio: View {
         systemImage: s.question ? "questionmark.circle" : "checkmark.circle.fill"
       ).font(.headline).foregroundStyle(s.question ? .orange : mint)
       ScrollView {
-        Text(s.answer).font(.system(size: 15)).lineSpacing(5).frame(
+        resultText.font(.system(size: 15)).lineSpacing(5).frame(
           maxWidth: .infinity, alignment: .leading
         ).textSelection(.enabled)
       }
