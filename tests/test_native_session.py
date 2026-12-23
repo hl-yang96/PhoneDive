@@ -202,3 +202,47 @@ class NativeSessionTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(len(c.mem.log), 1)
             create.assert_called_once()
             await c.close()
+
+    async def test_speech_extension_retains_dated_guidance_until_superseded(self):
+        c = Conversation(None, lambda *a, **kw: None, None)
+        c.update("查一下", True)
+        c.request = AsyncMock(return_value="上次看到的价格")
+        c.update("再比较另一种", False)
+        await c.guidance([], 1, 0)
+        c.update("再比较另一种", True)
+        self.assertEqual(c.advice, "上次看到的价格")
+        self.assertEqual(c.advice_rev, 1)
+        c.takeover("返回")
+        await c.guidance([], 2, 0)
+        self.assertEqual(c.advice, "")
+        await c.close()
+
+    async def test_planner_can_continue_from_unnecessary_question(self):
+        shot = SimpleNamespace(label="页面", anchors=[], image={"type": "image_url"})
+        d = SimpleNamespace(apps="", observe=AsyncMock(return_value=shot))
+        events = []
+        c = Conversation(d, lambda kind, **kw: events.append((kind, kw)), None)
+        c.client = AsyncMock()
+        replies = iter(["+检查日期", "=已核实两项"])
+
+        async def reply(messages, lane):
+            if lane == "review":
+                return next(replies)
+            if lane == "planner":
+                await asyncio.Event().wait()
+            return "Q 要不要继续？"
+
+        c.request = reply
+        c.update("对比两个价格", True)
+        await c.step()
+        self.assertFalse(c.idle)
+        self.assertIn("检查日期", c.advice)
+        await asyncio.sleep(0)
+        self.assertTrue(c.plan.cancelled())
+        await c.step()
+        self.assertTrue(c.idle)
+        self.assertEqual(
+            [e["text"] for k, e in events if k in ("question", "answer")],
+            ["已核实两项"],
+        )
+        await c.close()
