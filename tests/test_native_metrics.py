@@ -1,0 +1,64 @@
+import json
+import runpy
+import unittest
+from pathlib import Path
+
+profile = runpy.run_path(
+    str(Path(__file__).resolve().parents[1] / "bench/live/native_metrics.py")
+)["profile"]
+
+
+class NativeMetrics(unittest.TestCase):
+    def test_no_cross_goal_gap_or_leaked_text(self):
+        a, b = profile(
+            [
+                {"t": 0, "kind": "start"},
+                {"t": 0.2, "kind": "dispatch"},
+                {"t": 0.4, "kind": "asr", "text": "sensitive"},
+                {"t": 1, "kind": "audio_end"},
+                {"t": 2, "kind": "dispatch"},
+                {"t": 3, "kind": "dispatch"},
+                {"t": 4, "kind": "question", "text": "sensitive"},
+                {"t": 8, "kind": "start"},
+                {"t": 9, "kind": "dispatch"},
+                {"t": 10, "kind": "audio_end"},
+            ]
+        )
+        self.assertEqual(
+            (a["gap_ms"], a["unchanged_asr_ms"], a["post_audio_n"]), (1400, 1000, 1)
+        )
+        self.assertEqual((a["outcome"], b["outcome"]), ("question", "unfinished"))
+        self.assertIsNone(b["gap_ms"])
+        self.assertIsNone(b["elapsed_ms"])
+        self.assertNotIn("sensitive", json.dumps(a))
+
+    def test_parallel_usage_and_missing_receipts(self):
+        data = profile(
+            [
+                {"t": 0, "kind": "start"},
+                {"t": 0.1, "kind": "send", "request": 11, "lane": "actor"},
+                {"t": 0.2, "kind": "send", "request": 12, "lane": "planner"},
+                {"t": 0.3, "kind": "openai_first_delta", "request": 11},
+                {
+                    "t": 0.6,
+                    "kind": "openai_usage",
+                    "request": 11,
+                    "tokens": 100,
+                    "cached": 90,
+                },
+                {"t": 0.7, "kind": "send", "request": 13, "lane": "actor"},
+                {
+                    "t": 0.8,
+                    "kind": "openai_usage",
+                    "request": 12,
+                    "tokens": 900,
+                    "cached": 90,
+                },
+            ]
+        )[0]["inference"]
+        self.assertEqual(data["all"]["cache_pct"], 18)
+        self.assertEqual(data["actor"]["sent"], 2)
+        self.assertEqual(data["actor"]["reported"], 1)
+        self.assertEqual(data["actor"]["first_ms"], 200)
+        self.assertEqual(data["planner"]["full_ms"], 600)
+        self.assertIsNone(data["planner"]["first_ms"])

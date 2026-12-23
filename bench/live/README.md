@@ -180,3 +180,13 @@ python bench/live/android.py duplex "$SERIAL" "$PKG" "$B/run" "$TASK" --state "$
 ```
 
 两边按任务发出至最终答案计时，含动画、超时重试、观察、策略决策和报告。评审逐关从私有录像转录。除常规 review.json 外，在同一 JSON 中增设 game 字段，记录 Android versionCode 字符串 version、deck、stake、seed 和初始手牌序列字符串 initial_hand、布尔值 fresh_run 和 verified_deal，以及 rounds 数组。按出场顺序记录 small、big、boss。每条包含 blind、整数 target、score、hands_left、coins 和结算画面相对秒数 seconds。录屏中无法确认的项目不得猜测。grade.py 在配对时额外检查两边的场次证据和动作预算。录像按原始纵横比并排展示。
+
+## 原生窗口连续录音回放
+
+已有测试器的私有事件记录可以离线复算。普通应用默认不写入这些记录。输入每行一条事件，有单调秒数 `t`、`kind` 和对应事件字段。每段注入从 `start` 到 `audio_end` 之后第一次 `answer` 或 `question`。下一段先开始则上一段标为未结束。答复与追问分开，答复质量需另查画面。窗口和激活状态不因统计切段而重置。
+
+```sh
+python bench/live/native_metrics.py "$PRIVATE/session.jsonl"
+```
+
+只计真实派发事件 `dispatch`，不计提议和拒绝。另列期间没有转写更新的间隔，以及两端都在音频结束后的间隔。无更新不保证没有人在说话。每轨用请求编号匹配发出、首段和用量回执。缺失回执不补零，跨段请求不归入某一段。缓存按已报告命中的输入量加权。输出不含转写、应用名称、图像或动作内容。
