@@ -493,7 +493,7 @@ class Android:
             elif fixed:
                 if not stable_navigation(
                     old, current, shot.rows, rows
-                ) or not static_control(old, current, target, rows):
+                ) or not static_control(old, current, target, rows, prior=shot.rows):
                     return reject("page")
                 try:
                     protect(rows, f"T {pos[0]} {pos[1]}")

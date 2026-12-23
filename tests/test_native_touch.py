@@ -468,3 +468,27 @@ class RowTests(unittest.IsolatedAsyncioTestCase):
             side_effect=lambda _: setattr(d.touch, "human", True),
         ):
             self.assertIsNone(await d.observe())
+
+    def test_middle_control_between_two_moving_panels(self):
+        from phonedive.native_touch import static_control
+
+        im = Image.new("RGB", (400, 800), "white")
+        ImageDraw.Draw(im).rectangle((40, 375, 360, 425), fill="blue")
+        old = Frame(1, 1, im, "app")
+        now = im.copy()
+        draw = ImageDraw.Draw(now)
+        draw.rectangle((0, 0, 400, 220), fill="red")
+        draw.rectangle((0, 520, 400, 800), fill="green")
+        cur = Frame(2, 2, now, "app")
+        rows = [dict(text="查询", bounds=(176, 386, 224, 414))]
+        pos = (200, 400)
+        self.assertFalse(on_target(old, cur, pos))
+        self.assertTrue(static_control(old, cur, pos, rows, prior=rows))
+        self.assertFalse(static_control(old, cur, pos, rows, prior=[]))
+        self.assertFalse(
+            static_control(old, cur, pos, [dict(rows[0], text="确认")], prior=rows)
+        )
+        self.assertFalse(static_control(old, cur, (240, 400), rows))
+        self.assertFalse(static_control(old, Frame(2, 2, now, "other"), pos, rows))
+        draw.rectangle((40, 330, 140, 365), fill="black")
+        self.assertFalse(static_control(old, cur, pos, rows))

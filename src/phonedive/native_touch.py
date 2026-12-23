@@ -34,8 +34,8 @@ def on_target(before, after, pos=None, *, prior=(), rows=()):
     )
 
 
-def static_control(before, after, pos, labels):
-    """A labeled control in an unchanged half opposite moving media."""
+def static_control(before, after, pos, labels, *, prior=None):
+    """Require a stable panel and an identifiable label at the touch point."""
     if (
         not pos
         or not before.window
@@ -47,17 +47,30 @@ def static_control(before, after, pos, labels):
         return False
     x, y = pos
     w, h = before.image.size
-    if not (0.06 * h < y < 0.94 * h and abs(y - h / 2) > 0.17 * h):
+    if not (0.06 * h < y < 0.94 * h):
         return False
-    if not any(
-        l < x < r and t < y < b and len(row["text"].strip()) >= 2
-        for row in labels
-        if row.get("bounds")
-        for l, t, r, b in [row["bounds"]]
-    ):
+
+    def at_point(rows):
+        return {
+            row["text"].strip()
+            for row in rows
+            if row.get("bounds")
+            for l, t, r, b in [row["bounds"]]
+            if l < x < r and t < y < b and len(row["text"].strip()) >= 2
+        }
+
+    names = at_point(labels)
+    if not names or (prior is not None and not names.intersection(at_point(prior))):
         return False
-    top = 0 if y < h / 2 else h // 2
-    area = (0, top, w, top + h // 2)
+    if abs(y - h / 2) <= 0.17 * h:
+        # Two independent loading areas may surround a stationary form.
+        # The caller also checks page identity and re-reads the target label.
+        radius = round(h * 0.07)
+        top = y - radius
+        area = (0, top, w, y + radius + 1)
+    else:
+        top = 0 if y < h / 2 else h // 2
+        area = (0, top, w, top + h // 2)
     return (
         compare(before.image.crop(area), after.image.crop(area), (x, y - top)) is None
     )
