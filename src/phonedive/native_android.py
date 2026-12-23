@@ -27,6 +27,17 @@ class Observation:
     image: dict
 
 
+def permission_prompt(rows):
+    # OEM dialogs may be drawn over the requesting app's own window.
+    labels = ["".join(row["text"].split()) for row in rows]
+    return any(
+        re.search(
+            r"不再询问|仅本次允许|仅在使用.*期间允许|始终允许|允许.*发送通知[?？]", s
+        )
+        for s in labels
+    ) or ("拒绝" in labels and "允许" in labels)
+
+
 class Android:
     def __init__(self, phone, video):
         self.p = phone
@@ -63,6 +74,8 @@ class Android:
 
     def inspect(self, frame):
         rows = inspect_screen(frame.image, self.tool)
+        if permission_prompt(rows):
+            raise Handoff("手机正在询问权限，请你选择。处理后可直接继续说话。")
         if rows:
             try:
                 protect(rows, "F")
@@ -181,6 +194,10 @@ class Android:
                 pos, end = end, pos
         elif op not in ("H", "B", "R"):
             return "不支持的动作，请按协议给出一个动作"
+        if permission_prompt(shot.rows) or re.search(
+            r"不再询问|拒绝授权|拒绝权限|允许通知", rest
+        ):
+            raise Handoff("权限由你选择，处理后请继续。")
         if op in ("T", "D", "L", "K"):
             try:
                 protect(shot.rows, f"T {pos[0]} {pos[1]}")

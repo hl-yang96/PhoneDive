@@ -48,3 +48,17 @@ class TouchTests(unittest.IsolatedAsyncioTestCase):
                 ),
                 expected,
             )
+
+    def test_system_prompt_with_application_focus(self):
+        from phonedive.native_android import permission_prompt
+
+        def labels(*names):
+            return [{"text": value} for value in names]
+
+        self.assertTrue(
+            permission_prompt(
+                labels("允许“应用”发送通知？", "拒绝且不再询问", "始终允许")
+            )
+        )
+        self.assertTrue(permission_prompt(labels("拒绝", "允许")))
+        self.assertFalse(permission_prompt(labels("通知中心", "搜索", "消息")))
