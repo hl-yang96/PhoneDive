@@ -38,6 +38,40 @@ open build/PhoneDive.app
 
 [安装、授权与 USB 排障](docs/native.md) · [模型与语音配置](docs/native.md#openai-api-双轨模式)。源码构建依赖当前 Python 环境，移动目录后需重新构建。
 
+## 实测对比
+
+### 历史同题同分配对 · 2026-12-18
+
+| 任务 | 两侧得分 | PhoneDive | Codex CLI |
+|---|---:|---:|---:|
+| 豆瓣八部电影比较 | 52/52 | 89.17 秒 | 337.23 秒 |
+| 会议高铁选择 | 78/78 | 68.76 秒 | 265.66 秒 |
+| 读书会选书 | 64/64 | 90.98 秒 | 298.81 秒 |
+
+历史选定配对，计时包含终答；请求同款模型，PhoneDive 走 Responses API，Codex CLI 走账号服务。起点为已准备的列表页，上下文与服务入口不同，不能推广为普遍速度结论。[轨迹与复算](bench/paired/README.md#reproduce-the-headlines)。
+
+### 历史影院与两人通勤 · 2026-12-21–22
+
+| 方案 | 交付时间 | 得分 |
+|---|---:|---:|
+| PhoneDive · date_release | 125.1 秒 | 95/100 |
+| Freefall · Android 移植 | 216.1 秒 | 75/100 |
+| Linger · Android 移植 | 201.5 秒 | 80/100 |
+| Codex CLI | 242.6 秒 | 80/100 |
+| OpenAI Skydive · 桌面投屏 | 活跃计时 203.6 秒；回忆答复另 9.9 秒 | 95/100 |
+
+各行是跨开发版本的单次选例。移植版不代表官方桌面产品；Skydive 使用不同活跃计时，模型与用量未知，后续文字追问取回原答复。因此不是同接口计时或产品排名。[证据与边界](bench/field/README.md)。
+
+### 最新租车题开发快照 · 2026-12-24
+
+| 方案 | 交付 / 停止 | 得分 |
+|---|---:|---:|
+| PhoneDive 开发快照 | 110.2 秒交付 | 8/10 |
+| Linger · core + Android 传输层 | 未交付；178.5 秒停止 | 未交付 |
+| Codex Desktop · Terra · ADB | 437.0 秒交付 | 9/10 |
+
+Codex 答复覆盖更多要求，但超过五分钟时限；Linger 查看了两平台，因动作后新帧错误停止。起始页面、上下文和接口不同，均为非交错的单轮，不是严格 A/B。PhoneDive 实验快照尚未发布到 `main`；没有纳入 Skydive 或 Freefall 的同题租车实测。[方法、完成度、延迟、缓存与费用估算](bench/field/2026-12-24-phone-native.md)。
+
 ## 路线图
 
 让 Phone Use 逐步直接运行在手机上：
