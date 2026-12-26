@@ -11,7 +11,7 @@ import org.json.JSONObject;
 import java.io.ByteArrayOutputStream;
 
 /** Only Android observation and mutation primitives. No prompts or model policy. */
-public final class NativeHost {
+public class NativeHost {
     private final PhoneService service;
     private volatile long motionEpoch;
     private volatile TaskDisplay secondary;

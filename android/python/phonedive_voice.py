@@ -17,27 +17,53 @@ DOUBAO_URL = "https://openspeech.bytedance.com/api/v3/tts/unidirectional"
 DOUBAO3_URL = "https://voice.cn-beijing.volces.com/api/v3/text-to-speech/{speaker}/streaming"
 BAILIAN_URL = "wss://dashscope.aliyuncs.com/api-ws/v1/inference"
 END = re.compile(
-    r"^(?:(?:你好)?(?:豆包|豆姐|多宝)[，,、 ]*)?(?:请|帮我)?"
+    r"^(?:(?:好啦|好了|好嘞|好的|行了|行啦|好|嗯|那就这样)[，,。！! ]*)?(?:(?:你好)?(?:豆包|豆姐|多宝)[，,、 ]*)?(?:请|帮我)?"
     r"(?:(?:结束|关闭|退出|挂断)(?:这次|当前)?(?:语音)?(?:对话|通话|会话)?|拜拜|再见|先这样|退回待命)"
     r"(?:了|吧|啦|哦)?[。！!，,？? ]*$"
 )
-CONTROL_PREFIX = re.compile(r"^(?:你|你好|豆|豆包|豆姐|多宝|拜|再|关|退|挂|结|先这|先|请|结束语音|关闭语音|退出语音)[，。！ ]*$")
+CONTROL_PREFIX = re.compile(r"^(?:你|你好|豆|豆包|豆姐|多宝|拜|再|关|退|挂|结|好|好了|好啦|好的|先这|先|请|结束语音|关闭语音|退出语音)[，。！ ]*$")
 
 
-def concise_reply(text, question=False):
+def concise_reply(text, question=False, request=""):
     """Keep the full answer on screen. Read only complete, verified phrases."""
     plain = speech_text(text)
     if not plain:
         return ""
-    if len(plain) <= 64:
-        return plain
     sentences = [v.strip() for v in re.findall(r"[^。！？!?\n]+[。！？!?]?", plain) if v.strip()]
     if question:
         ask = next((v for v in reversed(sentences) if v.endswith(("？", "?")) and len(v) <= 70), None)
-        return ask or "有个细节需要你确认，看一下屏幕吧。"
-    if not sentences or len(sentences[0]) > 64:
+        return ask or (plain if len(plain)<=38 else "有个细节需要你确认，看一下屏幕吧。")
+    if not sentences:
+        return ""
+    # Only condense a simple request for the current time when the answer
+    # explicitly identifies the current time. Never infer it from a timetable.
+    if re.search(r"(?:现在|当前|此刻)(?:是)?几[点时]",request) and not re.search(r"航班|车次|出发|到达|闹钟|提醒|日期|星期|天气|时区|伦敦|纽约",request):
+        found=re.findall(r"(?:当前时间|现在时间|现在是|屏幕显示|当前显示|现在)[为是：: ]*((?:凌晨|早上|上午|中午|下午|晚上)? *[0-2]?\d[:：][0-5]\d(?: *[AaPp][Mm])?)",plain)
+        if len(found)==1 and not re.search(r"可能|不确定|无法|错误|好像|没能|未能|不能|并非|不是",plain):
+            return "现在是"+found[0].strip()+"。"
+    first = sentences[0]
+    # Suppress UI narration, not conditions, dates, prices or negations.
+    first = re.sub(r"（(?:按钮为|按钮是|图标为|图标是|页面上的按钮)[^（）]{1,24}）", "", first)
+    first = re.sub(r"(凌晨|早上|上午|中午|下午|晚上)(\d{1,2}:\d{2})（\2\s*(?:AM|PM)）", r"\1\2", first, flags=re.I)
+    first = re.sub(r"^已打开[^，。]{1,12}并切到([^，。]{1,10})页，", r"\1打开啦，",first)
+    first = re.sub(r"^(?:已经|已)(?:切换到|切到|回到|返回|进入|打开)(?:了)?[^，。]{1,18}[页屏]面?，(?:屏幕|当前|现在)?显示(?:为|的是)?\s*", "现在是", first)
+    first = first.replace("尚未开始","还没开始").replace("当前显示 ","现在是 ")
+    if len(sentences)>1:
+        other="".join(sentences[1:])
+        if re.match(r"^(?:之前已|此前已|上一步已|未打开其他|没有进行其他)",other) and not re.search(r"但|不过|无法|失败|未能|风险|另收|还需",other):
+            return first if len(first)<=52 else "结果放在屏幕上了，你看一下。"
+        if re.fullmatch(r"(?:屏幕|界面|页面)(?:显示|上)[^。！？]{0,30}(?:图标|按钮)。?",other) and not re.search(r"但|不|未|无法|失败|需",other):
+            return first
+        if len(plain)<=38:
+            return first+other
+        # A reassuring first sentence alone would be misleading if details contain a caveat.
+        if re.search(r"(但|不过|无法|失败|不支持|未能|未完成|需确认|仅限|风险|另收)",other):
+            return "有个情况要注意，详情我放在屏幕上了。"
+        if len(first)<=40:
+            return first.rstrip("。")+"。详情在屏幕上。"
+    if len(first)>52:
         return "内容有点多，细节我放在屏幕上了。"
-    return sentences[0].rstrip("。") + "。详情在屏幕上。"
+    return first
 
 
 def speech_text(text):

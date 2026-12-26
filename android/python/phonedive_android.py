@@ -277,6 +277,8 @@ class Engine:
                     )
                 except Exception:
                     pass
+        if kind == "asr" and fields.get("text"):
+            self.last_request = fields["text"]
         if kind == "user_feedback":
             # Restrained milestone updates: deduplicated, low-frequency, and non-blocking.
             now = time.monotonic()
@@ -297,7 +299,7 @@ class Engine:
         if kind in ("answer", "question"):
             self.gate.last = time.monotonic()
             if self.host.voiceActive() and self.gate.awake:
-                self.speak(concise_reply(fields.get("text", ""), question=kind == "question"))
+                self.speak(concise_reply(fields.get("text", ""), question=kind == "question", request=getattr(self, "last_request", "")))
         if kind == "state" and not self.gate.awake and getattr(self, "video", None) is not None:
             self._suspend_capture(fields.get("text") in ("等待指令", "等待补充"))
         if kind == "state" and fields.get("text") == "等待指令":

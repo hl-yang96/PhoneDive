@@ -53,6 +53,9 @@ final class EdgeLight extends View {
     }
 
     @Override protected void onDraw(Canvas canvas) {
+        if (getContext() instanceof PhoneService && ((PhoneService)getContext()).secondaryActive) {
+            intensity=0f; return;
+        }
         long elapsed = SystemClock.elapsedRealtime();
         boolean guideActive = elapsed < guideUntil;
         int currentMode = guideActive ? 3 :

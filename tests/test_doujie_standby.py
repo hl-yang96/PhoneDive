@@ -50,14 +50,14 @@ class StandbyTests(unittest.IsolatedAsyncioTestCase):
         return [text async for _, text, _ in self.engine.call_voice(RecordedTurns(*words)).listen()]
 
     async def test_repeated_wakes_and_goodbyes_never_become_tasks(self):
-        for end in ["豆包关闭", "退出", "再见。", "拜拜！", "结束通话", "豆包，退出吧"]:
+        for end in ["好啦，拜拜。","豆包关闭", "退出", "再见。", "拜拜！", "结束通话", "豆包，退出吧"]:
             got = await self.turns("背景里的声音", "你好，豆包！", "打开日历", "退出这个应用", "~拜", end, "打开相册")
             self.assertEqual(got, ["打开日历", "退出这个应用"])
             self.assertFalse(self.engine.gate.awake)
             self.assertTrue(self.engine.video.suspended)
             self.assertEqual(self.events[-1], ("wake", {"standby": True}))
         self.assertNotIn("end", self.events)
-        self.assertEqual(self.events.count("paused"), 6)
+        self.assertEqual(self.events.count("paused"), 7)
         self.assertEqual(await self.turns("你好豆包，查机票"), ["查机票"])
         self.assertFalse(self.engine.video.suspended)
 
@@ -98,6 +98,18 @@ class StandbyTests(unittest.IsolatedAsyncioTestCase):
             resume.set()
             await asyncio.wait_for(e.speech_task, 1)
         self.assertEqual(self.sink, ["我看看", "chunk", "finish", "stop", "结果出来了", "chunk", "finish", "stop"])
+
+    def test_keep_result_and_omit_repeated_ui_details(self):
+        self.assertEqual(concise_reply("已回到时钟页面，当前显示 **凌晨3:00（3:00 AM），12月27日星期日**。之前已打开秒表。"), "现在是凌晨3:00，12月27日星期日。")
+        self.assertEqual(concise_reply("已打开时钟并切到秒表页，当前显示 00:00，尚未开始计时（按钮为开始图标）。"), "秒表打开啦，现在是 00:00，还没开始计时。")
+        self.assertIn("注意",concise_reply("查到三班航班。"+"但不包含行李额。"*5))
+        self.assertEqual(concise_reply("没有找到符合要求的车。"),"没有找到符合要求的车。")
+
+    def test_followup_speaks_new_fact_without_repeating_prior_answer(self):
+        old="已打开时钟并切到秒表，未开始计时（停在 00:00）。现已回到时钟页面，屏幕显示当前时间为凌晨 3:02（AM），12月27日 星期日。"
+        self.assertEqual(concise_reply(old,request="回到时钟，看看现在几点。"),"现在是凌晨 3:02。")
+        self.assertNotEqual(concise_reply(old,request="帮我看看航班现在几点出发"),"现在是凌晨 3:02。")
+        self.assertIn("不确定",concise_reply("不确定现在是3:02。",request="现在几点？"))
 
     def test_brief_answer_preserves_conditions_and_does_not_claim_success(self):
         self.assertEqual(concise_reply("没能选好日期。"), "没能选好日期。")

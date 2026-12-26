@@ -353,7 +353,7 @@ final class Session: ObservableObject {
       return
     }
     let folder=Bundle.main.bundleURL.appendingPathComponent("Contents/MacOS")
-    let embedded=folder.appendingPathComponent("engine/PhoneDiveEngine")
+    let embedded=Bundle.main.bundleURL.appendingPathComponent("Contents/Resources/engine/PhoneDiveEngine")
     let portable=FileManager.default.isExecutableFile(atPath:embedded.path)
     process.executableURL = portable ? embedded : URL(fileURLWithPath: python)
     process.arguments = portable ? [] : ["-u", "-m", "phonedive.native_bridge"]

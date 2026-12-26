@@ -57,6 +57,7 @@ for path in sys.stdin:
         self.assertIsNone(self.worker.proc)
 
 
+@unittest.skipUnless(os.name == "posix", "Apple Vision executable fixtures require POSIX pipes and shebangs")
 class CompatibilityWarmTest(unittest.TestCase):
     def test_only_explicit_native_compatibility_exit_restarts_once(self):
         for exit_code, recover in ((75, True), (1, False)):

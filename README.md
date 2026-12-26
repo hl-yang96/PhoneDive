@@ -1,5 +1,11 @@
 # PhoneDive
 
+## 0.4 preview
+
+[Ready-to-run downloads](https://github.com/hl-yang96/PhoneDive/releases/tag/v0.4.0-preview) · [Desktop guide](desktop/README.md) · [Doujie for Android](https://github.com/hl-yang96/open-doubao-phonedive)
+
+This preview shares one visual controller across the Android app and the macOS, Windows and Linux desktop builds. Microphone use is optional. The experimental iPhone Mirroring mode requires a compatible Mac, a paired iPhone and user-granted system permissions. It has not been verified on a physical iPhone. The mobile secondary screen requires an authorized computer running scrcpy. Some apps disallow additional displays. This is an independent project. The code license does not grant rights to third-party characters, trademarks or brand assets.
+
 **A phone-native alternative to OpenAI Skydive.**
 
 Talk naturally. Watch it act. Take over anytime.
