@@ -5,10 +5,10 @@ import numpy as np
 from .runtime import grid
 
 
-def placeholders(image):
+def placeholders(image, reduced=None):
     # Skeletons commonly use stacked uniform, light-gray bars in a plain
     # sheet. A modal may cover only the lower part of a detailed page.
-    pixels = np.asarray(grid(image))[24:264].astype(np.int16)
+    pixels = np.asarray(reduced if reduced is not None else grid(image))[24:264].astype(np.int16)
     if paired_placeholders(pixels):
         return True
     # Regular gutters in populated filters, fare tables and itinerary lists
@@ -46,6 +46,36 @@ def placeholders(image):
         all(6 <= b - a <= 24 for a, b in zip(starts[i : i + 3], starts[i + 1 : i + 4]))
         for i in range(len(starts) - 3)
     )
+
+
+def lower_sheet_skeleton(image, reduced=None):
+    """Detect a continuous light-gray skeleton sheet in the lower viewport.
+
+    Strictly bounded scheduling hint only: never authorizes an action or fires
+    on populated lists, ads, flat blank pages, or text-bearing lower sheets.
+    """
+    pixels = np.asarray(reduced if reduced is not None else grid(image))[24:264].astype(np.int16)
+    ink = (
+        (pixels.min(axis=1) < 152)
+        & (np.ptp(pixels, axis=1) > 70)
+        & ((pixels < 170).sum(axis=1) < 90)
+    )
+    if ink.reshape(6, 40).sum(axis=1)[3:].sum() > 2:
+        return False
+    gray = (pixels > 220) & (pixels < 252)
+    bars = np.flatnonzero(
+        (gray & (np.abs(np.diff(pixels, prepend=0, axis=1)) < 4)).sum(axis=1) >= 45
+    )
+    if len(bars) < 140:
+        return False
+    low = pixels[100:220]
+    smooth = (low > 220) & (low < 252) & (np.abs(np.diff(low, prepend=0, axis=1)) < 4)
+    if float(smooth.mean()) < 0.94:
+        return False
+    bar_rows = (((low >= 218) & (low <= 243)).sum(axis=1) >= 20) & (
+        (low >= 245).sum(axis=1) >= 20
+    )
+    return bool(bar_rows.sum() >= 20)
 
 
 def dim_overlay(previous, current):

@@ -1,0 +1,307 @@
+"""Shipped Android adapter against the actual shared observation/action pipeline."""
+import asyncio
+import base64
+import io
+import importlib.util
+import json
+from pathlib import Path
+import time
+import sys
+import unittest
+from PIL import Image, ImageDraw
+from phonedive.native_android import Android, model_point
+from phonedive.native_session import Conversation
+
+path = Path(__file__).parents[1] / "android/python/phonedive_android.py"
+sys.path.insert(0, str(path.parent))
+spec = importlib.util.spec_from_file_location("phonedive_android", path)
+module = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(module)
+
+
+class Host:
+    def __init__(self):
+        self.launched = False
+        self.calls = []
+        self.epoch = 0
+        self.result = {"applied": True}
+        self.window_id = "example.app/7"
+
+    def cancelMotion(self, epoch):
+        self.epoch = epoch
+
+    def inventory(self):
+        return json.dumps({"example.app": "Example"})
+
+    def window(self):
+        return self.window_id
+
+    def resolve(self, package):
+        return "example.app/.Main"
+
+    def launch(self, component, token, window):
+        self.launched = True
+        return True
+
+    def gesture(self, args, token):
+        self.calls.append(json.loads(args))
+        return json.dumps(self.result)
+
+
+def fixture():
+    host = Host()
+    image = Image.new("RGB", (360, 800), "#172134")
+    ImageDraw.Draw(image).text((30, 100), "Example public content", fill="white")
+    image.info["native_window"] = host.window_id
+    image.info["native_rows"] = [
+        {"text": "Example public content", "bounds": [30, 100, 300, 130]}
+    ]
+
+    class Video:
+        error = None
+
+        def latest(self):
+            return 1, time.monotonic(), image.copy()
+
+    device = module.NativeAndroid(host, Video(), 1)
+    device.load()
+    return device, host
+
+
+class AdapterTests(unittest.IsolatedAsyncioTestCase):
+    async def test_rgba_transport_preserves_colors_and_deduplicates_source_frames(self):
+        from types import SimpleNamespace
+        image=Image.new("RGBA",(30,60),(17,123,231,255))
+        class CaptureHost:
+            def captureFrame(self):
+                return SimpleNamespace(metadata=json.dumps(dict(format="RGBA",width=30,height=60,
+                    window="app/1",capture_id="stream:7",age_ms=4)),pixels=image.tobytes())
+        video=module.NativeVideo(CaptureHost(),1);job=asyncio.create_task(video.poll())
+        try:
+            for _ in range(20):
+                if video.latest():break
+                await asyncio.sleep(.01)
+            await asyncio.sleep(.04)
+            seq,stamp,decoded=video.latest()
+            self.assertEqual(seq,1)
+            self.assertEqual(decoded.getpixel((4,8)),(17,123,231))
+            self.assertEqual(decoded.info["capture_metrics"]["transport"],"rgba")
+            self.assertEqual(decoded.info["native_window"],"app/1")
+        finally:
+            job.cancel();await asyncio.gather(job,return_exceptions=True)
+
+    async def test_continuous_pixel_stream_retains_latest_frame_like_desktop(self):
+        buffer=io.BytesIO();Image.new("RGB",(30,60),"white").save(buffer,format="PNG")
+        class CaptureHost:
+            calls=0
+            def capture(self):
+                self.calls+=1
+                return json.dumps(dict(image=base64.b64encode(buffer.getvalue()).decode(),window="app/1"))
+        host=CaptureHost();video=module.NativeVideo(host,1)
+        job=asyncio.create_task(video.poll())
+        try:
+            for _ in range(30):
+                if host.calls>=2:break
+                await asyncio.sleep(.02)
+            self.assertGreaterEqual(host.calls,2)
+            self.assertIsNotNone(video.latest())
+            job.cancel();await asyncio.gather(job,return_exceptions=True)
+            seq,stamp,image=video.frame
+            video.frame=(seq,time.monotonic()-2,image)
+            self.assertIsNotNone(video.latest())  # no Android-only 1.2 s expiry
+        finally:
+            job.cancel();await asyncio.gather(job,return_exceptions=True)
+
+    async def test_action_and_post_action_observation_are_shared_without_override(self):
+        self.assertIs(module.NativeAndroid.act,Android.act)
+        self.assertIs(module.NativeAndroid.refreshed,Android.refreshed)
+        self.assertIs(module.NativeAndroid.prepare,Android.prepare)
+        self.assertIs(module.NativeAndroid.review_observation,Android.review_observation)
+        device,host=fixture();self.addCleanup(device.close)
+        device.v.invalidate=lambda:self.fail("Android must not discard the stream after action")
+        shot=await device.observe()
+        result=await device.act(shot,"A Example",lambda:True,lambda *a,**kw:None)
+        self.assertTrue(result.startswith("已派发"))
+
+    async def test_video_invalidation_discards_capture_already_in_flight(self):
+        import threading
+        entered,release=threading.Event(),threading.Event()
+        buffer=io.BytesIO();Image.new("RGB",(30,60),"white").save(buffer,format="PNG")
+        class CaptureHost:
+            calls=0
+            def capture(self):
+                self.calls+=1;window="old" if self.calls==1 else "new"
+                if self.calls==1:entered.set();release.wait(2)
+                return json.dumps(dict(image=base64.b64encode(buffer.getvalue()).decode(),rows=[],window=window,age_ms=5))
+        video=module.NativeVideo(CaptureHost(),1);job=asyncio.create_task(video.poll())
+        try:
+            await asyncio.to_thread(entered.wait,1);video.invalidate();release.set()
+            for _ in range(50):
+                frame=video.latest()
+                if frame:break
+                await asyncio.sleep(.02)
+            self.assertEqual(frame[2].info["native_window"],"new")
+            self.assertLess(time.monotonic()-frame[1],.2)
+        finally:
+            release.set();job.cancel();await asyncio.gather(job,return_exceptions=True)
+
+    async def test_native_audit_runs_same_shared_classes_without_desktop_ocr(self):
+        device, host = fixture()
+        self.addCleanup(device.close)
+        shot = await device.observe()
+        self.assertEqual(shot.frame.window, "example.app/7")
+        self.assertEqual(shot.rows, [])
+        self.assertIs(module.Conversation, Conversation)
+        self.assertIs(module.NativeAndroid.__bases__[0], Android)
+        result = await device.act(shot, "A Example", lambda: True, lambda *a, **kw: None)
+        self.assertTrue(result.startswith("已派发"), result)
+        self.assertTrue(host.launched)
+
+    async def test_visual_mode_has_same_shared_tap_behavior_on_both_adapters(self):
+        native,host=fixture();native.edge=None;self.addCleanup(native.close)
+        desktop=Android(None,native.v,touch=module.NativeTouch(host,1),text_audit=False)
+        desktop.window=host.window
+        desktop.read_rows=lambda frame:[]
+        desktop.tool=desktop.read_rows
+        self.addCleanup(desktop.close)
+        for device in (desktop,native):
+            shot=await device.observe()
+            result=await device.act(shot,"T 144 400 普通按钮",lambda:True,lambda *a,**kw:None)
+            self.assertTrue(result.startswith("已派发"),result)
+        self.assertEqual(host.calls[0]["start"],host.calls[1]["start"])
+        self.assertEqual(host.calls[0]["size"],host.calls[1]["size"])
+        default=Android(None,native.v,touch=module.NativeTouch(host,1))
+        self.addCleanup(default.close)
+        self.assertIsNotNone(default.check_touch([], (10,20)))
+
+    async def test_model_coordinates_reach_native_pixels_and_epoch(self):
+        device, host = fixture()
+        self.addCleanup(device.close)
+        shot = await device.observe()
+        result = await device.act(shot, "T 100 200 public label", lambda: True, lambda *a, **kw: None)
+        self.assertTrue(result.startswith("已派发"), result)
+        self.assertEqual(host.calls[0]["size"], [360, 800])
+        self.assertEqual(host.calls[0]["start"], list(model_point((360, 800), 100, 200, shot.pixels)))
+        self.assertEqual(host.calls[0]["epoch"], host.epoch)
+
+    async def test_stale_window_prevents_native_mutation(self):
+        device, host = fixture()
+        self.addCleanup(device.close)
+        shot = await device.observe()
+        # A foreground replacement while the model was thinking.
+        host.window_id = "other.app/9"
+        result = await device.act(shot, "A Example", lambda: True, lambda *a, **kw: None)
+        self.assertIn("未执行", result)
+        self.assertFalse(host.launched)
+
+    async def test_transport_rejection_never_reports_success(self):
+        device, host = fixture()
+        self.addCleanup(device.close)
+        host.result = {"retry": True}
+        shot = await device.observe()
+        result = await device.act(shot, "T 100 200 public label", lambda: True, lambda *a, **kw: None)
+        self.assertEqual(result, "用户已接手")
+        self.assertNotIn("已派发", result)
+
+    async def test_ambiguous_native_result_never_reports_applied(self):
+        device, host = fixture()
+        self.addCleanup(device.close)
+        host.result = {"applied": False}
+        shot = await device.observe()
+        result = await device.act(shot, "T 100 200 public label", lambda: True, lambda *a, **kw: None)
+        self.assertNotIn("已派发", result)
+
+    async def test_pause_between_double_taps_revokes_second_tap(self):
+        host = Host()
+        touch = module.NativeTouch(host, 1)
+        original = host.gesture
+
+        def first(args, token):
+            value = original(args, token)
+            asyncio.run_coroutine_threadsafe(interrupt(), loop)
+            return value
+
+        async def interrupt():
+            await asyncio.sleep(.02)
+            touch.interrupt()
+
+        loop = asyncio.get_running_loop()
+        host.gesture = first
+        self.assertFalse(await touch.gesture((360, 800), (100, 100), double=True))
+        self.assertEqual(len(host.calls), 1)
+        self.assertEqual(host.epoch, 1)
+
+    async def test_closed_adapter_rejects_queued_input(self):
+        device, host = fixture()
+        shot = await device.observe()
+        device.close()
+        result = await device.act(shot, "A Example", lambda: True, lambda *a, **kw: None)
+        self.assertIn("未执行", result)
+        self.assertFalse(host.launched)
+
+    async def test_shared_audio_feed_emits_levels_then_clears_on_close(self):
+        import contextlib
+        import numpy as np
+        from phonedive.audio_meter import AudioLevelFeed
+        engine = module.Engine.__new__(module.Engine)
+        engine.audio_feed = AudioLevelFeed()
+        engine.session = None
+        events = []
+        engine.emit = lambda kind, **fields: events.append((kind, fields))
+        engine.audio_feed.push(np.ones(800, dtype=np.float32) * .1)
+        task = asyncio.create_task(engine.audio_events())
+        try:
+            await asyncio.sleep(.02)
+            self.assertEqual(events[0][0], "audio_level")
+            self.assertTrue(events[0][1]["ready"])
+            self.assertGreater(events[0][1]["levels"][0], 0)
+            self.assertEqual(set(events[0][1]), {"ready", "levels"})
+            engine.audio_feed.close()
+            await asyncio.sleep(.06)
+            self.assertEqual(events[-1][1], {"ready": False, "levels": []})
+        finally:
+            task.cancel()
+            with contextlib.suppress(asyncio.CancelledError):
+                await task
+
+    async def test_close_during_bootstrap_is_safe_and_idempotent(self):
+        import threading
+        from types import SimpleNamespace
+        host = Host()
+        engine = module.Engine.__new__(module.Engine)
+        engine.closed = False
+        engine.host = host
+        engine.speech_epoch = 0
+        engine.speech_task = None
+        engine.lock = threading.Lock()
+        engine.loop = SimpleNamespace(call_soon_threadsafe=lambda callback: callback())
+        engine.device = SimpleNamespace(touch=module.NativeTouch(host, 1))
+        engine.session = None  # device setup hasn't created Conversation yet
+        engine.close()
+        engine.close()
+        self.assertTrue(engine.closed)
+        self.assertEqual(host.epoch, 1)
+
+
+class ModelOptionsTests(unittest.TestCase):
+    def test_official_deepseek_uses_existing_flash_adapter_without_terra_flags(self):
+        from types import SimpleNamespace
+        host=SimpleNamespace(modelOptions=lambda:'{"provider":"deepseek"}')
+        self.assertEqual(module.model_options(host),dict(engine=None,delta=False,fast=False))
+        c=Conversation(None,lambda *a,**kw:None,"fixture",**module.model_options(host))
+        self.addCleanup(lambda:asyncio.run(c.close()))
+        self.assertEqual(c.client.url,"https://api.deepseek.com/chat/completions")
+        self.assertEqual(c.client.model,"deepseek-flash")
+
+    def test_existing_hosts_default_to_terra_and_unknown_provider_is_rejected(self):
+        from types import SimpleNamespace
+        self.assertEqual(module.model_options(SimpleNamespace())["engine"],"terra")
+        with self.assertRaises(ValueError):module.model_options(SimpleNamespace(modelOptions=lambda:'{"provider":"other"}'))
+
+
+class DeepSeekGeometryTests(unittest.IsolatedAsyncioTestCase):
+    async def test_deepseek_matches_desktop_explicit_image_pixels_and_full_image(self):
+        device,host=fixture();device.edge=None;self.addCleanup(device.close)
+        shot=await device.observe();self.assertEqual(shot.pixels,(360,800))
+        await device.act(shot,"T 180 500 日期",lambda:True,lambda *a,**kw:None)
+        self.assertEqual(host.calls[0]["start"],[180,500])

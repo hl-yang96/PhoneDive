@@ -1,0 +1,37 @@
+plugins {
+    id 'com.android.application' version '8.9.2'
+    id 'com.chaquo.python' version '17.2.0'
+}
+android {
+    namespace 'org.phonedive.android'
+    compileSdk 35
+    defaultConfig {
+        applicationId 'org.phonedive.android'
+        minSdk 30
+        targetSdk 35
+        versionCode 10
+        versionName '0.4.0'
+        testInstrumentationRunner 'org.phonedive.android.DeviceTests'
+        testApplicationId 'org.phonedive.android.tests'
+        ndk { abiFilters 'arm64-v8a' }
+    }
+    sourceSets { main { manifest.srcFile 'AndroidManifest.xml'; java.srcDirs = ['src']; res.srcDirs = ['res'] }; androidTest { manifest.srcFile 'tests/AndroidManifest.xml'; java.srcDirs = ['tests/java'] } }
+    signingConfigs { development { storeFile file('.runtime/development.p12'); storePassword 'android'; keyAlias 'development'; keyPassword 'android' } }
+    buildTypes { debug { signingConfig signingConfigs.development }; release { signingConfig signingConfigs.development; minifyEnabled false } }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_11; targetCompatibility JavaVersion.VERSION_11 }
+}
+chaquopy {
+    defaultConfig {
+        version '3.12'
+        buildPython System.getenv('PHONEDIVE_BUILD_PYTHON') ?: 'python3.12'
+        pip {
+            install 'Pillow>=10,<13'
+            install 'numpy>=1.26,<3'
+            install 'httpx[http2]>=0.27,<1'
+            install 'websockets>=15,<17'
+            install 'filelock>=3.14,<4'
+            install 'python-socks[asyncio]>=2.4,<3'
+        }
+    }
+    sourceSets { main { srcDirs = ['../src', 'python'] } }
+}

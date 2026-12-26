@@ -27,6 +27,7 @@ class Video:
         self._ready = threading.Event()
         self._stop = threading.Event()
         self._latest = None
+        self._recent = collections.deque(maxlen=3)
         self._seq = 0
         self._config_frame = 0
         self._error = None
@@ -65,6 +66,10 @@ class Video:
                 return None
             seq, stamp, image = self._latest
             return seq, stamp, image.copy()
+
+    def recent(self):
+        with self._lock:
+            return list(self._recent)
 
     def wait(self, seq, timeout):
         with self._signal:
@@ -207,6 +212,7 @@ class Video:
                                 self._config_frame = self._seq
                                 new_config = False
                             self._latest = (self._seq, time.monotonic(), image)
+                            self._recent.append(self._latest)
                         self._ready.set()
                         with self._signal:
                             self._signal.notify_all()

@@ -16,6 +16,7 @@ func recognize(_ path: String) {
     }
     let request = VNRecognizeTextRequest()
     request.recognitionLevel = .accurate
+    if CommandLine.arguments[1] == "--pipe-revision2" { request.revision = 2 }
     request.recognitionLanguages = ["zh-Hans", "en-US"]
     request.usesLanguageCorrection = false
     do {
@@ -39,11 +40,28 @@ func recognize(_ path: String) {
         FileHandle.standardOutput.write(json)
         FileHandle.standardOutput.write(Data("\n".utf8))
     } catch {
-        FileHandle.standardError.write(Data("OCR failed: \(error.localizedDescription)\n".utf8))
+        let detail = String(reflecting: error)
+        if CommandLine.arguments[1] == "--pipe-revision2",
+           detail == "Foundation._GenericObjCError.nilError" {
+            FileHandle.standardError.write(Data("Vision compatibility worker: Foundation nilError; image=\(image.width)x\(image.height) revision=\(request.revision)\n".utf8))
+            exit(76)
+        }
+        if CommandLine.arguments[1] == "--pipe",
+           detail.contains("CRImageReaderError.e5rtError"),
+           detail.contains("e5rt_execution_stream_operation_create_precompiled_compute_operation_with_options call failed"),
+           VNRecognizeTextRequest.supportedRevisions.contains(2) {
+            request.revision = 2
+            if let languages = try? request.supportedRecognitionLanguages(),
+               request.recognitionLanguages.allSatisfy({ languages.contains($0) }) {
+                FileHandle.standardError.write(Data("Vision compatibility: e5rt precompiled operation failure; restart with accurate revision 2\n".utf8))
+                exit(75)
+            }
+        }
+        FileHandle.standardError.write(Data("OCR failed: \(String(reflecting: error)); userInfo=\((error as NSError).userInfo)\n".utf8))
         exit(1)
     }
 }
-if CommandLine.arguments[1] == "--pipe" {
+if ["--pipe", "--pipe-revision2"].contains(CommandLine.arguments[1]) {
     while let path = readLine() {
         autoreleasepool { recognize(path) }
     }

@@ -60,6 +60,7 @@ class _Socket:
         self.disabled = False
         self.busy = False
         self.opening = None
+        self._next_diag = None
 
     def preconnect(self):
         """Handshake only. No observations or model requests."""
@@ -102,6 +103,8 @@ class _Socket:
         elif not self.socket:
             await self._open()
         raw = json.dumps(packet, ensure_ascii=False)
+        diag, self._next_diag = self._next_diag, None
+        extra = diag if isinstance(diag, dict) else {}
         self.log(
             "api_socket_request",
             images=sum(
@@ -114,6 +117,7 @@ class _Socket:
             lane=lane,
             continued="previous_response_id" in packet,
             size=len(raw.encode()),
+            **extra,
         )
         await asyncio.wait_for(self.socket.send(raw), 10)
 

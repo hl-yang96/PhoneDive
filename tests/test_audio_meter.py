@@ -203,6 +203,44 @@ class CaptureMeterTests(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(feed.closed)
         self.assertEqual(feed.take()[:2], (False, []))
 
+    async def test_native_pcm_source_waits_for_handshake_and_closes_on_end(self):
+        gate, sent = asyncio.Event(), asyncio.Event()
+        queue = asyncio.Queue()
+        opened, closed, audio = [], [], []
+        class Socket:
+            async def __aenter__(self): return self
+            async def __aexit__(self, *args): pass
+            async def send(self, data):
+                if isinstance(data, bytes):
+                    audio.append(data)
+                    return
+                row = json.loads(data)
+                self.ident = row["header"]["task_id"]
+                kind = "task-started" if row["header"]["action"] == "run-task" else "task-finished"
+                sent.set()
+                await queue.put(kind)
+            async def recv(self):
+                kind = await queue.get()
+                if kind == "task-started": await gate.wait()
+                return json.dumps(dict(header=dict(task_id=self.ident, event=kind), payload={}))
+        def native(cancel, finish):
+            opened.append(True)
+            try:
+                yield np.array([.5, -.5, 0], dtype=np.float32)
+            finally:
+                closed.append(cancel.is_set())
+        async def collect():
+            return [kind async for kind, _, _ in BailianVoice(key="test", blocks=native).listen(asyncio.Event(), live=True)]
+        with patch("phonedive.cloud_voice.connect", return_value=Socket()), patch("phonedive.cloud_voice.mic_blocks") as desktop_mic:
+            task = asyncio.create_task(collect())
+            await sent.wait()
+            self.assertEqual(opened, [])
+            gate.set()
+            self.assertEqual(await task, ["ready", "final"])
+            desktop_mic.assert_not_called()
+        self.assertEqual(audio, [np.array([16384, -16384, 0], dtype="<i2").tobytes()])
+        self.assertEqual(closed, [False])  # iterator naturally ended before cancellation
+
     async def test_unavailable_asr_never_enables_meter(self):
         feed = AudioLevelFeed()
         class Unavailable:

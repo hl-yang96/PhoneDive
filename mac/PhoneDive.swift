@@ -284,7 +284,7 @@ final class Session: ObservableObject {
   let audioMeter = AudioMeter()
   var headerStatus: String {
     if !configured { return "选择模型来源后即可开始" }
-    return state.isEmpty || (mic && state == "正在听") ? "Android 手机协作" : state
+    return state.isEmpty || (mic && state == "正在听") ? (iphone ? "iPhone 镜像" : "Android 手机协作") : state
   }
   @Published var setup = SetupSnapshot()
   @Published var showSettings = false
@@ -293,6 +293,17 @@ final class Session: ObservableObject {
   @Published var setupIssue = ""
   @Published var state = "正在检查连接"
   @Published var device = "连接安卓手机"
+  @Published var iphone = false
+  func switchPhone(_ useIPhone: Bool) {
+    guard useIPhone != iphone else {return}
+    iphone=useIPhone
+    running=false
+    mic=false
+    answer="";notes="";transcript="";history=[];input=""
+    highlightPoint=nil;actionCount=0
+    receive(["kind":"disconnected","text":"正在切换设备"])
+    send(["kind":"platform","target":useIPhone ? "iphone":"android","consent":true])
+  }
   @Published var connected = false
   @Published var mic = false
   @Published var live = false
@@ -311,6 +322,7 @@ final class Session: ObservableObject {
   @Published var lastContext = 0
   @Published var cachedInputs = 0
   @Published var totalInputs = 0
+  @Published var highlightPoint: (x: CGFloat, y: CGFloat, w: CGFloat, h: CGFloat, label: String)?
   private var actorRequest: Int?
   private var drainingActors = Set<Int>()
   @Published var history: [Line] = []
@@ -340,9 +352,18 @@ final class Session: ObservableObject {
       state = "缺少运行配置"
       return
     }
-    process.executableURL = URL(fileURLWithPath: python)
-    process.arguments = ["-u", "-m", "phonedive.native_bridge"]
+    let folder=Bundle.main.bundleURL.appendingPathComponent("Contents/MacOS")
+    let embedded=folder.appendingPathComponent("engine/PhoneDiveEngine")
+    let portable=FileManager.default.isExecutableFile(atPath:embedded.path)
+    process.executableURL = portable ? embedded : URL(fileURLWithPath: python)
+    process.arguments = portable ? [] : ["-u", "-m", "phonedive.native_bridge"]
     process.environment = ProcessInfo.processInfo.environment.merging(env) { _, new in new }
+    process.environment?["PHONEDIVE_MIRROR_HELPER"]=folder.appendingPathComponent("MirrorPipe").path
+    if portable {
+      let oldPath=process.environment?["PATH"] ?? "/usr/bin:/bin"
+      process.environment?["PATH"]=folder.path+":/opt/homebrew/bin:/usr/local/bin:"+oldPath
+      process.environment?["PHONEDIVE_PURE_VISION"]="1"
+    }
     direct = process.environment?["PHONEDIVE_ENGINE"] == "live-video"
     let engine = process.environment?["PHONEDIVE_ENGINE"] ?? ""
     modelName = ["astra", "sol", "terra"].contains(engine) ? engine.capitalized : ""
@@ -545,6 +566,7 @@ final class Session: ObservableObject {
         answer = ""
         question = false
       }
+      highlightPoint = nil
       speechFinal = m["final"] as? Bool ?? true
       transcript = value
       notes = ""
@@ -558,6 +580,20 @@ final class Session: ObservableObject {
       mic = m["on"] as? Bool ?? false
       hearing = mic ? "连接语音中" : ""
     case "guide", "continue": notes = value
+    case "highlight":
+      let w = CGFloat(m["width"] as? Double ?? 1)
+      let h = CGFloat(m["height"] as? Double ?? 1)
+      let x = CGFloat(m["x"] as? Double ?? 0)
+      let y = CGFloat(m["y"] as? Double ?? 0)
+      highlightPoint = (x: x, y: y, w: max(1, w), h: max(1, h), label: value.isEmpty ? "点这里" : value)
+      history.insert(Line(text: "圈出指引：\(value)", time: timestamp, gap: nil, hand: false, op: "O"), at: 0)
+      if history.count > 300 { history.removeLast() }
+      let captured = (x, y)
+      DispatchQueue.main.asyncAfter(deadline: .now() + 6.5) { [weak self] in
+        if let cur = self?.highlightPoint, cur.x == captured.0 && cur.y == captured.1 {
+          self?.highlightPoint = nil
+        }
+      }
     case "answer", "question":
       resultID += 1
       answer = value
@@ -611,14 +647,18 @@ final class Session: ObservableObject {
   }
 }
 
-private let blue = Color(nsColor: .systemBlue)
+private let blue = Color(nsColor: NSColor(name:nil){ appearance in
+  appearance.bestMatch(from:[.aqua,.darkAqua]) == .darkAqua
+    ? NSColor(srgbRed:0.51,green:0.79,blue:1,alpha:1)
+    : NSColor(srgbRed:0.14,green:0.28,blue:0.53,alpha:1)
+})
 private let subdued = Color(nsColor: .secondaryLabelColor)
 
 extension View {
   fileprivate func panel(_ radius: CGFloat = 18) -> some View {
     let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
-    return background(.regularMaterial, in: shape)
-      .overlay(shape.strokeBorder(.white.opacity(0.25), lineWidth: 0.8))
+    return background(.thinMaterial, in: shape)
+      .overlay(shape.strokeBorder(.white.opacity(0.55), lineWidth: 1))
       .shadow(color: .black.opacity(0.045), radius: 9, y: 3)
   }
 }
@@ -671,6 +711,7 @@ struct ModelSetupCard: View {
   @ObservedObject var s: Session
   var settings = false
   @State private var selection = ""
+  @State private var temporaryKey = ""
   private var chosen: String { selection.isEmpty ? s.setup.preferredSource : selection }
   private var current: ModelSource { s.setup.source(chosen) }
   private var codexReady: Bool {
@@ -710,7 +751,13 @@ struct ModelSetupCard: View {
     }.buttonStyle(.plain)
   }
   @ViewBuilder private var action: some View {
-    if s.setup.configured && chosen == s.setup.selected && settings {
+    if !temporaryKey.isEmpty && chosen != "codex" {
+      Button("仅本次使用") {
+        s.send(["kind":"session_key","key":temporaryKey,"source":chosen,"consent":true])
+        temporaryKey=""
+        s.showSettings=false
+      }.buttonStyle(SetupPrimaryStyle()).disabled(s.setup.busy)
+    } else if s.setup.configured && chosen == s.setup.selected && settings {
       Button("完成") { s.showSettings = false }
         .buttonStyle(SetupPrimaryStyle())
     } else if chosen == "codex" && !s.setup.codexInstalled {
@@ -748,10 +795,12 @@ struct ModelSetupCard: View {
           .font(.system(size: 11)).foregroundStyle(subdued).fixedSize(horizontal: false, vertical: true)
       } else {
         VStack(alignment: .leading, spacing: 5) {
-          Text(chosen == "openai" ? "设置 OPENAI_API_KEY，或将密钥保存到：" : "设置 DEEPSEEK_API_KEY，或将密钥保存到：")
+          SecureField("本次使用的 API Key，退出即清除",text:$temporaryKey)
+            .textFieldStyle(.roundedBorder).onChange(of:chosen){_,_ in temporaryKey=""}
+          Text("任务和手机截图发给所选模型。也可用环境变量或本机文件。")
           Text("~/.config/phonedive/\(chosen == "openai" ? "openai" : "deepseek").key")
             .font(.system(size: 11, design: .monospaced)).textSelection(.enabled)
-          Text("密钥留在本机，不写入应用包。使用环境变量时，从已配置的终端重新启动。")
+
         }.font(.system(size: 11)).foregroundStyle(subdued).fixedSize(horizontal: false, vertical: true)
       }
       HStack {
@@ -843,6 +892,8 @@ struct Studio: View {
   var replay = false
   var startsSession = true
   @State private var result = ResultPresentation()
+  @State private var confirmMirror = false
+  @State private var showDetails = false
   @State private var contentExtent: ResultExtent?
   @State private var viewportExtent: ResultExtent?
   private var expandedResult: Bool { result.expanded }
@@ -868,7 +919,7 @@ struct Studio: View {
     ZStack {
       Color(nsColor: .windowBackgroundColor)
       LinearGradient(
-        colors: [Color.cyan.opacity(0.16), blue.opacity(0.055), .clear, .indigo.opacity(0.1)],
+        colors: [Color(red:0.48,green:0.76,blue:0.9).opacity(0.31), blue.opacity(0.075), .clear, .indigo.opacity(0.16)],
         startPoint: .topLeading, endPoint: .bottomTrailing)
       RadialGradient(
         colors: [.white.opacity(scheme == .dark ? 0.045 : 0.83), .clear], center: .topTrailing,
@@ -883,35 +934,83 @@ struct Studio: View {
         .contentShape(Rectangle())
     }.buttonStyle(.plain).help(hint).accessibilityLabel(hint).disabled(!s.connected)
   }
+  private var mirrorSetup: some View {
+    VStack(alignment:.leading,spacing:15) {
+      Image(systemName:"iphone.gen3.radiowaves.left.and.right").font(.system(size:34)).foregroundStyle(blue)
+      Text("连接 iPhone").font(.title2.weight(.semibold))
+      Text("在 Mac 打开「iPhone 镜像」，按苹果提示完成连接。把锁定的手机放在附近，保持一个竖屏镜像窗口可见。")
+      Button("打开 iPhone 镜像"){
+        if let url=NSWorkspace.shared.urlForApplication(withBundleIdentifier:"com.apple.ScreenContinuity"){
+          NSWorkspace.shared.open(url)
+        }
+      }.buttonStyle(.borderedProminent).tint(blue)
+      Text("允许 PhoneDive 录制屏幕和使用辅助功能。更改权限后可能需要重新打开应用。").foregroundStyle(subdued)
+      HStack {
+        Button("屏幕录制"){CGRequestScreenCaptureAccess()}
+        Button("辅助功能"){
+          let options=["AXTrustedCheckOptionPrompt":true] as CFDictionary
+          _=AXIsProcessTrustedWithOptions(options)
+        }
+      }
+      if s.setup.deviceState=="mirror" {Text(s.setup.deviceSteps.first ?? "").font(.caption).foregroundStyle(subdued)}
+    }.font(.callout).fixedSize(horizontal:false,vertical:true).padding(20)
+  }
   var phone: some View {
     VStack(spacing: 15) {
-      HStack(spacing: 7) {
-        Image(systemName: "smartphone").foregroundStyle(subdued)
-        Text(s.device).lineLimit(1).font(.system(size: 13, weight: .medium))
-        Spacer()
-        if s.connected {
-          Circle().fill(.green).frame(width: 7, height: 7)
-          Text("USB").font(.system(size: 11, weight: .medium)).foregroundStyle(subdued)
+      if replay {
+        Label(s.device,systemImage:"smartphone").font(.headline).foregroundStyle(subdued)
+      }else{
+        HStack(spacing:10) {
+          Picker("设备",selection:Binding(get:{s.iphone},set:{ choose in
+            if choose {confirmMirror=true} else {s.switchPhone(false)}
+          })){
+            Text("Android").tag(false)
+            Text("iPhone").tag(true)
+          }.labelsHidden().pickerStyle(.segmented)
+          Circle().fill(s.connected ? Color.green:Color.orange).frame(width:7,height:7)
+          Text(s.connected ? (s.iphone ? "镜像":"USB"):"待连接").font(.caption).foregroundStyle(subdued)
         }
-      }.padding(.horizontal, 4)
+      }
       GeometryReader { geo in
-        let ratio = s.aspect
-        let width = min(geo.size.width, geo.size.height * ratio)
+        let ratio = s.hasScreen ? s.aspect : geo.size.width/max(1,geo.size.height)
+        let margin: CGFloat=s.hasScreen ? 8:0
+        let width = max(1,min(geo.size.width-margin,(geo.size.height-margin)*ratio))
         ZStack {
           Color.black
           PhoneView(mirror: s.mirror)
           if !s.hasScreen {
-            DeviceSetupCard(s: s)
-              .frame(maxWidth: .infinity, maxHeight: .infinity)
+            Group {
+              if s.iphone {mirrorSetup} else {DeviceSetupCard(s:s)}
+            }.frame(maxWidth: .infinity, maxHeight: .infinity)
               .background(Color(nsColor: .windowBackgroundColor))
           }
+          if let hp = s.highlightPoint, s.hasScreen {
+            let px = width * (hp.x / hp.w)
+            let py = (width / ratio) * (hp.y / hp.h)
+            ZStack {
+              Circle().stroke(Color.orange.opacity(0.45), lineWidth: 9).frame(width: 56, height: 56)
+              Circle().stroke(Color.orange, lineWidth: 3).frame(width: 44, height: 44)
+              Circle().fill(Color.white).frame(width: 6, height: 6)
+              Text(hp.label).font(.caption.weight(.semibold)).foregroundStyle(.white)
+                .padding(.horizontal, 10).padding(.vertical, 5)
+                .background(Color.black.opacity(0.82), in: Capsule())
+                .overlay(Capsule().strokeBorder(Color.orange.opacity(0.7), lineWidth: 1))
+                .offset(y: py > 80 ? -42 : 42)
+            }.position(x: px, y: py).allowsHitTesting(false).transition(.scale.combined(with: .opacity))
+          }
         }.frame(width: width, height: width / ratio)
-          .clipShape(RoundedRectangle(cornerRadius: 21, style: .continuous))
+          .clipShape(RoundedRectangle(cornerRadius: s.hasScreen ? 0 : 18, style: .continuous))
+          .padding(s.hasScreen ? 4 : 0)
           .overlay(
-            RoundedRectangle(cornerRadius: 21, style: .continuous).strokeBorder(
-              .black.opacity(0.24))
+            RoundedRectangle(cornerRadius: s.hasScreen ? 6 : 18, style: .continuous).strokeBorder(
+              s.running || s.mic
+                ? AnyShapeStyle(LinearGradient(colors: s.mic && !s.running ? [.teal, .cyan, .blue] : [.blue, .indigo, .cyan], startPoint: .topLeading, endPoint: .bottomTrailing))
+                : AnyShapeStyle(.black.opacity(0.24)),
+              lineWidth: s.running || s.mic ? 2.5 : 1)
           )
-          .shadow(color: .black.opacity(0.18), radius: 13, y: 6)
+          .shadow(color: (s.running || s.mic ? (s.mic && !s.running ? Color.teal : Color.blue) : Color.black).opacity(s.running || s.mic ? 0.34 : 0.18), radius: s.running || s.mic ? 22 : 13, y: 6)
+          .animation(.easeInOut(duration: 0.25), value: s.running)
+          .animation(.easeInOut(duration: 0.25), value: s.mic)
           .position(x: geo.size.width / 2, y: geo.size.height / 2)
       }
       HStack(spacing: 5) {
@@ -919,8 +1018,9 @@ struct Studio: View {
         nav("circle", "回到桌面", 3)
         nav("rectangle.on.rectangle", "最近任务", 187)
         Divider().frame(height: 14)
-        nav("sun.max", "唤醒手机屏幕", 224)
+        if s.iphone { nav("magnifyingglass","搜索",84) } else {nav("sun.max", "唤醒手机屏幕", 224)}
       }.padding(.horizontal, 6).padding(.vertical, 2).panel(22)
+        .help(s.hasScreen ? "完整画面  \(s.mirror.size[0]) × \(s.mirror.size[1])":"等待连接")
     }.padding(.horizontal, 22).padding(.vertical, 18)
   }
   var resultText: Text {
@@ -994,6 +1094,7 @@ struct Studio: View {
     case "N": return "arrow.up"
     case "P": return "arrow.down"
     case "S": return "arrow.up.and.down"
+    case "O": return "scope"
     default: return "hand.tap"
     }
   }
@@ -1003,13 +1104,26 @@ struct Studio: View {
         Text("操作记录").font(.headline)
         Spacer()
         if s.memoryBusy { Image(systemName: "clock.arrow.circlepath").help("整理历史") }
-        Text("AI 操作 \(s.actionCount) 次").foregroundStyle(subdued).font(.caption)
+        Text("\(s.actionCount) 次").foregroundStyle(subdued).font(.caption)
+        Button{showDetails.toggle()} label:{Image(systemName:"chart.bar.xaxis")}.buttonStyle(.plain).help("显示用量统计")
       }
       if s.history.isEmpty {
         VStack(spacing: 12) {
           Spacer()
-          Image(systemName: "hand.tap").font(.system(size: 26))
-          Text("直接操作左侧手机，或告诉我想做什么").font(.callout)
+          Image(systemName:"waveform.badge.mic").font(.system(size:32,weight:.light))
+            .foregroundStyle(blue).padding(16).background(blue.opacity(0.08),in:Circle())
+          Text("想让手机做点什么？").font(.title3.weight(.semibold)).foregroundStyle(.primary)
+          Text("直接点左边的屏幕，或选一句试试").font(.callout)
+          ForEach(["现在几点了？打开时钟看看","打开日历，看看这周日是几号"],id:\.self){ task in
+            Button {s.input=task} label:{
+              HStack {
+                Image(systemName:task.contains("日历") ? "calendar":"clock")
+                Text(task).lineLimit(1).minimumScaleFactor(0.8)
+                Spacer()
+                Image(systemName:"arrow.down.left").font(.caption)
+              }.padding(11).background(blue.opacity(0.06),in:RoundedRectangle(cornerRadius:12))
+            }.buttonStyle(.plain).foregroundStyle(blue)
+          }
           Spacer()
         }.foregroundStyle(subdued)
       } else {
@@ -1103,6 +1217,8 @@ struct Studio: View {
   var body: some View {
     HStack(spacing: 0) {
       phone.frame(minWidth: 290, idealWidth: 344, maxWidth: 510)
+        .background(blue.opacity(0.045))
+      Divider().opacity(0.45)
       VStack(alignment: .leading, spacing: 14) {
         header
         if !s.setupIssue.isEmpty {
@@ -1139,7 +1255,7 @@ struct Studio: View {
         } else if !expandedResult || s.answer.isEmpty {
           timeline.frame(minHeight: 82, maxHeight: .infinity)
         }
-        if s.lastContext > 0 {
+        if showDetails && s.lastContext > 0 {
           HStack(spacing: 12) {
             Text(String(format: "快轨 %.1fk", Double(s.lastContext) / 1000))
             if s.totalInputs > 0 {
@@ -1158,7 +1274,7 @@ struct Studio: View {
         }
         composer
       }.onChange(of: s.running) { _, active in if active { result.resume() } }
-        .frame(minWidth: 349, idealWidth: 412, maxWidth: .infinity).padding(.trailing, 23).padding(
+        .frame(minWidth: 349, idealWidth: 412, maxWidth: .infinity).padding(.horizontal, 21).padding(
           .vertical, 20)
     }.background(backdrop).frame(minWidth: 738, minHeight: 646)
       .sheet(isPresented: $s.showSettings) {
@@ -1170,6 +1286,12 @@ struct Studio: View {
           }
           ModelSetupCard(s: s, settings: true)
         }.padding(24).frame(width: 430)
+      }
+      .alert("切换到 iPhone 镜像？",isPresented:$confirmMirror){
+        Button("取消",role:.cancel){}
+        Button("切换设备"){s.switchPhone(true)}
+      }message:{
+        Text("切换将停止当前任务。镜像模式需要 macOS 15 或更高版本。只捕获苹果的镜像窗口，执行任务时画面会发给你选择的模型。请自己处理登录、授权和付款。")
       }
       .alert("语音是可选项", isPresented: $s.showVoiceHelp) {
         Button("知道了", role: .cancel) {}

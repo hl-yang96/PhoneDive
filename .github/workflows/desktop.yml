@@ -1,0 +1,43 @@
+name: Portable desktop
+on:
+  push:
+    branches: ['release/doujie-*']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-22.04]
+    runs-on: ${{ matrix.os }}
+    env:
+      PYTHONUTF8: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install . pyinstaller sounddevice
+      - if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y xvfb xauth python3-tk libportaudio2
+          xvfb-run -a python desktop/check_window.py
+      - if: runner.os == 'Windows'
+        run: python desktop/check_window.py
+      - run: python desktop/freeze.py dist
+      - run: python desktop/bundle_adb.py dist/PhoneDive/platform-tools
+      - if: runner.os == 'Windows'
+        run: Compress-Archive -Path dist/PhoneDive -DestinationPath PhoneDive-Windows-x64.zip
+      - if: runner.os == 'Linux'
+        run: tar czf PhoneDive-Linux-x86_64.tar.gz -C dist PhoneDive
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PhoneDive-${{ runner.os }}
+          path: |
+            PhoneDive-*.zip
+            PhoneDive-*.tar.gz
+          if-no-files-found: error
+          compression-level: 0

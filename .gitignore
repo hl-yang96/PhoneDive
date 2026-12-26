@@ -26,3 +26,7 @@ build/
 *.pem
 *.key
 **/trace.json
+
+.gradle/
+android/local.properties
+!android/res/drawable-nodpi/doujie_atlas.png

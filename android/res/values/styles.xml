@@ -1,0 +1,16 @@
+<resources>
+    <color name="paper">#dce8ef</color>
+    <style name="Theme.PhoneDive" parent="android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:fontFamily">sans-serif</item>
+        <item name="android:colorAccent">#172235</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowLightNavigationBar">true</item>
+        <item name="android:statusBarColor">@color/paper</item>
+        <item name="android:navigationBarColor">@color/paper</item>
+        <item name="android:windowBackground">@color/paper</item>
+        <item name="android:windowSplashScreenBackground">@color/paper</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/doujie_mark</item>
+        <item name="android:forceDarkAllowed">false</item>
+        <item name="android:soundEffectsEnabled">false</item>
+    </style>
+</resources>

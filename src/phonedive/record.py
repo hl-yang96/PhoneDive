@@ -4,8 +4,6 @@ import threading
 import time
 from fractions import Fraction
 
-import av
-
 from phonedive.runtime import mask
 
 
@@ -24,6 +22,8 @@ class Recording:
 
     def capture(self):
         try:
+            import av
+
             with av.open(str(self.path), "w") as out:
                 stream = out.add_stream("libx264", rate=15)
                 stream.width, stream.height = self.v.latest()[2].size

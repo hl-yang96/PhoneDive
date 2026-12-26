@@ -47,8 +47,9 @@ class Transcript:
 
 
 class BailianVoice:
-    def __init__(self, *, key=None, meter=None):
+    def __init__(self, *, key=None, meter=None, blocks=None):
         self.meter = meter
+        self.block_source = blocks
         self.key = (key or os.environ.get("DASHSCOPE_API_KEY", "")).strip()
         if not self.key:
             raise RuntimeError("Set DASHSCOPE_API_KEY to enable cloud transcription")
@@ -116,7 +117,7 @@ class BailianVoice:
         start = time.monotonic()
 
         async def upload():
-            blocks = wav_blocks(wav) if wav else mic_blocks(cancel, finish)
+            blocks = wav_blocks(wav) if wav else (self.block_source or mic_blocks)(cancel, finish)
             samples = 0
             try:
                 while not (stop.is_set() or finish.is_set()):

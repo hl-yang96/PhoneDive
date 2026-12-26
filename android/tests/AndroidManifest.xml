@@ -1,0 +1,7 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-sdk android:minSdkVersion="30" android:targetSdkVersion="35"/>
+    <instrumentation android:name="org.phonedive.android.DeviceTests" android:targetPackage="org.phonedive.android" android:label="PhoneDive device tests"/>
+    <instrumentation android:name="org.phonedive.android.AvatarChecks" android:targetPackage="org.phonedive.android" android:label="Avatar render check"/>
+    <instrumentation android:name="org.phonedive.android.DisplayChecks" android:targetPackage="org.phonedive.android" android:label="Secondary display checks"/>
+    <application android:label="PhoneDive tests" />
+</manifest>

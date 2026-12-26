@@ -64,9 +64,11 @@ class Bridge:
     def __init__(self):
         self.device = self.conversation = self.voice = None
         self.mic = False
+        self.iphone = False
         self.stop = asyncio.Event()
         self.keys = {name: setup.existing_key(name) for name in ("deepseek", "openai")}
         self.legacy_key = ""
+        self.session_keys = {}
         self.source, engine, self.selection_origin = setup.initial_selection(bool(self.keys["deepseek"]))
         self.key = self.keys.get(self.source, "")
         self.audio_key = os.environ.pop("DASHSCOPE_API_KEY", "")
@@ -113,7 +115,7 @@ class Bridge:
         self.codex = codex
         # Key files may have been configured while the window stayed open.
         for name in self.keys:
-            self.keys[name] = setup.existing_key(name) or (self.legacy_key if name == "deepseek" else "")
+            self.keys[name] = self.session_keys.get(name) or setup.existing_key(name) or (self.legacy_key if name == "deepseek" else "")
         if self.source in self.keys:
             key = self.keys[self.source]
             if key != self.key:
@@ -250,6 +252,26 @@ class Bridge:
             self.ready = True
             self.status()
             return
+        if kind == "session_key":
+            source = msg.get("source")
+            key = msg.get("key")
+            if (msg.get("consent") is not True or source not in self.keys or not isinstance(key, str)
+                    or not 1 <= len(key.strip()) <= 8192 or not key.strip().isprintable()):
+                return
+            await self.command({"kind":"end"})
+            self.keys[source] = self.session_keys[source] = key.strip()
+            await self.configure_source(source)
+            self.reconfigure.set()
+            return
+        if kind == "platform":
+            target = msg.get("target")
+            if target not in ("android", "iphone") or msg.get("consent") is not True:
+                return
+            self.iphone = target == "iphone"
+            await self.command({"kind": "end"})
+            self.reconfigure.set()
+            self.publish("disconnected", text="正在切换设备")
+            return
         if kind == "refresh_setup":
             self.request_setup_refresh()
             return
@@ -372,8 +394,35 @@ class Bridge:
             transport.close()
             self.stop.set()
 
-    async def connected(self, phone, v):
-        d = Android(phone, v, edge=720 if self.engine == "terra" else None)
+    async def iphone_session(self):
+        from .mirroring import MirrorVideo, MirroredPhone
+        v = MirrorVideo()
+        try:
+            await asyncio.to_thread(v.start)
+            if not self.iphone or self.reconfigure.is_set():
+                return
+            self.device_info = dict(state="connected", connected=True, count=1, selected=True, steps=[])
+            self.status()
+            await self.connected(None, v, override=MirroredPhone(v, edge=720 if self.engine=="terra" else None))
+        except Exception as error:
+            if not self.iphone or self.stop.is_set():
+                return
+            self.publish("disconnected", text="等待 iPhone 镜像")
+            hint = "请在系统设置允许屏幕录制与辅助功能。" if str(error)=="permission" else "保持一个竖屏镜像窗口可见，完成连接后重新检测。"
+            self.device_info = dict(state="mirror", connected=False, count=0, selected=False, steps=[hint])
+            self.status()
+            await asyncio.sleep(1.3)
+        finally:
+            await asyncio.to_thread(v.close)
+
+    async def connected(self, phone, v, override=None):
+        pure_vision = os.environ.get("PHONEDIVE_PURE_VISION") == "1"
+        d = override or Android(
+            phone,
+            v,
+            edge=720 if self.engine == "terra" else None,
+            text_audit=not pure_vision,
+        )
         self.device = d
         if self.direct:
             from .live_direct import Direct
@@ -395,12 +444,12 @@ class Bridge:
         prepare = asyncio.create_task(asyncio.to_thread(d.load))
         seq = -1
         try:
-            self.publish("connected", text="Android", configured=self.configured)
+            self.publish("connected", text="iPhone 镜像" if override else "Android", configured=self.configured)
             if self.mic:
                 self.begin_listening()
             while not self.stop.is_set() and not self.reconfigure.is_set():
                 if v.error:
-                    raise ConnectionError()
+                    raise ConnectionError(str(v.error))
                 if prepare and prepare.done():
                     prepare.result()
                     prepare = None
@@ -442,6 +491,10 @@ class Bridge:
                     await asyncio.sleep(0.04)
                     continue
                 try:
+                    self.reconfigure.clear()
+                    if self.iphone:
+                        await self.iphone_session()
+                        continue
                     self.device_info, serial = await asyncio.to_thread(setup.device_status, os.getenv("PHONEDIVE_SERIAL"))
                     self.status()
                     if not serial:
@@ -454,7 +507,8 @@ class Bridge:
                         self.status()
                         await asyncio.sleep(2)
                         continue
-                    self.reconfigure.clear()
+                    if self.iphone or self.reconfigure.is_set():
+                        continue
                     p = Phone(serial, "")
                     with shared(serial), p.lease():
                         v = Video(
@@ -462,7 +516,8 @@ class Bridge:
                         )
                         await asyncio.to_thread(v.__enter__)
                         try:
-                            await self.connected(p, v)
+                            if not self.iphone and not self.reconfigure.is_set():
+                                await self.connected(p, v)
                         finally:
                             await asyncio.to_thread(v.close)
                 except Exception as exc:  # noqa: BLE001 - isolate device or model failure from the session

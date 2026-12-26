@@ -151,7 +151,7 @@ class TouchTests(unittest.IsolatedAsyncioTestCase):
             await d.refreshed(shot, 0)
         self.assertEqual(v.latest.call_count, 3)
 
-    async def test_back_on_animated_content_rechecks_window_and_anchors(self):
+    async def test_back_rechecks_window_without_requiring_ocr_anchors(self):
         from unittest.mock import AsyncMock
 
         from phonedive.native_android import Android, Observation
@@ -171,9 +171,9 @@ class TouchTests(unittest.IsolatedAsyncioTestCase):
             (labels, labels, "app/page", "B", True),
             (labels, labels, "app/other", "B", False),
             (labels, labels, "app/page", "T 501 442 浏览", False),
-            (labels, labels[:2], "app/page", "B", False),
-            (left, left, "app/page", "B", False),
-            (labels, labels + labels, "app/page", "B", False),
+            (labels, labels[:2], "app/page", "B", True),
+            (left, left, "app/page", "B", True),
+            (labels, labels + labels, "app/page", "B", True),
         ]:
             d = Android(None, None)
             d.capture = AsyncMock(side_effect=[b, c])
@@ -222,7 +222,7 @@ class TouchTests(unittest.IsolatedAsyncioTestCase):
                 await d.act(shot, op, lambda: True, send)
             send.assert_not_called()
 
-    async def test_fixed_control_needs_label_and_stable_page_through_dispatch(self):
+    async def test_fixed_control_uses_local_pixels_through_dispatch(self):
         from unittest.mock import AsyncMock
 
         from phonedive.native_android import Android, Observation
@@ -245,7 +245,7 @@ class TouchTests(unittest.IsolatedAsyncioTestCase):
         for end, labels, expected in [
             (video, rows, True),
             (changed, rows, False),
-            (video, rows[:2], False),
+            (video, rows[:2], True),
         ]:
             d = Android(None, None)
             d.touch = Mock(human=False, gesture=AsyncMock(return_value=True))
@@ -260,7 +260,7 @@ class TouchTests(unittest.IsolatedAsyncioTestCase):
             )
             self.assertEqual(send.called, expected)
 
-    async def test_local_icon_or_title_requires_same_label_page_and_final_pixels(self):
+    async def test_local_icon_ignores_ocr_count_but_rechecks_final_pixels(self):
         from unittest.mock import AsyncMock
 
         from phonedive.native_android import Android, Observation
@@ -283,21 +283,21 @@ class TouchTests(unittest.IsolatedAsyncioTestCase):
         for y, rows, end, window, expected in [
             (490, prior, changed, old.window, True),
             (512, prior, changed, old.window, True),
-            (476, prior, changed, old.window, False),
-            (490, prior[:1], changed, old.window, False),
+            (476, prior, changed, old.window, True),
+            (490, prior[:1], changed, old.window, True),
             (
                 490,
                 prior + [dict(prior[0], bounds=(10, 800, 95, 825))],
                 changed,
                 old.window,
-                False,
+                True,
             ),
             (
                 490,
                 [dict(prior[0], text="替换标题"), *prior[1:]],
                 changed,
                 old.window,
-                False,
+                True,
             ),
             (512, prior, replacement, old.window, False),
             (490, prior, changed, "app/other", False),
@@ -744,10 +744,10 @@ class RowTests(unittest.IsolatedAsyncioTestCase):
         for current, last, expected in [
             (labels, now, True),
             (labels, final, False),
-            (labels[2:], now, False),
-            (labels + [dict(labels[1], bounds=(80, 850, 120, 870))], now, False),
-            ([dict(labels[0], text="新栏目"), *labels[1:]], now, False),
-            (labels[:4], now, False),
+            (labels[2:], now, True),
+            (labels + [dict(labels[1], bounds=(80, 850, 120, 870))], now, True),
+            ([dict(labels[0], text="新栏目"), *labels[1:]], now, True),
+            (labels[:4], now, True),
         ]:
             device = Android(None, None)
             device.touch = Mock(human=False, gesture=AsyncMock(return_value=True))
@@ -760,10 +760,11 @@ class RowTests(unittest.IsolatedAsyncioTestCase):
             if expected:
                 self.assertEqual(send.call_args.kwargs["gesture"]["start"], (172, 1170))
         device.capture = AsyncMock(return_value=cur)
-        device.inspect = Mock(side_effect=Handoff("权限"))
-        with self.assertRaises(Handoff):
-            await device.act(shot, "T 172 1170 图书馆", lambda: True, send)
-        send.assert_not_called()
+        device.inspect = Mock(side_effect=AssertionError("unchanged pixels need no OCR"))
+        send.reset_mock()
+        await device.act(shot, "T 172 1170 图书馆", lambda: True, send)
+        send.assert_called_once()
+        device.inspect.assert_not_called()
 
     async def test_decoder_quiet_period_overlaps_existing_refresh_poll(self):
         from unittest.mock import patch

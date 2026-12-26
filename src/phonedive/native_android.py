@@ -11,9 +11,11 @@ from .agent import PRIVATE_FORM, MetricOverlap, protect, shield_suggestions
 from .app_inventory import inventory
 from .duplex import Frame
 from .motion_guard import skip_control
-from .native_touch import Touch, on_target, point, stable_navigation, static_control
+from .native_touch import Touch, on_target, point
 from .speech_run import image_block, navigation_anchors, private_label
 from .vision import inspect_screen, vision_tool
+from .target_match import match_target, target_moving
+from .action_trace import from_environment
 
 
 class Handoff(Exception):
@@ -148,7 +150,7 @@ def broad_motion(before, after):
 
 def sparse_loading(image):
     """Bounded scheduling hint only. Dense content and real controls win."""
-    from .readiness import placeholders, transient_body
+    from .readiness import lower_sheet_skeleton, placeholders, transient_body
     from .runtime import grid
 
     reduced = grid(image)
@@ -158,6 +160,8 @@ def sparse_loading(image):
         return True
     if transient_body(reduced):
         return True
+    if lower_sheet_skeleton(image, reduced=reduced):
+        return True
     sample = reduced.crop((0, 24, 144, 264))
     # A populated header may sit above a skeleton. Require a light
     # body with no glyphs and a positive bar-pattern match.
@@ -166,7 +170,7 @@ def sparse_loading(image):
         and reduced.crop((5, 89, 139, 251)).getextrema()[0] < 185
     ):
         return False
-    return placeholders(image)
+    return placeholders(image, reduced=reduced)
 
 
 def private_screen():
@@ -182,12 +186,100 @@ def private_screen():
     return image_block(Frame(0, 0, im, ""), [])
 
 
+def parse_loading_budget(raw, default=0.90):
+    """Parse bounded post-action loading wait budget in seconds [0.5, 3.0]."""
+    if not raw or not isinstance(raw, str):
+        return default
+    raw = raw.strip()
+    if not re.fullmatch(r"[0-9]+(?:\.[0-9]{1,3})?", raw):
+        return default
+    val = float(raw)
+    return val if 0.5 <= val <= 3.0 else default
+
+
+def row_change_stats(before, after, thr=24):
+    """Return (global_changed_fraction, changed_rows_fraction) on 72x146 luma thumbnail."""
+    import numpy as np
+
+    if before.size != after.size:
+        return 1.0, 1.0
+    a = np.asarray(thumbnail(before), dtype=np.int16)
+    b = np.asarray(thumbnail(after), dtype=np.int16)
+    chg = np.abs(a - b) >= thr
+    return float(chg.mean()), float((chg.mean(axis=1) > 0.05).mean())
+
+
+def stale_observation_reason(src_frame, cur_frame, *, src_loading=False, cur_loading=None):
+    """Conservative D3 in-flight abort detector shared across desktop and Android.
+
+    Returns (reason, g_chg, rows_frac) where reason is None or one of:
+      - 'window': foreground Activity/window changed (0% FP on r2+r3)
+      - 'loading': transitioned into blank/skeleton loading (0% FP on r2+r3)
+      - 'scene_jump': >=30% pixels and >=55% rows jumped (1.1% FP on T/D/L/S)
+    """
+    if cur_frame is None or src_frame is None:
+        return None, 0.0, 0.0
+    if (
+        src_frame.window
+        and cur_frame.window
+        and cur_frame.window != src_frame.window
+    ):
+        return "window", 0.0, 0.0
+    if cur_frame.seq <= src_frame.seq:
+        return None, 0.0, 0.0
+    if cur_loading is None:
+        cur_loading = sparse_loading(cur_frame.image)
+    if not src_loading and cur_loading:
+        return "loading", 0.0, 0.0
+    g_chg, rows_frac = row_change_stats(src_frame.image, cur_frame.image)
+    if g_chg >= 0.30 and rows_frac >= 0.55:
+        return "scene_jump", round(g_chg, 4), round(rows_frac, 4)
+    return None, round(g_chg, 4), round(rows_frac, 4)
+
+
+def _peek_frame(video):
+    """Read-only frame access without full RGB buffer copy when supported."""
+    if video is None:
+        return None
+    peek = getattr(type(video), "peek", None)
+    return peek(video) if callable(peek) else video.latest()
+
+
+def parse_focus_window(raw):
+    """Extract active foreground window identifier from dumpsys window output.
+
+    Supports Xiaomi HyperOS / Android 15 where mCurrentFocus can transiently
+    or persistently print 'null' while mFocusedApp names the active Activity.
+    """
+    windows = re.findall(rb"mCurrentFocus=Window\{([^}]+)", raw)
+    if len(windows) == 1:
+        return windows[0].decode(errors="replace")
+    if len(windows) > 1:
+        return ""
+    if b"mCurrentFocus=null" in raw and b"isKeyguardShowing=true" not in raw:
+        apps = re.findall(
+            rb"mFocusedApp=ActivityRecord\{([\da-fA-F]+)\s+(u\d+\s+\S+/\S+)",
+            raw,
+        )
+        if len(apps) == 1:
+            return f"{apps[0][0].decode()} {apps[0][1].decode(errors='replace')}"
+    return ""
+
+
 class Android:
-    def __init__(self, phone, video, *, edge=None):
+    def __init__(self, phone, video, *, edge=None, loading_budget=None, touch=None, text_audit=True):
         self.edge = edge
+        self.text_audit = text_audit
+        self.trace = from_environment()
+        self.trace_context = {}
+        if loading_budget is None:
+            loading_budget = parse_loading_budget(
+                os.getenv("PHONEDIVE_LOADING_BUDGET_S")
+            )
+        self.loading_budget = float(loading_budget)
         self.p = phone
         self.v = video
-        self.touch = Touch(video)
+        self.touch = touch if touch is not None else Touch(video)
         self.names = {}
         self.apps = ""
         self.tool = None
@@ -200,6 +292,8 @@ class Android:
     def close(self):
         self.closed = True
         self.touch.interrupt()
+        if self.trace:
+            self.trace.close()
 
     async def effect(self, fresh, operation, *args, started=None):
         """Revoke queued mutations before the worker enters the transport.
@@ -236,9 +330,23 @@ class Android:
             raise
 
     def load(self):
-        self.tool = vision_tool()
+        # Pure-vision mode skips OCR initialization completely across all platforms.
+        self.tool = vision_tool() if self.text_audit else self.read_rows
         self.names = inventory(self.p)
         self.apps = "、".join(sorted(self.names.values()))
+
+    def resolve(self, package):
+        raw = self.p.adb("shell", "cmd", "package", "resolve-activity", "--brief", package)
+        return raw.decode().strip().split("\n")[-1]
+
+    def launch(self, component):
+        return self.p.adb("shell", "am", "start", "-a", "android.intent.action.MAIN",
+                          "-c", "android.intent.category.LAUNCHER", "-f", "0x10200000", "-n", component)
+
+    def input_state(self, window):
+        ime = self.p.adb("shell", "dumpsys", "input_method")
+        hidden = b"mInputShown=true" not in ime
+        return hidden, focused_search(ime, window) if hidden else None
 
     def window(self):
         raw = (
@@ -246,8 +354,7 @@ class Android:
             if self.p._focus_pipe
             else self.p.adb("shell", "dumpsys", "window", "displays")
         )
-        windows = re.findall(rb"mCurrentFocus=Window\{([^}]+)", raw)
-        return windows[0].decode(errors="replace") if len(windows) == 1 else ""
+        return parse_focus_window(raw)
 
     async def capture(self):
         win = await asyncio.to_thread(self.window)
@@ -258,8 +365,11 @@ class Android:
             return None
         return Frame(*frame, win)
 
+    def read_rows(self, frame):
+        return inspect_screen(frame.image, self.tool) if self.text_audit else []
+
     def inspect(self, frame):
-        rows = inspect_screen(frame.image, self.tool)
+        rows = self.read_rows(frame)
         if permission_prompt(rows):
             raise Handoff("手机正在询问权限，请你选择。处理后可直接继续说话。")
         if rows:
@@ -289,7 +399,7 @@ class Android:
     def advanced(self, frame, threshold=0.03):
         if self.v is None:
             return False
-        latest = self.v.latest()
+        latest = _peek_frame(self.v)
         if not latest or latest[0] <= frame.seq or latest[1] <= frame.stamp:
             return False
         return (
@@ -298,7 +408,12 @@ class Android:
         )
 
     async def observe(self):
-        if self.closed or self.touch.human or time.monotonic() < self.human_until or not self.tool:
+        if (
+            self.closed
+            or self.touch.human
+            or time.monotonic() < self.human_until
+            or not self.tool
+        ):
             return
         f = await self.capture()
         if not f:
@@ -306,8 +421,12 @@ class Android:
         deadline, self.loading_until = self.loading_until, 0
         return await self.prepare(f, refresh=True, deadline=deadline)
 
+    async def review_observation(self):
+        """Read the live stream again after actor inference, before final review."""
+        return await self.observe()
+
     def moving_sheet(self, frame):
-        latest = self.v.latest()
+        latest = _peek_frame(self.v)
         return bool(
             latest
             and latest[0] > frame.seq
@@ -341,6 +460,8 @@ class Android:
             "com.android.permissioncontroller",
             "com.miui.securitycenter",
         }:
+            if self.trace:
+                self.trace.record("observation_handoff", frames={"source":f},reason="system_prompt")
             raise Handoff("请在手机上解锁或处理系统提示，然后继续。")
         if (
             self.audit
@@ -348,15 +469,22 @@ class Android:
             and self.audit.frame.seq == f.seq
         ):
             return self.audit
-        rows = await asyncio.to_thread(self.inspect, f)
+        rows = await asyncio.to_thread(self.inspect, f) if self.text_audit else []
         if rows is None:
             return Observation(
-                f, [], self.names.get(package, package), (), private_screen(), True
+                f,
+                [],
+                self.names.get(package, package),
+                (),
+                private_screen(),
+                True,
+                pixels=model_size(f.image.size, self.edge) if self.edge else f.image.size,
             )
         # A replacement can still be mid-transition when its audit finishes.
-        # Only re-sample a second time for broad motion within the original
-        # post-action deadline. Never loop on a video or bypass the new audit.
-        if (refresh and self.advanced(f, 0.12)) or (
+        # Only re-sample a second time within the original post-action
+        # deadline. Never loop on a video or bypass the new audit.
+        refresh_threshold = 0.05 if self.loading_budget > 0.90 else 0.12
+        if (refresh and self.advanced(f, refresh_threshold)) or (
             not refresh
             and not final
             and time.monotonic() < deadline
@@ -373,7 +501,7 @@ class Android:
         anchors = navigation_anchors(f.image, rows)
         # Reduce bytes only on the cloud copy. Keep phone pixels and local checks intact.
         quality = 55 if os.environ.get("PHONEDIVE_LIGHT_JPEG") == "1" else 89
-        pixels = model_size(f.image.size, self.edge) if self.edge else None
+        pixels = model_size(f.image.size, self.edge) if self.edge else f.image.size
         if pixels:
             anchors = tuple((word, *point(pixels, x, y)) for word, x, y in anchors)
         pic = await asyncio.to_thread(
@@ -402,9 +530,42 @@ class Android:
             return
         self.touch.mouse(cmd["phase"], size, point(size, cmd["x"], cmd["y"]))
 
+    async def settle_after_abort(self, initial_frame, budget=0.35):
+        """Briefly wait for a freshly jumped/loading frame to settle before re-sending.
+
+        Hard-capped at `budget` seconds so an animated screen never stalls the loop.
+        """
+        started = time.monotonic()
+        deadline = started + budget
+        prev = initial_frame.image if initial_frame is not None else None
+        prev_seq = initial_frame.seq if initial_frame is not None else -1
+        quiet_streak = 0
+        frames_seen = 0
+        while time.monotonic() < deadline:
+            if self.closed or self.touch.human or time.monotonic() < self.human_until:
+                break
+            await asyncio.sleep(0.04)
+            latest = _peek_frame(self.v)
+            if not latest or latest[0] <= prev_seq:
+                continue
+            frames_seen += 1
+            cur_seq, _, cur_im = latest
+            if prev is not None:
+                g_chg, _ = row_change_stats(prev, cur_im)
+                loading = sparse_loading(cur_im)
+                if not loading and g_chg < 0.05:
+                    quiet_streak += 1
+                    if quiet_streak >= 2:
+                        break
+                else:
+                    quiet_streak = 0
+            prev = cur_im
+            prev_seq = cur_seq
+        return round((time.monotonic() - started) * 1000, 1), frames_seen
+
     async def refreshed(self, shot, dispatched):
         """Sample on the display clock. Speech arriving in between stays queued."""
-        self.loading_until = dispatched + 0.90
+        self.loading_until = dispatched + self.loading_budget
         old = thumbnail(shot.frame.image)
         prev = old
         box, self.tap_region = self.tap_region, None
@@ -412,35 +573,72 @@ class Android:
         previous_crop = local
         # After a changed frame the decoder may go quiet immediately.
         # Schedule the next check from its timestamp, not a second full poll.
-        interval = 0.06
+        interval = 0.04
+        seen_after = set()
+        # Continuous video may repeat the same decoded frame across polls.
+        # Require a real stable pair after motion, not two reads of one frame.
+        continuous = shot.frame.image.info.get("capture_metrics", {}).get("source") == "media_projection"
+        still_since = None
+        reason = "timeout"
         while True:
             now = time.monotonic()
             if now >= dispatched + 0.48 or self.touch.human:
-                return
+                if self.touch.human:
+                    reason = "human"
+                break
             await asyncio.sleep(min(interval, dispatched + 0.48 - now))
-            interval = 0.06
-            frame = self.v.latest()
+            interval = 0.04
+            frame = _peek_frame(self.v)
             if not frame:
                 continue
             current = thumbnail(frame[2])
             now = time.monotonic()
             elapsed = now - dispatched
             movement = screen_delta(prev, current)
-            if screen_delta(old, current) >= 0.03:
+            global_delta = screen_delta(old, current)
+            if frame[0] > shot.frame.seq and frame[1] > dispatched:
+                if continuous and frame[0] in seen_after:
+                    continue
+                seen_after.add(frame[0])
+            elif continuous:
+                continue
+            if continuous:
+                crop = frame[2].crop(box).convert("L") if box else None
+                near_motion = crop is not None and screen_delta(previous_crop, crop) >= 0.015
+                previous_crop = crop
+                if movement >= 0.018 or near_motion or still_since is None:
+                    still_since = frame[1]
+                    prev = current
+                    continue
+                prev = current
+                if frame[1] - still_since < 0.045 or elapsed < 0.15:
+                    continue
+                if global_delta >= 0.03:
+                    reason = "stream_settled"
+                    break
+                if crop is not None and screen_delta(local, crop) >= 0.03:
+                    reason = "region_settled"
+                    break
+                continue
+            if global_delta >= 0.03:
                 if elapsed >= 0.12 and movement < 0.03:
-                    return
+                    reason = "global_settled"
+                    break
                 if frame[0] > shot.frame.seq and dispatched < frame[1] <= now:
                     # Do not mistake a short poll in the middle of an animation
                     # for a settled page. A new frame restarts the quiet period.
                     quiet_at = max(dispatched + 0.12, frame[1] + 0.06)
                     if quiet_at <= now:
-                        return
+                        reason = "global_quiet"
+                        break
                     if quiet_at < min(now + 0.05, dispatched + 0.48):
                         await asyncio.sleep(quiet_at - now)
-                        latest = self.v.latest()
+                        latest = _peek_frame(self.v)
                         if latest and latest[0] == frame[0]:
-                            return
-                        interval = max(0, now + 0.06 - time.monotonic())
+                            reason = "global_quiet_wait"
+                            break
+                        interval = max(0, now + 0.04 - time.monotonic())
+            local_changed = False
             if (
                 local is not None
                 and frame[0] > shot.frame.seq
@@ -448,19 +646,31 @@ class Android:
                 and frame[2].size == shot.frame.image.size
             ):
                 crop = frame[2].crop(box).convert("L")
+                delta_local = screen_delta(local, crop)
                 # Toggles can occupy <1% of the display. Wait for a stable local
                 # change, never use remote animation as evidence of that tap.
                 if (
                     elapsed >= 0.18
                     and movement < 0.01
-                    and screen_delta(local, crop) >= 0.03
+                    and delta_local >= 0.03
                     and screen_delta(previous_crop, crop) < 0.01
                 ):
-                    return
+                    reason = "local_settled"
+                    break
                 previous_crop = crop
             prev = current
+        if self.trace:
+            self.trace.record(
+                "refreshed",
+                **self.trace_context,
+                reason=reason,
+                elapsed_ms=round((time.monotonic() - dispatched) * 1000, 2),
+                frames_after=len(seen_after),
+            )
 
     def check_touch(self, rows, pos):
+        if not self.text_audit:
+            return None
         try:
             protect(rows, f"T {pos[0]} {pos[1]}")
         except MetricOverlap:
@@ -471,8 +681,38 @@ class Android:
             return "需要接管 · 请确认并亲自操作该控件，之后继续说话。"
         return None
 
+    def record_proposal(self, shot, raw, request, **fields):
+        self.trace_context = dict(request=request, **fields)
+        if self.trace:
+            self.trace.record("proposal", raw=raw, frames={"source": shot.frame},
+                              model_image=shot.image, **self.trace_context)
+
     async def act(self, shot, line, fresh, sent):
+        started = time.monotonic()
+        dispatched = {}
+        def receipt(label, **fields):
+            dispatched.update(label=label, **fields)
+            sent(label, **fields)
+        try:
+            result = await self._act(shot, line, fresh, receipt)
+            if not result.startswith("已派发") and not self.last_rejection:
+                self.last_rejection = "dispatch_cancelled" if result == "用户已接手" else "protocol_or_unavailable_target"
+            return result
+        except BaseException as exc:
+            self.last_rejection = "exception_"+type(exc).__name__
+            raise
+        finally:
+            if self.trace:
+                self.trace.record("action_receipt", **self.trace_context, raw=line,
+                    elapsed_ms=round((time.monotonic()-started)*1000,3),
+                    applied=bool(dispatched) and locals().get("result", "").startswith("已派发"),
+                    result=locals().get("result", "exception_or_cancelled"),
+                    rejection=self.last_rejection, detail=self.last_rejection_detail,
+                    dispatch=dispatched)
+
+    async def _act(self, shot, line, fresh, sent):
         self.last_rejection = None
+        self.last_rejection_detail = None
         self.tap_region = None
         permitted = fresh
         generation = self.touch.generation
@@ -490,6 +730,14 @@ class Android:
             return "连接已关闭，未执行。"
         old = shot.frame
         size = old.image.size
+        # A misbehaving model can append several commands after a terminator.
+        # Execute only the first; never describe the discarded commands as sent.
+        first, separator, extra = line.partition(";")
+        if separator and first.split(" ",1)[0] in {"T","D","L","S","N","P","B","H","R","K","A"}:
+            if extra.strip() and self.trace:
+                self.trace.record("protocol_parse", **self.trace_context,
+                                  executed=first, discarded_suffix=extra, reason="first_action_only")
+            line=first.strip()
         if not line or "\n" in line:
             return "格式错误，请只给一个动作"
         op, _, rest = line.partition(" ")
@@ -541,31 +789,25 @@ class Android:
             (l, t, r, b), _ = skip
             pos = ((l + r) // 2, (t + b) // 2)
         elif op == "A":
-            packages = [pkg for pkg, name in self.names.items() if name == rest]
+            query = rest.strip()
+            packages = [pkg for pkg, name in self.names.items() if name == query]
+            if not packages and len(query) >= 2:
+                # Allow unambiguous partial app names (e.g. "携程" -> "携程旅行").
+                packages = [pkg for pkg, name in self.names.items() if query in name]
             if len(packages) != 1:
+                self.last_rejection = "unknown_app"
                 return "启动名称不可用，请查看桌面或用列表原名"
             package = packages[0]
-            raw = await asyncio.to_thread(
-                self.p.adb,
-                "shell",
-                "cmd",
-                "package",
-                "resolve-activity",
-                "--brief",
-                package,
-            )
-            component = raw.decode().strip().split("\n")[-1]
+            resolved_name = self.names[package]
+            component = await asyncio.to_thread(self.resolve, package)
             if not re.fullmatch(re.escape(package) + r"/[.a-zA-Z0-9_$]+", component):
+                self.last_rejection = "resolve_failed"
                 return "系统找不到入口，请从桌面操作"
-            label = "打开 " + rest
+            label = "打开 " + resolved_name
         elif op == "I":
             if not rest or not re.fullmatch(r"[^\r\n\x00]{1,256}", rest):
                 return "输入无效"
-            ime = await asyncio.to_thread(
-                self.p.adb, "shell", "dumpsys", "input_method"
-            )
-            hidden = b"mInputShown=true" not in ime
-            editor = focused_search(ime, old.window) if hidden else None
+            hidden, editor = await asyncio.to_thread(self.input_state, old.window)
             if hidden and not editor:
                 self.last_rejection = "no_editor"
                 return "未确认搜索框焦点，请先点搜索框"
@@ -585,6 +827,9 @@ class Android:
 
         def reject(reason):
             self.last_rejection = reason
+            if self.trace:
+                self.trace.record("preflight_reject", **self.trace_context, reason=reason,
+                                  detail=self.last_rejection_detail, frames={"source":old,"decision":current})
             return stale
 
         if not current:
@@ -593,63 +838,137 @@ class Android:
             return reject("takeover")
         if old.window != current.window:
             return reject("window")
-        target = pos if op in ("T", "D", "L", "K") else None
-        if op in ("A", "H", "R") and not on_target(old, current):
-            # Launch/Home/Recents do not target pixels in the foreground.
-            # Still reject foreground switches, verification and user handoff.
-            if current.seq < old.seq or current.stamp < old.stamp:
-                return reject("sequence")
-            await asyncio.to_thread(self.inspect, current)
+        if current.seq < old.seq or current.stamp < old.stamp:
+            return reject("sequence")
+        # The same pixel policy is used on desktop and Android. Whole-screen
+        # change percentages and OCR anchor fallbacks no longer veto gestures.
+        if pos is not None:
+            deadline = time.monotonic() + .75
+            requested = pos
+            validated_latest = False
+            cached_match = None
+            cached_seq = None
+            nudged_overlay = False
+            while True:
+                previous = None
+                recent = getattr(self.v, "recent", lambda: [])()
+                for entry in reversed(recent if isinstance(recent, (list,tuple)) else []):
+                    if entry[0] < current.seq and 0 < current.stamp-entry[1] < .45:
+                        previous = Frame(entry[0],entry[1],entry[2],entry[2].info.get("native_window",""))
+                        break
+                masks = tuple(old.image.info.get("phonedive_overlays", ())) + tuple(current.image.info.get("phonedive_overlays", ()))
+                loading = sparse_loading(current.image)
+                moving = previous is not None and target_moving(previous.image, current.image, requested)
+                # Fast-path loading/motion frames before running expensive FFT matching.
+                # Re-run target_moving on relocated point only when the target is settled.
+                waiting = moving or loading
+                if waiting and time.monotonic() < deadline:
+                    if self.trace:
+                        self.trace.record("preflight", **self.trace_context,
+                            frames={"source": old, "decision": current, "previous": previous},
+                            requested=requested, match=dict(state="wait", reason="loading_or_moving", elapsed_ms=0.0),
+                            waiting=True, moving=moving, loading=loading, masks=masks,
+                            frame_age_ms=round((time.monotonic()-current.stamp)*1000,3))
+                    seq = current.seq
+                    while time.monotonic() < deadline:
+                        if not fresh(): return reject("takeover")
+                        await asyncio.sleep(.016)
+                        newer = await self.capture()
+                        if newer is None: return reject("no_focus")
+                        if newer.window != old.window: return reject("window")
+                        if newer.seq > seq:
+                            current = newer
+                            break
+                    else:
+                        self.last_rejection_detail = "transition_not_settled"
+                        return reject("visual")
+                    continue
+                if cached_seq == current.seq and cached_match is not None:
+                    match = cached_match
+                else:
+                    match = await asyncio.to_thread(match_target, old.image, current.image, requested, masks=masks)
+                    cached_match, cached_seq = match, current.seq
+                if previous is not None and match.point and match.point != requested:
+                    moving = target_moving(previous.image, current.image, match.point)
+                waiting = moving or loading
+                if self.trace:
+                    self.trace.record("preflight", **self.trace_context,
+                        frames={"source": old, "decision": current, "previous": previous},
+                        requested=requested, match=match.dict(), waiting=waiting,
+                        moving=moving, loading=loading, masks=masks,
+                        frame_age_ms=round((time.monotonic()-current.stamp)*1000,3))
+                if waiting and time.monotonic() < deadline:
+                    seq = current.seq
+                    while time.monotonic() < deadline:
+                        if not fresh(): return reject("takeover")
+                        await asyncio.sleep(.016)
+                        newer = await self.capture()
+                        if newer is None: return reject("no_focus")
+                        if newer.window != old.window: return reject("window")
+                        if newer.seq > seq:
+                            current = newer
+                            break
+                    else:
+                        self.last_rejection_detail = "transition_not_settled"
+                        return reject("visual")
+                    continue
+                if waiting or match.state == "refresh":
+                    if (
+                        not waiting
+                        and match.reason == "own_overlay_at_target"
+                        and not nudged_overlay
+                        and time.monotonic() < deadline
+                    ):
+                        nudge = getattr(self.touch, "nudge_overlay", None)
+                        if nudge is not None and nudge(size, requested):
+                            nudged_overlay = True
+                            seq = current.seq
+                            while time.monotonic() < deadline:
+                                if not fresh():
+                                    return reject("takeover")
+                                await asyncio.sleep(0.03)
+                                newer = await self.capture()
+                                if newer is None:
+                                    return reject("no_focus")
+                                if newer.window != old.window:
+                                    return reject("window")
+                                if newer.seq > seq:
+                                    current = newer
+                                    cached_match = cached_seq = None
+                                    break
+                            else:
+                                self.last_rejection_detail = match.reason
+                                return reject("visual")
+                            continue
+                    self.last_rejection_detail = "transition_not_settled" if waiting else match.reason
+                    return reject("visual")
+                if not validated_latest:
+                    validated_latest = True
+                    latest = await self.capture()
+                    if latest is None: return reject("no_focus")
+                    if latest.window != old.window: return reject("window")
+                    if latest.seq > current.seq:
+                        current=latest
+                        continue
+                pos = match.point
+                if end is not None:
+                    end=(end[0]+pos[0]-requested[0],end[1]+pos[1]-requested[1])
+                    if not (0 <= end[0] < size[0] and 0 <= end[1] < size[1]):
+                        return reject("relocated_swipe_bounds")
+                if self.text_audit and pos != requested:
+                    rows = await asyncio.to_thread(self.inspect,current)
+                    if rows is None: return reject("form")
+                    if reason := self.check_touch(rows,pos): return reason
+                break
+        elif self.text_audit and not on_target(old,current):
+            # Preserve the desktop verification/permission audit. Android's
+            # pixel transport never enters OCR or a tree-read fallback.
+            await asyncio.to_thread(self.inspect,current)
             if (await asyncio.to_thread(self.window)) != current.window:
                 return reject("window")
-        elif op not in ("A", "H", "R") and not on_target(old, current, target):
-            back = op == "B" and not shot.private
-            fixed = op == "T" and static_control(
-                old, current, target, shot.rows, local=True
-            )
-            if (
-                not back
-                and not fixed
-                and (target is None or not skip_control(old, shot.rows))
-            ):
-                return reject("visual")
-            rows = await asyncio.to_thread(self.inspect, current)
-            if rows is None:
-                return reject("form")
-            if back:
-                if not stable_navigation(old, current, shot.rows, rows):
-                    return reject("page")
-            elif fixed:
-                if not stable_navigation(
-                    old, current, shot.rows, rows
-                ) or not static_control(
-                    old, current, target, rows, prior=shot.rows, local=True
-                ):
-                    return reject("page")
-                if reason := self.check_touch(rows, pos):
-                    return reason
-            elif not on_target(old, current, target, prior=shot.rows, rows=rows):
-                return reject("skip")
-            last = await self.capture()
-            if fixed:
-                if (
-                    not last
-                    or not static_control(current, last, target, rows, local=True)
-                    or not static_control(old, last, target, shot.rows, local=True)
-                ):
-                    return reject("recheck")
-            elif not last or not on_target(current, last, target):
-                # Video can continue to paint during OCR. Recheck that the
-                # matching labels are still at their original positions.
-                if not back or not last or last.window != current.window:
-                    return reject("recheck")
-                final_rows = await asyncio.to_thread(self.inspect, last)
-                if not final_rows or not stable_navigation(
-                    old, last, shot.rows, final_rows
-                ):
-                    return reject("recheck")
-                if (await asyncio.to_thread(self.window)) != last.window:
-                    return reject("window")
+        if pos is None and self.trace:
+            self.trace.record("preflight", **self.trace_context, frames={"source":old,"decision":current},
+                              match=dict(state="same",reason="non_coordinate_action"))
         if not fresh() or self.touch.human:
             return reject("takeover")
         if op == "A":
@@ -661,17 +980,7 @@ class Android:
 
             applied = await self.effect(
                 fresh,
-                self.p.adb,
-                "shell",
-                "am",
-                "start",
-                "-a",
-                "android.intent.action.MAIN",
-                "-c",
-                "android.intent.category.LAUNCHER",
-                "-f",
-                "0x10200000",
-                "-n",
+                self.launch,
                 component,
                 started=started,
             )
@@ -681,17 +990,16 @@ class Android:
             if not await self.effect(fresh, self.v.clipboard, rest):
                 return reject("closed" if self.closed else "takeover")
             if hidden:
-                latest = await asyncio.to_thread(
-                    self.p.adb, "shell", "dumpsys", "input_method"
-                )
-                if focused_search(latest, old.window) != editor:
+                _, latest_editor = await asyncio.to_thread(self.input_state, old.window)
+                if latest_editor != editor:
                     return reject("editor")
             current = await self.capture()
             if (
                 not current
                 or not fresh()
                 or self.touch.human
-                or not on_target(old, current)
+                or current.window != old.window
+                or (not hidden and not on_target(old, current))
             ):
                 return reject("paste_target")
             sent(label)
@@ -708,9 +1016,12 @@ class Android:
             )
             if not ok:
                 return "用户已接手"
-            if op == "T":
+            if op == "T" or (op == "S" and old.image.info.get("capture_metrics", {}).get("source") == "media_projection"):
                 x, y = pos
                 dx = max(8, round(min(size) / 12))
                 dy = max(6, round(min(size) / 18))
                 self.tap_region = (x - dx, y - dy, x + dx, y + dy)
-        return "已派发 " + label + "，请依据画面核实结果"
+        coord_note = f" @({pos[0]},{pos[1]})" if op in ("T", "D", "L") and pos is not None else (
+            f" @({pos[0]},{pos[1]})->({end[0]},{end[1]})" if op == "S" and pos is not None and end is not None else ""
+        )
+        return "已派发 " + label + coord_note + "，请依据画面核实结果"

@@ -7,6 +7,29 @@ from phonedive.native_session import Conversation, Journal
 
 
 class NativeSessionTests(unittest.IsolatedAsyncioTestCase):
+    async def test_final_review_uses_live_frame_after_actor_inference(self):
+        old={"type":"image_url","image_url":{"url":"old-before-load"}}
+        fresh={"type":"image_url","image_url":{"url":"new-selected-date-and-price"}}
+        device=SimpleNamespace(review_observation=AsyncMock(return_value=SimpleNamespace(image=fresh)))
+        c=Conversation(device,lambda *a,**k:None,None)
+        c.mem.add("查询还在刷新",old)
+        c.request=AsyncMock(return_value="= 已核对")
+        await c.verify("F")
+        device.review_observation.assert_awaited_once()
+        messages,lane=c.request.call_args.args
+        self.assertEqual(lane,"review")
+        images=[part for m in messages if isinstance(m["content"],list) for part in m["content"] if part.get("type")=="image_url"]
+        self.assertEqual(images[-1],fresh)
+        self.assertIn("最终核对现场画面",messages[-2]["content"][0]["text"])
+        c.request.assert_awaited_once()  # Reuses the existing review request.
+
+    async def test_unavailable_review_frame_is_explicit_not_old_frame_success(self):
+        c=Conversation(SimpleNamespace(review_observation=AsyncMock(return_value=None)),lambda *a,**k:None,None)
+        c.request=AsyncMock(return_value="+ 继续观察")
+        await c.verify("F")
+        messages,_=c.request.call_args.args
+        self.assertIn("未能重新获取当前画面",messages[-2]["content"][0]["text"])
+
     async def test_same_permission_sheet_asks_once_while_transcript_updates(self):
         from phonedive.native_android import Handoff
 
@@ -326,6 +349,38 @@ class NativeSessionTests(unittest.IsolatedAsyncioTestCase):
         c.takeover("返回")
         await c.guidance([], 2, 0)
         self.assertEqual(c.advice, "")
+        await c.close()
+
+    async def test_optional_public_feedback_does_not_expose_private_plan(self):
+        events = []
+        c = Conversation(None, lambda name, **kw: events.append((name, kw)), None, user_feedback=True)
+        c.update("查一下", True)
+        c.request = AsyncMock(return_value="内部下一步\n<user_feedback>已找到版本页面。</user_feedback>")
+        await c.guidance([], c.rev, c.generation)
+        public = [value["text"] for name, value in events if name == "user_feedback"]
+        self.assertEqual(public, ["已找到版本页面。"])
+        self.assertEqual(c.advice, "内部下一步")
+        await c.guidance([], c.rev, c.generation)
+        self.assertEqual(sum(name == "user_feedback" for name, _ in events), 1)
+        c.update("改查别的", True)
+        await c.guidance([], c.rev - 1, c.generation)
+        self.assertEqual(sum(name == "user_feedback" for name, _ in events), 1)
+        await c.guidance([], c.rev, c.generation)
+        self.assertEqual(sum(name == "user_feedback" for name, _ in events), 2)
+        c.pause()
+        await c.guidance([], c.rev, c.generation)
+        self.assertEqual(sum(name == "user_feedback" for name, _ in events), 2)
+        await c.close()
+
+    async def test_public_feedback_disabled_keeps_original_planner_prompt(self):
+        from phonedive.native_session import PLAN_STEP
+        from phonedive.native_memory import message
+
+        c = Conversation(None, lambda *a, **kw: None, None)
+        c.update("查一下", True)
+        c.request = AsyncMock(return_value="下一步")
+        await c.guidance([], c.rev, c.generation)
+        self.assertEqual(c.request.call_args.args[0][-1], message(PLAN_STEP))
         await c.close()
 
     async def test_planner_can_continue_from_unnecessary_question(self):

@@ -7,7 +7,7 @@ from unittest.mock import patch
 
 from PIL import Image
 
-from phonedive.vision import Worker, inspect_screen
+from phonedive.vision import Worker, VisionStartupResourceError, inspect_screen
 
 
 @unittest.skipUnless(os.name == "posix", "Vision worker uses Unix pipes")
@@ -55,6 +55,74 @@ for path in sys.stdin:
         with self.assertRaises(ValueError):
             self.worker.audit(str(self.tool), "wrong", (1, 4))
         self.assertIsNone(self.worker.proc)
+
+
+class CompatibilityWarmTest(unittest.TestCase):
+    def test_only_explicit_native_compatibility_exit_restarts_once(self):
+        for exit_code, recover in ((75, True), (1, False)):
+            with self.subTest(exit_code=exit_code), tempfile.TemporaryDirectory() as tmp:
+                tool = Path(tmp) / "vision-v2"
+                tool.write_text("""#!/usr/bin/env python3
+import json,sys
+n=0
+for path in sys.stdin:
+    n+=1
+    if sys.argv[1]=='--pipe' and n==2:sys.exit(EXIT_CODE)
+    print(json.dumps(dict(width=576,height=1280,items=['visible'])),flush=True)
+""".replace("EXIT_CODE", str(exit_code)))
+                tool.chmod(0o700)
+                worker = Worker()
+                try:
+                    if not recover:
+                        with self.assertRaises(OSError):
+                            worker.warm(str(tool))
+                        self.assertFalse(worker.compatible)
+                        continue
+                    worker.warm(str(tool))
+                    proc = worker.proc
+                    self.assertEqual(proc.args[1], "--pipe-revision2")
+                    self.assertEqual(worker.audit(str(tool), "actual", (576,1280)), ["visible"])
+                    worker.warm(str(tool))
+                    self.assertIs(worker.proc, proc)
+                finally:
+                    worker.close()
+
+    def test_nil_error_rebuild_is_bounded_and_startup_only(self):
+        for failures in (2, 3):
+            with self.subTest(failures=failures), tempfile.TemporaryDirectory() as tmp:
+                tool = Path(tmp) / "vision-v2"
+                counter = Path(tmp) / "count"
+                tool.write_text("""#!/usr/bin/env python3
+import json,pathlib,sys
+counter=pathlib.Path(COUNTER)
+compat=sys.argv[1]=='--pipe-revision2'
+if compat:
+    n=int(counter.read_text())+1 if counter.exists() else 1
+    counter.write_text(str(n))
+k=0
+for path in sys.stdin:
+    k+=1
+    if not compat and k==2:sys.exit(75)
+    if compat and n<=FAILURES:sys.exit(76)
+    if path.strip()=='runtime_nil':sys.exit(76)
+    print(json.dumps(dict(width=576,height=1280,items=['visible'])),flush=True)
+""".replace("COUNTER", repr(str(counter))).replace("FAILURES", str(failures)))
+                tool.chmod(0o700)
+                worker = Worker()
+                try:
+                    if failures == 3:
+                        with self.assertRaises(VisionStartupResourceError):
+                            worker.warm(str(tool))
+                        self.assertEqual(counter.read_text(), "3")
+                    else:
+                        worker.warm(str(tool))
+                        self.assertEqual(counter.read_text(), "3")
+                        with self.assertRaises(VisionStartupResourceError):
+                            worker.audit(str(tool), "runtime_nil", (576,1280))
+                        self.assertIsNone(worker.proc)
+                        self.assertEqual(counter.read_text(), "3")
+                finally:
+                    worker.close()
 
 
 class LocalBitmapTest(unittest.TestCase):
