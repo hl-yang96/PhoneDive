@@ -33,5 +33,5 @@ chaquopy {
             install 'python-socks[asyncio]>=2.4,<3'
         }
     }
-    sourceSets { main { srcDirs = ['../src', 'python'] } }
+    sourceSets { main { srcDirs = ['../src', 'python']; include '**/*.py'; exclude '**/__pycache__/**', '**/.ruff_cache/**', '**/*.egg-info/**' } }
 }
