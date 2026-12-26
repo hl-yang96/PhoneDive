@@ -111,6 +111,21 @@ class StandbyTests(unittest.IsolatedAsyncioTestCase):
         self.assertNotEqual(concise_reply(old,request="帮我看看航班现在几点出发"),"现在是凌晨 3:02。")
         self.assertIn("不确定",concise_reply("不确定现在是3:02。",request="现在几点？"))
 
+    def test_compact_timer_status_preserves_both_answers(self):
+        first = "打开时钟，先切到秒表，再切到计时器页面，别启动计时。"
+        follow = "再去看一下秒表有没有在走，然后回到时钟页面，告诉我现在几点。"
+        for answer in ("已在时钟应用打开秒表，再切到计时器页面；现在停在计时器页，显示 00h 00m 00s，计时没有启动。",
+                       "已打开时钟，依次切到秒表和计时器页面，未启动计时。",
+                       "已按要求先切到秒表，再停在计时器页面，未启动计时。"):
+            self.assertEqual(concise_reply(answer, request=first), "计时器打开啦，还没开始。")
+        self.assertEqual(concise_reply("秒表没在走，显示停在00:00，按钮还是播放键。现在已回到时钟页面，时间是凌晨3:16（星期日，12月27日）。", request=follow),
+                         "秒表没在走，现在是凌晨3:16。")
+        self.assertEqual(concise_reply("秒表没在走，当前停在00:00.00；时钟显示凌晨3:17。", request=follow),
+                         "秒表没在走，现在是凌晨3:17。")
+        for answer in ("未能切到计时器页面，未启动计时。", "停在计时器页面，显示 00:00。", "停在计时器页面，显示 03:00，未启动计时。"):
+            self.assertNotIn("打开啦", concise_reply(answer, request=first))
+        self.assertIn("无法", concise_reply("无法确认秒表状态。现在是凌晨3:16。", request=follow))
+
     def test_brief_answer_preserves_conditions_and_does_not_claim_success(self):
         self.assertEqual(concise_reply("没能选好日期。"), "没能选好日期。")
         long = "需要确认日期。" + "这是一段详细说明。" * 12 + "你想哪天走？"

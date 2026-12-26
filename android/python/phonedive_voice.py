@@ -24,6 +24,28 @@ END = re.compile(
 CONTROL_PREFIX = re.compile(r"^(?:你|你好|豆|豆包|豆姐|多宝|拜|再|关|退|挂|结|好|好了|好啦|好的|先这|先|请|结束语音|关闭语音|退出语音)[，。！ ]*$")
 
 
+def _spoken_clock_result(plain, request):
+    """Drop redundant dial numbers only when the response states the status explicitly."""
+    if not re.search(r"计时器|秒表", request):
+        return ""
+    if re.search(r"可能|好像|不确定|无法|失败|未能|未成功|不在|并未|不曾|没有切|错|并非|不是|不能|但|不过|不支持|未完成|没能|风险|需要|未确认|不清楚", plain):
+        return ""
+    if re.search(r"闹钟|提醒|日期|星期|航班|时区|几秒|几分|多长|多久|读数|显示什么|数值", request):
+        return ""
+    # A zero dial alone is not evidence that a timer was left untouched.
+    if "计时器" in request and re.search(r"(?:切换?到|停在|进入|打开|回到)(?:了)?(?:秒表(?:页(?:面)?)?[和、与])?计时器", plain):
+        if re.search(r"(?:计时(?:器)?(?:还)?(?:没有|没|未|尚未)(?:启动|开始)|(?:没有|没|未|尚未)(?:启动|开始)(?:计时|倒计时))", plain):
+            remainder = re.sub(r"(?:0{1,2}h *0{1,2}m *0{1,2}s|00:00(?::00)?(?:[.]00)?)", "", plain)
+            if not re.search(r"\d|重置|暂停|停止|已启动|已开始|正在|运行中|还在|未切|没切|未打开|未设置|没打开|未操作|没操作|没有打开|误触|未进入|别的|不在|离开", remainder):
+                return "计时器打开啦，还没开始。"
+    if "秒表" in request and re.search(r"几[点时]", request):
+        stopped = re.search(r"秒表(?:现在|当前|还)?(?:没有在走|没在走|未运行|没有运行|没在运行|未启动|未开始|没开始|是停止的|没有计时|没有在运行)", plain)
+        times = re.findall(r"(?:时钟显示|时间是|当前时间|现在时间|现在是|屏幕显示|当前显示|现在)[为是：: ]*((?:凌晨|早上|上午|中午|下午|晚上)? *[0-2]?\d[:：][0-5]\d(?: *[AaPp][Mm])?)", plain)
+        if stopped and len(times) == 1 and not re.search(r"重置|暂停|启动了|在运行中|已开始|正在", plain):
+            return "秒表没在走，现在是" + times[0].strip() + "。"
+    return ""
+
+
 def concise_reply(text, question=False, request=""):
     """Keep the full answer on screen. Read only complete, verified phrases."""
     plain = speech_text(text)
@@ -35,9 +57,12 @@ def concise_reply(text, question=False, request=""):
         return ask or (plain if len(plain)<=38 else "有个细节需要你确认，看一下屏幕吧。")
     if not sentences:
         return ""
+    compact = _spoken_clock_result(plain, request)
+    if compact:
+        return compact
     # Only condense a simple request for the current time when the answer
     # explicitly identifies the current time. Never infer it from a timetable.
-    if re.search(r"(?:现在|当前|此刻)(?:是)?几[点时]",request) and not re.search(r"航班|车次|出发|到达|闹钟|提醒|日期|星期|天气|时区|伦敦|纽约",request):
+    if re.search(r"(?:现在|当前|此刻)(?:是)?几[点时]",request) and not re.search(r"航班|车次|出发|到达|闹钟|提醒|日期|星期|天气|时区|伦敦|纽约|有没有|是否|能不能|多少|在走|运行|停了|状态",request):
         found=re.findall(r"(?:当前时间|现在时间|现在是|屏幕显示|当前显示|现在)[为是：: ]*((?:凌晨|早上|上午|中午|下午|晚上)? *[0-2]?\d[:：][0-5]\d(?: *[AaPp][Mm])?)",plain)
         if len(found)==1 and not re.search(r"可能|不确定|无法|错误|好像|没能|未能|不能|并非|不是",plain):
             return "现在是"+found[0].strip()+"。"

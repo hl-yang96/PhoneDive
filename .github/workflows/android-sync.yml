@@ -1,0 +1,27 @@
+name: Android source parity
+on:
+  push:
+    branches: [main, 'release/doujie-*']
+    paths: ['src/phonedive/**', 'android/**', 'tools/sync_android.py', 'tools/secondary_display.py', '.github/workflows/android-sync.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: PhoneDive
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: hl-yang96/open-doubao-phonedive
+          ref: main
+          path: open-doubao-phonedive
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Check the Android distribution against this source revision
+        run: python PhoneDive/tools/sync_android.py
