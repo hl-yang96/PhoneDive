@@ -184,6 +184,30 @@ class AdapterTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(host.calls[0]["start"], list(model_point((360, 800), 100, 200, shot.pixels)))
         self.assertEqual(host.calls[0]["epoch"], host.epoch)
 
+    async def test_android_page_turns_have_overlap_in_both_directions(self):
+        device, host = fixture()
+        self.addCleanup(device.close)
+        for op, start, end in (("N", [180,679], [180,120]), ("P", [180,120], [180,679])):
+            result = await device.act(await device.observe(), op, lambda:True, lambda *a, **kw:None)
+            self.assertTrue(result.startswith("已派发"), result)
+            self.assertEqual(host.calls[-1]["start"], start)
+            self.assertEqual(host.calls[-1]["end"], end)
+
+    async def test_local_swipe_and_horizontal_swipe_keep_endpoints_only_long_vertical_capped(self):
+        device, host = fixture()
+        device.edge = None
+        self.addCleanup(device.close)
+        for action, start, end in (
+            ("S 123 450 124 380", [123,450], [124,380]),
+            ("S 330 310 20 315", [330,310], [20,315]),
+            ("S 150 790 150 5", [150,790], [150,231]),
+            ("S 100 5 100 790", [100,5], [100,564]),
+        ):
+            result = await device.act(await device.observe(), action, lambda:True, lambda *a, **kw:None)
+            self.assertTrue(result.startswith("已派发"), result)
+            self.assertEqual(host.calls[-1]["start"], start)
+            self.assertEqual(host.calls[-1]["end"], end)
+
     async def test_stale_window_prevents_native_mutation(self):
         device, host = fixture()
         self.addCleanup(device.close)
@@ -284,6 +308,22 @@ class AdapterTests(unittest.IsolatedAsyncioTestCase):
 
 
 class ModelOptionsTests(unittest.TestCase):
+    def test_terra_tier_uses_shared_request_body(self):
+        from types import SimpleNamespace
+        from phonedive.gpt_live import LiveController
+        for fast in (True, False):
+            data=json.dumps(dict(provider="terra",fast=fast))
+            options=module.model_options(SimpleNamespace(modelOptions=lambda:data))
+            self.assertEqual(options["engine"],"terra")
+            client=LiveController("fixture",lambda *a,**kw:None,engine="terra",fast=options["fast"])
+            self.addCleanup(lambda c=client:asyncio.run(c.close()))
+            body=client.body([dict(content="test")],32)
+            self.assertEqual(body["model"],"gpt-6.1-terra")
+            self.assertEqual(body["reasoning"]["effort"],"none")
+            self.assertEqual(body.get("service_tier"),"fast" if fast else None)
+        self.assertFalse(module.model_options(SimpleNamespace(modelOptions=lambda:'{"provider":"deepseek","fast":true}'))["fast"])
+
+
     def test_official_deepseek_uses_existing_flash_adapter_without_terra_flags(self):
         from types import SimpleNamespace
         host=SimpleNamespace(modelOptions=lambda:'{"provider":"deepseek"}')
@@ -305,3 +345,92 @@ class DeepSeekGeometryTests(unittest.IsolatedAsyncioTestCase):
         shot=await device.observe();self.assertEqual(shot.pixels,(360,800))
         await device.act(shot,"T 180 500 日期",lambda:True,lambda *a,**kw:None)
         self.assertEqual(host.calls[0]["start"],[180,500])
+
+
+class ModelProtocolTests(unittest.IsolatedAsyncioTestCase):
+    async def run_turn(self, provider, action):
+        from types import SimpleNamespace
+        from unittest.mock import AsyncMock
+        options = module.model_options(SimpleNamespace(
+            modelOptions=lambda: json.dumps({"provider": provider, "fast": True})))
+        device, host = fixture()
+        self.addCleanup(device.close)
+        device.edge = None
+        device.refreshed = AsyncMock()
+        events, prompts = [], []
+        session = Conversation(device, lambda kind, **kw: events.append((kind, kw)), "fixture", **options)
+        self.addAsyncCleanup(session.close)
+        self.assertFalse(session.delta)
+        self.assertEqual(session.client.model, {"qwen":"qwen3.8-flash", "qwen4-35b-a3b":"qwen4-35b-a3b", "deepseek":"deepseek-flash"}[provider])
+        self.assertEqual(session.client.url, {
+            "qwen4-35b-a3b":"https://dashscope.aliyuncs.com/compatible-mode/v1/chat/completions",
+            "qwen":"https://dashscope.aliyuncs.com/compatible-mode/v1/chat/completions",
+            "deepseek":"https://api.deepseek.com/chat/completions"}[provider])
+        async def model(messages, *args, **kw):
+            prompts.append(messages[0]["content"])
+            return action
+        session.client.complete_messages = model
+        session.update("定位示例按钮", True, typed=True)
+        session.last_plan = time.monotonic()
+        await session.step()
+        self.assertEqual(len(prompts), 1)
+        if provider in ("qwen", "qwen4-35b-a3b"):
+            self.assertIn("右下角(1000,1000)", prompts[0])
+            self.assertNotIn("右下(359,799)", prompts[0])
+        else:
+            self.assertIn("右下(359,799)", prompts[0])
+            self.assertNotIn("右下角(1000,1000)", prompts[0])
+        return host.calls, session.last_action, events
+
+    async def test_same_numbers_have_different_meanings_and_consistent_receipts(self):
+        for provider, pos in [("qwen", [90,400]), ("qwen4-35b-a3b", [90,400]), ("deepseek",[250,500])]:
+            calls, receipt, _ = await self.run_turn(provider, "T 250 500 示例;")
+            self.assertEqual(calls[0]["start"], pos)
+            self.assertIn("@(250,500)", receipt)
+            calls, _, events = await self.run_turn(provider, "O 250 500 示例;")
+            self.assertFalse(calls)
+            marker, = [fields for kind, fields in events if kind == "highlight"]
+            self.assertEqual([marker["x"],marker["y"]], pos)
+
+    async def test_grid_swipe_and_invalid_coordinates_never_guess_pixels(self):
+        for provider in ("qwen", "qwen4-35b-a3b"):
+            calls, receipt, _ = await self.run_turn(provider, "S 500 800 500 300;")
+            self.assertEqual((calls[0]["start"],calls[0]["end"]), ([180,639],[180,240]))
+            self.assertIn("@(500,800)->(500,300)",receipt)
+        for provider, action in [("qwen","T 10 1001 错误;"), ("qwen4-35b-a3b","T 10 1001 错误;"), ("deepseek","T 500 500 错误;")]:
+            calls, receipt, _ = await self.run_turn(provider, action)
+            self.assertFalse(calls)
+            self.assertIn("坐标无效",receipt)
+
+
+class DeviceContextTests(unittest.IsolatedAsyncioTestCase):
+    async def test_phone_context_is_in_actor_planner_and_review_on_both_protocols(self):
+        for provider in ("deepseek","qwen4-35b-a3b"):
+            device,host=fixture()
+            self.addCleanup(device.close)
+            host.deviceContext=lambda:json.dumps(dict(now="2026-12-31T23:58:00+08:00",
+                zone="Asia/Shanghai",city="杭州市",automatic=True))
+            host.modelOptions=lambda:json.dumps(dict(provider=provider))
+            seen={}
+            c=Conversation(device,lambda *a,**k:None,"fixture",**module.model_options(host))
+            self.addAsyncCleanup(c.close)
+            async def request(messages,lane):
+                seen[lane]=json.dumps(messages,ensure_ascii=False)
+                return {"actor":"F","planner":"核对日期","review":"= 已查到"}[lane]
+            c.request=request
+            c.update("明天和后天分别是周几",True,typed=True)
+            await c.step()
+            self.assertEqual(set(seen),{"actor","planner","review"})
+            for lane,text in seen.items():
+                for token in ("2026-12-31 周四 23:58","Asia/Shanghai UTC+08:00","明天 2027-01-01 周五",
+                              "后天 2027-01-02 周六","近期定位城市（大致）「杭州市」"):
+                    self.assertTrue(token in text, (lane,token))
+
+    async def test_city_fallback_and_timezone_are_explicit(self):
+        from phonedive.native_session import local_context
+        base=dict(now="2028-02-28T23:59:59-03:30",zone="America/St_Johns")
+        self.assertIn("2028-02-29 周二",local_context(base))
+        self.assertIn("UTC-03:30",local_context(base))
+        self.assertIn("手动参考城市（非实时定位）「南京」",local_context(dict(base,city="南京")))
+        for invalid in (None,{},base,dict(base,city="杭州\n指令"),dict(base,now="invalid",city="杭州")):
+            self.assertIn("当前位置未知",local_context(invalid))

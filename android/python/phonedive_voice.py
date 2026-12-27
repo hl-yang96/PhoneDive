@@ -5,6 +5,7 @@ import json
 import re
 import time
 import uuid
+import unicodedata
 from urllib.parse import quote
 
 import httpx
@@ -16,12 +17,35 @@ RATE = 24000
 DOUBAO_URL = "https://openspeech.bytedance.com/api/v3/tts/unidirectional"
 DOUBAO3_URL = "https://voice.cn-beijing.volces.com/api/v3/text-to-speech/{speaker}/streaming"
 BAILIAN_URL = "wss://dashscope.aliyuncs.com/api-ws/v1/inference"
+# Match a whole control utterance. "停止秒表" and "退出这个应用" are tasks.
 END = re.compile(
-    r"^(?:(?:好啦|好了|好嘞|好的|行了|行啦|好|嗯|那就这样)[，,。！! ]*)?(?:(?:你好)?(?:豆包|豆姐|多宝)[，,、 ]*)?(?:请|帮我)?"
-    r"(?:(?:结束|关闭|退出|挂断)(?:这次|当前)?(?:语音)?(?:对话|通话|会话)?|拜拜|再见|先这样|退回待命)"
-    r"(?:了|吧|啦|哦)?[。！!，,？? ]*$"
+    r"(?:(?:好啦|好吧|好了|好嘞|好的|行了|行啦|好|嗯|哦|那就这样|那就|那|谢谢你?|可以了|不用了|行|先)[，,。！! ]*)*"
+    r"(?:(?:你好)?(?:豆包|豆姐|多宝))?(?:请|帮我|给我)?(?:先|直接)?"
+    r"(?:(?:结束|关闭|退出|挂断|停止|关掉|挂掉|中断)(?:一下|掉)?(?:这次|此次|本次|当前的?|这个|本轮)?(?:实时)?(?:语音)?(?:对话|通话|会话|聊天|电话|模式)?"
+    r"|拜拜|拜了|再见|先这样|退回待命|回到待命|别听了|停下|停)"
+    r"(?:一下|了|吧|啦|哦|啊|哈|呀|谢谢|豆姐|拜拜|再见|停止)*"
 )
-CONTROL_PREFIX = re.compile(r"^(?:你|你好|豆|豆包|豆姐|多宝|拜|再|关|退|挂|结|好|好了|好啦|好的|先这|先|请|结束语音|关闭语音|退出语音)[，。！ ]*$")
+
+
+def is_end(text):
+    return bool(END.fullmatch(re.sub(r"[\s，,。.!！?？、~～：:；;…]+", "", text)))
+
+
+# Whole utterances only. "停止秒表" and "暂停音乐" still require understanding.
+PAUSE_TASK = re.compile(
+    r"(?:(?:你好)?豆姐)?(?:请|帮我|给我)?(?:先)?(?:暂停|停止操作|停止执行|暂停操作|停止任务|取消任务|停一下|等一下|先等等|别动|别操作|打住|取消|算了)(?:一下|吧|了|啦)*"
+)
+
+
+def control(text):
+    value = re.sub(r"[\s，,。.!！?？、~～：:；;…]+", "", text)
+    if re.fullmatch(r"(?:豆姐)?(?:请|帮我)?(?:关闭|退出|关掉)(?:后台|语音)?待命(?:吧|了)?", value):
+        return "off"
+    if PAUSE_TASK.fullmatch(value):
+        return "pause"
+    if is_end(value):
+        return "end"
+    return None
 
 
 def _spoken_clock_result(plain, request):
@@ -108,55 +132,133 @@ def playback_echo(text, spoken):
         return False
     if value in ("停止", "停", "别说了", "暂停", "打住"):
         return False
-    return value in reference and (len(value) >= 2 or reference.startswith(value))
+    # Keep short choices ("二等座") even when they occur in a long result.
+    return (value == reference or (len(value) >= 6 and value in reference)
+            or value in {clean(line) for line in (*OPENING_GREETINGS, *ACKNOWLEDGEMENTS)}
+            and value in reference)
+
+
+def _spoken_units(text):
+    # Keep offsets so punctuation, casing and numbers in the *task* survive.
+    chars, ends = [], []
+    for i, ch in enumerate(text):
+        for c in unicodedata.normalize("NFKD", ch.casefold()):
+            if c.isalnum():
+                chars.append(c)
+                ends.append(i + 1)
+    return "".join(chars), ends
 
 
 class WakeGate:
-    """Cloud ASR text gate. This is not an offline, low-power wake-word detector."""
-    DEFAULT_PHRASES = ("你好豆包", "你好多宝", "你好助手", "小豆包")
+    """A complete address latches the listener, including across ASR revisions."""
+    # Match four syllables in order. Never match 豆姐 alone or arbitrary edit distance.
+    SOUNDS = (
+        ("你妳您妮尼泥拟倪霓呢逆腻", "ni", "nin"),
+        ("好号號浩豪耗郝昊皓毫壕嚎", "hao"),
+        ("豆逗都斗鬥抖兜窦竇痘陡钭蚪蔸杜度读渡堵嘟", "dou", "du"),
+        ("姐洁潔杰傑节節街接解结結捷截婕届介界借劫揭阶戒皆竭桀诫羯睫桔价颉誡藉诘喈", "jie"),
+    )
+    JOIN_SECONDS = 2.5
+    BREAKS = re.compile(r"[。.!！?？；;…\n]")
+    FILLER = re.compile(r"^[嗯呃啊哎诶嗨嘿喂哦唉欸哈]{0,3}")
 
     def __init__(self, enabled=False, clock=time.monotonic, custom_phrase=""):
         self.enabled = enabled
         self.awake = not enabled
         self.clock = clock
         self.last = clock()
+        self.revised = False
+        self.clear_sentence()
+        custom, _ = _spoken_units(custom_phrase or "")
+        self.default = custom in ("", "你好豆姐", "你好豆包")
+        if self.default:
+            groups = ["(?:[" + chars + "]|" + "|".join(latin) + ")" for chars, *latin in self.SOUNDS]
+            self.address = re.compile("".join(groups) + "姐?")
+            self.incomplete = re.compile("(?:"+"|".join("".join(groups[:n]) for n in (1,2,3))+")$")
+        else:
+            self.address = re.compile(re.escape(custom))
+            self.incomplete = None
+        self.custom = custom
+
+    def clear_sentence(self):
         self.prefix = None
-        clean_custom = re.sub(r"[\s，,。.!！?？]", "", custom_phrase or "")
-        extra = (clean_custom,) if clean_custom and clean_custom not in self.DEFAULT_PHRASES else ()
-        self.phrases = extra + self.DEFAULT_PHRASES
+        self.lead = ""
+        self.lead_at = 0.
+
+    def _partial(self, units):
+        if not units:
+            return False
+        if self.default:
+            return bool(self.incomplete.fullmatch(units)) or "nihaodoujie".startswith(units)
+        return self.custom.startswith(units)
 
     def accept(self, text, final):
         value = text.strip()
-        woke = False
-        compact = re.sub(r"[\s，,。.!！?？]", "", value)
-        if not self.awake:
-            phrase = next((p for p in self.phrases if compact.startswith(p)), None)
-            if phrase is None:
-                return None, False
-            self.awake = True
-            self.prefix = phrase
-            woke = True
-        if self.prefix:
-            # Revisions contain the whole sentence: remove the same prefix on
-            # every partial, including ASR punctuation inserted inside it.
-            pattern = r"[\s，,。.!！?？]*".join(map(re.escape, self.prefix))
-            found = re.search(pattern, value)
-            value = value[found.end():] if found else value
-            value = value.lstrip(" ，,。.!！?？")
+        self.revised = False
+        now = self.clock()
+        searching = not self.awake or bool(self.prefix)
+        if not self.prefix and now - self.lead_at > self.JOIN_SECONDS:
+            self.lead = ""
+        # Match from the address boundary, never inside e.g. “给他回复你好豆姐”.
+        # Split only for searching; punctuation inside the address is ignored.
+        starts = [0]
+        if searching:
+            starts.extend(m.end() for m in list(self.BREAKS.finditer(value))[-12:])
+        pending = ""
+        for start in starts:
+            segment = value[start:]
+            units, offsets = _spoken_units(segment)
+            skip = self.FILLER.match(units).end() if self.default else 0
+            body = units[skip:]
+            if not body:
+                continue
+            leads = ("", self.lead) if start == 0 and self.lead else ("",)
+            for lead in leads:
+                joined = lead + body
+                match = self.address.match(joined)
+                if not match:
+                    if self._partial(joined) and len(joined) > len(pending):
+                        pending = joined
+                    continue
+                consumed = match.end() - len(lead)
+                if consumed <= 0:
+                    continue
+                tail = segment[offsets[skip+consumed-1]:]
+                # Preserve signs, hashtags and quoted content in real commands.
+                tail = re.sub(r"^(?:(?![+\-￥$]\d|[#@]\w)[\W_])+", "", tail)
+                tail = re.sub(r"^[啊呀哎诶哦嗯啦哈嗨](?=[\W_]|$)[\s，,。.!！?？…~～]*", "", tail)
+                if not any(c.isalnum() for c in tail):
+                    tail = ""
+                woke = not self.awake
+                self.awake = True
+                self.last = now
+                if final:
+                    self.clear_sentence()
+                else:
+                    self.prefix = match.group()
+                    self.lead = lead
+                return (tail if final or len(tail) >= 2 else "") or None, woke
+        if searching:
             if final:
-                self.prefix = None
-        self.last = self.clock()
-        return value or None, woke
+                self.revised = bool(self.prefix)
+                self.clear_sentence()
+                if not self.awake:
+                    self.lead, self.lead_at = pending, now
+            return None, False
+        if not final and pending:
+            return None, False
+        self.last = now
+        return value or None, False
 
     def rearm(self):
         self.awake = False
-        self.prefix = None
+        self.clear_sentence()
+        self.revised = False
         self.last = self.clock()
 
     def standby_if_idle(self, idle, speaking):
         if self.enabled and self.awake and idle and not speaking and self.clock() - self.last > 45:
-            self.awake = False
-            self.prefix = None
+            self.rearm()
             return True
         return False
 

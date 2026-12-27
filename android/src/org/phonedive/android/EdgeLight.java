@@ -45,6 +45,12 @@ final class EdgeLight extends View {
         }
     }
 
+    void clearGuide() {
+        guideUntil=0;
+        if(mode==3){active=false;mode=0;}
+        invalidate();
+    }
+
     void pulseGuide(long durationMs) {
         guideUntil = SystemClock.elapsedRealtime() + durationMs;
         mode = 3;

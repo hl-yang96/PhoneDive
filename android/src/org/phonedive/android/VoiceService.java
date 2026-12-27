@@ -15,12 +15,21 @@ public final class VoiceService extends Service {
     private static volatile VoiceService instance;
     private final Handler main=new Handler(Looper.getMainLooper());
     private final ArrayBlockingQueue<byte[]> audio=new ArrayBlockingQueue<>(128);
-    private volatile boolean sessionOn,capturing,standby;
+    private volatile boolean sessionOn,capturing,standby,keepStandby;
     private AudioRecord recorder;
     private AcousticEchoCanceler echo;
     private Thread reader;
     public static boolean active(){VoiceService s=instance;return s!=null && s.sessionOn;}
     public static boolean standbyRequested(){VoiceService s=instance;return s!=null && s.standby;}
+    static boolean standbyEnabled(){VoiceService s=instance;return s!=null && s.sessionOn && s.keepStandby;}
+    static void enableStandby(){VoiceService s=instance;if(s!=null && s.sessionOn)s.keepStandby=true;}
+    static void returnToStandby(){
+        VoiceService s=instance;
+        if(s==null || !s.keepStandby || !s.sessionOn)return;
+        s.standby=true;
+        s.audio.clear();
+        modeChanged(true);
+    }
     static void modeChanged(boolean waiting){
         VoiceService s=instance;
         if(s!=null)s.main.post(()->{
@@ -33,10 +42,10 @@ public final class VoiceService extends Service {
     private Notification notification(){
         PendingIntent open=PendingIntent.getActivity(this,0,new Intent(this,MainActivity.class),PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT);
         PendingIntent stop=PendingIntent.getService(this,1,new Intent(this,VoiceService.class).setAction("stop"),PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT);
-        String phrase=getSharedPreferences("settings",0).getString("wakePhrase","你好豆包");
+        String phrase=getSharedPreferences("settings",0).getString("wakePhrase","你好豆姐");
         return new Notification.Builder(this,"voice").setSmallIcon(R.drawable.ic_notification)
-            .setContentTitle(standby?"豆姐正在待命 · 说「"+phrase+"」":"豆姐正在听")
-            .setContentText("百炼云端识别中 · 点此返回应用").setContentIntent(open).setOngoing(true)
+            .setContentTitle(standby?"豆姐正在待命 · 说「"+phrase+"」":"豆姐正在接收语音任务")
+            .setContentText(keepStandby?"百炼云端识别 · 浮窗停止键会返回待命":"百炼云端识别中 · 点此返回应用").setContentIntent(open).setOngoing(true)
             .setOnlyAlertOnce(true)
             .addAction(new Notification.Action.Builder(null,"关闭麦克风",stop).build()).build();
     }
@@ -54,17 +63,20 @@ public final class VoiceService extends Service {
         if(sessionOn)return START_NOT_STICKY;
         try {
             if(Vault.load(this,"asr").isEmpty())throw new Exception("请先配置百炼语音 API Key");
-            getSystemService(NotificationManager.class).createNotificationChannel(new NotificationChannel("voice","实时语音",NotificationManager.IMPORTANCE_LOW));
-            standby=intent!=null && "standby".equals(intent.getAction());
+            getSystemService(NotificationManager.class).createNotificationChannel(new NotificationChannel("voice","语音输入",NotificationManager.IMPORTANCE_LOW));
+            keepStandby=standby=intent!=null && "standby".equals(intent.getAction());
             startForeground(101,notification());
             int size=AudioRecord.getMinBufferSize(16000,AudioFormat.CHANNEL_IN_MONO,AudioFormat.ENCODING_PCM_16BIT);
             if(size<0)throw new Exception("麦克风暂时不可用");
             recorder=new AudioRecord(MediaRecorder.AudioSource.VOICE_COMMUNICATION,16000,AudioFormat.CHANNEL_IN_MONO,AudioFormat.ENCODING_PCM_16BIT,Math.max(size,5120));
             if(recorder.getState()!=AudioRecord.STATE_INITIALIZED)throw new Exception("麦克风初始化失败");
             if(AcousticEchoCanceler.isAvailable()){echo=AcousticEchoCanceler.create(recorder.getAudioSessionId());if(echo!=null)echo.setEnabled(true);}
+            if(!Runner.running && PhoneService.instance!=null && !"question".equals(Runner.answerKind))PhoneService.instance.runner.clearTurn();
             sessionOn=true;Runner.listening=true;Runner.voiceReady=false;Runner.wakeStandby=standby;Runner.speechNotice="";
             reader=new Thread(this::read,"PhoneDive-microphone");reader.start();
-            Runner.publish("正在连接实时语音…");
+            // Buffer from the tap, including the recognizer handshake.
+            setCapture(true);if(!sessionOn)return START_NOT_STICKY;
+            Runner.publish("正在连接语音输入…");
             if(PhoneService.instance==null)throw new Exception("请启用无障碍服务");
             PhoneService.instance.overlay(true);
             PhoneService.instance.runner.beginVoice();
@@ -95,6 +107,7 @@ public final class VoiceService extends Service {
         }
     }
     private void closeAudio(){
+        if(!sessionOn && recorder==null)return;
         RuntimeStats.event(this,"microphone_closed",null);
         sessionOn=false;capturing=false;Runner.listening=false;Runner.voiceReady=false;Runner.wakeStandby=false;Runner.audioLevel=0;Runner.audioAt=0;
         if(recorder!=null){try{recorder.stop();}catch(Exception ignored){}}
@@ -106,8 +119,8 @@ public final class VoiceService extends Service {
     private void finish(boolean stopTask){
         closeAudio();
         PhoneService phone=PhoneService.instance;
-        if(phone!=null){phone.runner.endVoice();if(stopTask)phone.runner.stop("语音对话已结束");}
+        if(phone!=null){phone.runner.endVoice();if(stopTask)phone.runner.stop("已停止语音任务");}
         stopForeground(STOP_FOREGROUND_REMOVE);stopSelf();
     }
-    @Override public void onDestroy(){closeAudio();if(instance==this)instance=null;PhoneService phone=PhoneService.instance;if(phone!=null)phone.runner.endVoice();super.onDestroy();}
+    @Override public void onDestroy(){boolean wasOn=sessionOn;closeAudio();if(instance==this)instance=null;PhoneService phone=PhoneService.instance;if(wasOn && phone!=null)phone.runner.endVoice();super.onDestroy();}
 }

@@ -62,7 +62,7 @@ public final class VoiceReplay extends Instrumentation {
                 JSONObject row=new JSONObject(json);
                 String kind=row.getString("kind");
                 if(kind.equals("answer")||kind.equals("question"))replies++;
-                if(kind.equals("asr"))prompts++;
+                if(kind.equals("asr") && row.optBoolean("final"))prompts++;
                 if(Arrays.asList("answer","question","asr","listening","error","dispatch","wake","speech_status","speaking").contains(kind))
                     stamp(kind+" "+row.optString("text")+" "+row.optString("standby")+row.optString("on"));
             }catch(Exception ignored){}
@@ -129,16 +129,16 @@ public final class VoiceReplay extends Instrumentation {
             engine.callAttr("start_voice");
             await(()->Runner.voiceReady,18,"ASR connection");
             Thread.sleep(1250);h.play("wake");
-            await(()->!Runner.wakeStandby && h.finished==1,12,"wake + reply");
+            await(()->!Runner.wakeStandby,12,"wake without greeting");
             Thread.sleep(1250);h.play("clock");
-            await(()->h.replies==1 && h.finished==2,35,"first answer");
+            await(()->h.replies==1 && h.finished==1,35,"first answer");
             Thread.sleep(1200);h.play("again");
-            await(()->h.replies==2 && h.finished==3,35,"followup");
+            await(()->h.replies==2 && h.finished==2,35,"followup");
             Thread.sleep(1200);h.play("bye");
             await(()->Runner.wakeStandby,10,"return to standby");
             Thread.sleep(1800);
-            if(h.replies!=2||h.prompts!=2||h.finished!=3)throw new AssertionError("unexpected user turn or speech");
-            result="PASS wake, 2 turns, 3 PCM streams, goodbye";
+            if(h.replies!=2||h.prompts!=2||h.finished!=2)throw new AssertionError("unexpected user turn or speech");
+            result="PASS wake, 2 turns, 2 PCM streams, goodbye";
         }catch(Throwable e){
             result="FAIL "+(e instanceof AssertionError?e.getMessage():e.getClass().getSimpleName());
         }finally{

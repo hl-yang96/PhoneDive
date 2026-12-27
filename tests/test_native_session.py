@@ -328,7 +328,7 @@ class NativeSessionTests(unittest.IsolatedAsyncioTestCase):
         bridge.conversation = c
         c.mem.add("before")
         with (
-            patch("phonedive.native_session.Flash", return_value=AsyncMock()) as create,
+            patch("phonedive.bailian.Flash", return_value=AsyncMock()) as create,
             patch("phonedive.native_bridge.emit"),
         ):
             await bridge.command({"kind": "setup", "key": "unit-test"})

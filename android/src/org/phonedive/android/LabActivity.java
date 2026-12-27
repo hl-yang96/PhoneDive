@@ -51,6 +51,28 @@ public final class LabActivity extends Activity {
                 finally{runOnUiThread(()->{probing=false;frameProbe.setEnabled(true);});}
             },"PhoneDive-frame-probe").start();
         });content.addView(frameProbe);
+        Button timing=new Button(this);timing.setSoundEffectsEnabled(false);timing.setText("查看最近任务耗时");
+        timing.setOnClickListener(v->{
+            timing.setEnabled(false);
+            new Thread(()->{
+                String report;
+                try{
+                    if(!com.chaquo.python.Python.isStarted())com.chaquo.python.Python.start(new com.chaquo.python.android.AndroidPlatform(getApplicationContext()));
+                    report=com.chaquo.python.Python.getInstance().getModule("phonedive_diagnostics")
+                        .callAttr("timing_summary",getFilesDir().getAbsolutePath(),android.os.SystemClock.elapsedRealtime()).toString();
+                }catch(Exception ignored){report="暂时无法读取耗时记录";}
+                String detail=report;
+                runOnUiThread(()->{
+                    timing.setEnabled(true);
+                    if(isFinishing() || isDestroyed())return;
+                    TextView body=new TextView(this);body.setText(detail);body.setTextSize(14);
+                    body.setTextIsSelectable(true);body.setPadding(42,30,42,30);body.setLineSpacing(6,1);
+                    ScrollView log=new ScrollView(this);log.addView(body);
+                    new android.app.AlertDialog.Builder(this).setTitle("本机耗时").setView(log)
+                        .setPositiveButton("关闭",null).show();
+                });
+            },"PhoneDive-local-timings").start();
+        });content.addView(timing);
         EditText input = new EditText(this); editor=input; input.setHint("测试中文输入"); input.setContentDescription("测试中文输入"); content.addView(input);
         TextView result = new TextView(this); result.setText("等待核对"); result.setTextSize(20);
         Button confirm = new Button(this); confirm.setText("核对文字"); confirm.setOnClickListener(v->{ entered=input.getText().toString(); clicked=true; result.setText("已核对："+entered); }); content.addView(confirm);

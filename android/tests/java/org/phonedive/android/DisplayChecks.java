@@ -11,6 +11,55 @@ import android.os.Bundle;
 public final class DisplayChecks extends Instrumentation {
     private Bundle options;
     @Override public void onCreate(Bundle args){super.onCreate(args);options=args;start();}
+    // Uses a real secondary Clock on an emulator. No network, microphone or gestures on display 0.
+    static void preview(PhoneService service,Bundle options,long token)throws Exception{
+        NativeHost host=new NativeHost(service);
+        host.selectDisplay(true,token);
+        String win=host.window();
+        if(!android.os.Build.MODEL.contains("sdk_gphone") || !win.contains("com.google.android.deskclock"))
+            throw new AssertionError("Clock emulator fixture only");
+        SharedPreferences prefs=service.getSharedPreferences("settings",0);
+        boolean old=prefs.getBoolean("backgroundExecution",false);
+        try{
+            prefs.edit().putBoolean("backgroundExecution",true).commit();
+            Runner.heard="看看现在几点，再打开秒表";
+            Runner.running=true;
+            Runner.publish("正在查看时钟");
+            Intent main=new Intent(service,MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            service.startActivity(main);
+            Thread.sleep(1100);
+            for(int i=0;i<30;i++){
+                if(i==11){
+                    service.startActivity(new Intent(android.provider.Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+                    Thread.sleep(950);
+                    if(PhoneService.mainVisible)throw new AssertionError("main did not pause");
+                }
+                if(i==19){
+                    service.startActivity(main);Thread.sleep(850);
+                    Runner.publish("正在核对结果");
+                }
+                NativeHost.FramePacket packet=host.captureFrame();
+                if(!new org.json.JSONObject(packet.metadata).optString("source").startsWith("secondary-") || packet.pixels==null)
+                    throw new AssertionError("not a secondary frame");
+                if(!Runner.running || !host.window().contains("com.google.android.deskclock"))
+                    throw new AssertionError("interrupted or wrong display");
+                if(i>=11 && i<19 && service.preview.take()!=null)throw new AssertionError("retained hidden frame");
+                if(i==14 && options.containsKey("tap")){
+                    String[] pos=options.getString("tap").split(",");
+                    org.json.JSONObject req=new org.json.JSONObject().put("window",host.window()).put("epoch",0)
+                        .put("size",new org.json.JSONArray("[576,1280]"))
+                        .put("start",new org.json.JSONArray().put(Integer.parseInt(pos[0])).put(Integer.parseInt(pos[1])));
+                    if(!new org.json.JSONObject(host.gesture(req.toString(),token)).optBoolean("applied"))
+                        throw new AssertionError("secondary action failed");
+                }
+                if(i==25 && !PhoneService.mainVisible)throw new AssertionError("main did not resume");
+                Thread.sleep(440);
+            }
+        }finally{
+            prefs.edit().putBoolean("backgroundExecution",old).commit();
+            Runner.running=false;Runner.heard="";service.preview.bind(null);service.secondaryActive=false;
+        }
+    }
     private void inspect() throws Exception {
         for(int i=0;PhoneService.instance==null && i<100;i++)Thread.sleep(100);
         PhoneService service=PhoneService.instance;

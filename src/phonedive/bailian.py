@@ -14,16 +14,19 @@ import httpx
 from .duplex import parse
 
 DEEPSEEK = "deepseek-flash"
+QWEN38 = "qwen3.8-flash"
+QWEN4_35B = "qwen4-35b-a3b"
+# Preserve the original Android preference for 3.8 across upgrades.
+NATIVE_QWEN = {"qwen": QWEN38, QWEN4_35B: QWEN4_35B}
 MODELS = {
     "qwen3.5-flash",
     "qwen3.6-flash",
     "qwen3.7-flash",
-    "qwen3.8-flash",
+    *NATIVE_QWEN.values(),
     "qwen3.7-plus",
     "qwen3.6-35b-a3b",
     "qwen3.5-35b-a3b",
     "qwen3.8-27b",
-    "qwen4-35b-a3b",
 }
 
 
@@ -93,6 +96,17 @@ def command(raw, size):
     result = cmd + ("|" + note if note else "")
     parse(result)
     return result + ";"
+
+
+def native_flash(model, key, event):
+    # No cross-provider fallback. Each model uses only its own credential.
+    if model == DEEPSEEK:
+        base = "https://api.deepseek.com"
+    elif model in NATIVE_QWEN.values():
+        base = "https://dashscope.aliyuncs.com"
+    else:
+        raise KeyError(model)
+    return Flash(base, key, model, event)
 
 
 class Flash:

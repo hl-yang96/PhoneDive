@@ -30,7 +30,7 @@ def contents(root):
         rel = Path(line)
         if not (
             line in {"LICENSE", ".gitattributes", ".gitignore", "tools/sync_android.py", "tools/secondary_display.py", "android/docs/background.zh-CN.md", "android/res/drawable-nodpi/doujie_atlas.png",
-                     "android/build.gradle", "android/settings.gradle", "android/gradlew",
+                     "android/build.gradle", "android/gradle.properties", "android/settings.gradle", "android/gradlew",
                      "android/gradlew.bat", "android/build.py", "android/AndroidManifest.xml",
                      "android/README.zh-CN.md", "android/docs/shared-engine.zh-CN.md", "android/tests/AndroidManifest.xml"}
             or (line.startswith("src/phonedive/") and rel.suffix in {".py", ".html", ".swift"})

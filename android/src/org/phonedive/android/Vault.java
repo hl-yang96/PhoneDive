@@ -37,6 +37,23 @@ final class Vault {
             throw new IllegalStateException("保存失败");
     }
 
+    static final String QWEN4_35B="qwen4-35b-a3b";
+    static String modelSlot(String provider) {
+        switch(provider){
+            case QWEN4_35B:
+            case "qwen": return "qwen";
+            case "deepseek": return "deepseek";
+            case "terra": return "key";
+            default: throw new IllegalArgumentException("Unknown model");
+        }
+    }
+    static String modelKey(Context context, String provider) throws Exception {
+        String slot=modelSlot(provider);
+        String value=load(context,slot);
+        // Both services are on Bailian. Never send this key to another provider.
+        return value.isEmpty() && "qwen".equals(slot) ? load(context,"asr") : value;
+    }
+
     static String load(Context context) throws Exception {return load(context,"key");}
     static String load(Context context, String slot) throws Exception {
         String value = context.getSharedPreferences("vault", 0).getString(slot, "");

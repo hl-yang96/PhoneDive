@@ -19,15 +19,16 @@ final class AssistantOrb extends View {
     }
 
     private static Bitmap sheet;
-    private static final int[] CELLS={0,3,4,5,1,6,7};
-    private static final String[] LABELS={"豆姐，点按通话，长按逗她","待命中","在听","操作中","说话中","等你确认","完成了"};
+    // The same drooling tile is used with the mic off and while waiting for a wake word.
+    private static final int[] CELLS={8,8,4,5,1,6,7};
+    private static final String[] LABELS={"豆姐大睡中，点按语音输入","豆姐大睡中，语音待命","在听","操作中","说话中","等你确认","完成了"};
     private final Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG|Paint.FILTER_BITMAP_FLAG);
     private final Rect source=new Rect();
     private final RectF bounds=new RectF();
     private final Path star=new Path();
     private final boolean hero;
     private final long birth=SystemClock.uptimeMillis();
-    private long sillyUntil;
+    private long snoreUntil;
     private Mood previous;
     private float volume;
     AssistantOrb(Context context){this(context,false);}
@@ -38,18 +39,17 @@ final class AssistantOrb extends View {
         star.moveTo(0,-1);star.quadTo(0,0,.82f,0);star.quadTo(0,0,0,1);
         star.quadTo(0,0,-.82f,0);star.quadTo(0,0,0,-1);
     }
-    void joke(){
-        if(current()==Mood.READY || current()==Mood.DONE){
-            sillyUntil=SystemClock.uptimeMillis()+1950;invalidate();
+    void snore(){
+        if(sleeping(current())){
+            snoreUntil=SystemClock.uptimeMillis()+1950;invalidate();
         }
     }
     private void glint(Canvas c,float x,float y,float radius,int color){
         c.save();c.translate(x,y);c.scale(radius,radius);paint.setColor(color);c.drawPath(star,paint);c.restore();
     }
-    static int cell(Mood m,float volume,boolean joke,boolean blink){
-        if(joke && (m==Mood.READY||m==Mood.DONE))return 8;
+    static boolean sleeping(Mood m){return m==Mood.READY || m==Mood.SLEEP;}
+    static int cell(Mood m,float volume){
         if(m==Mood.TALK)return volume<.085f?0:volume<.44f?1:2;
-        if(m==Mood.READY && blink)return 3;
         return CELLS[m.ordinal()];
     }
     @Override protected void onDraw(Canvas c){
@@ -58,14 +58,15 @@ final class AssistantOrb extends View {
         long now=SystemClock.elapsedRealtime(),clock=SystemClock.uptimeMillis();
         float t=(clock-birth)*.001f;
         if(previous!=m){
-            previous=m;sillyUntil=0;volume=0;
+            previous=m;snoreUntil=0;volume=0;
             if(hero)setContentDescription(LABELS[m.ordinal()]);
         }
         float level=m==Mood.TALK && now-Runner.outputAt<250?Runner.outputLevel:
             m==Mood.LISTEN && now-Runner.audioAt<200?Runner.audioLevel:0;
         volume+=(Math.min(1,level*2.4f)-volume)*.53f;
-        int tile=cell(m,volume,clock<sillyUntil,t%5.4f>5.23f);
-        float bob=(float)Math.sin(t*(m==Mood.SLEEP?1.5:2.55));
+        int tile=cell(m,volume);
+        boolean asleep=sleeping(m), snoring=asleep && clock<snoreUntil;
+        float bob=(float)Math.sin(t*(asleep?1.5:2.55));
         float k=Math.min(getWidth(),getHeight())/240f;
         c.save();c.translate(getWidth()*.5f,getHeight()*.5f);c.scale(k,k);c.translate(-120,-120);
         if(hero){
@@ -93,13 +94,18 @@ final class AssistantOrb extends View {
             paint.setColor(0xff8df9dd);paint.setStyle(Paint.Style.STROKE);paint.setStrokeWidth(3);
             paint.setAlpha((int)(255*(1-phase)));c.drawCircle(124,192,3+10*phase,paint);
             paint.setStyle(Paint.Style.FILL);paint.setAlpha(255);
-        }else if(m==Mood.SLEEP){
-            paint.setColor(0xff544b85);paint.setFakeBoldText(true);paint.setTextSize(23);c.drawText("z",190,58+bob*4,paint);
-            paint.setTextSize(17);c.drawText("z",203,38+bob*4,paint);
+        }else if(asleep){
+            paint.setColor(0xff544b85);
+            paint.setFakeBoldText(true);
+            paint.setTextSize(snoring?31:24);
+            c.drawText("z",187,56+bob*4,paint);
+            paint.setTextSize(snoring?24:18);
+            c.drawText("z",202,37+bob*4,paint);
+            if(snoring){paint.setTextSize(16);c.drawText("z",217,20+bob*3,paint);}
         }else if(hero || m==Mood.DONE){
             glint(c,27,60,11+bob*3,0xff766aca);glint(c,209,38,9-bob*3,0xff298f89);
         }
         c.restore();
-        if(isShown())postInvalidateDelayed(m==Mood.SLEEP?160:m==Mood.READY?68:42);
+        if(isShown())postInvalidateDelayed(asleep?120:42);
     }
 }

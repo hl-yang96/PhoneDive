@@ -24,7 +24,7 @@ final class TaskDisplay {
         Display chosen=null;
         for(Display d:service.getSystemService(DisplayManager.class).getDisplays()){
             if(d.getDisplayId()<=0 || !d.isValid() || d.getState()!=Display.STATE_ON)continue;
-            if(!"scrcpy".equals(d.getName()) && !"PhoneDive Workspace".equals(d.getName()))continue;
+            if(!"scrcpy".equals(d.getName()) && !LocalWorkspace.owns(d))continue;
             if(chosen!=null)throw new IllegalStateException("请只保留一块助手副屏");
             chosen=d;
         }

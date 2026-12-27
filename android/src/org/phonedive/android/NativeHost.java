@@ -19,6 +19,7 @@ public class NativeHost {
         return service.onMain(()->{
             service.runner.check(token);
             TaskDisplay target=background?new TaskDisplay(service,TaskDisplay.available(service)):null;
+            service.preview.bind(target);
             secondary=target;
             service.secondaryActive=target!=null;
             expectedEditor="";
@@ -27,6 +28,9 @@ public class NativeHost {
         });
     }
 
+    public boolean backgroundExecution(){
+        return service.getSharedPreferences("settings",0).getBoolean("backgroundExecution",false);
+    }
     public boolean displayAlive(){
         TaskDisplay target=secondary;
         if(target==null)return false;
@@ -36,14 +40,20 @@ public class NativeHost {
     NativeHost(PhoneService service) { this.service=service; }
     public void event(String json,long token) {service.runner.event(json,token);}
 
+    public String deviceContext() throws Exception {return DeviceContext.snapshot(service);}
     public String modelOptions() throws Exception {
-        JSONObject options=new JSONObject().put("provider",service.getSharedPreferences("settings",0).getString("modelProvider","terra"));JSONObject stats=new JSONObject(options.toString());if(options.optString("provider").equals("deepseek"))stats.put("thinking",false);RuntimeStats.event(service,"model_config",stats);return options.toString();
+        android.content.SharedPreferences prefs=service.getSharedPreferences("settings",0);
+        String provider=prefs.getString("modelProvider","terra");
+        boolean fast="terra".equals(provider) && prefs.getBoolean("terraFast",false);
+        JSONObject options=new JSONObject().put("provider",provider).put("fast",fast);
+        RuntimeStats.event(service,"model_config",new JSONObject(options.toString()).put("thinking",false));
+        return options.toString();
     }
     public String voiceOptions() throws Exception {
         android.content.SharedPreferences p=service.getSharedPreferences("settings",0);
         return new JSONObject()
             .put("wake",VoiceService.standbyRequested())
-            .put("wakePhrase",p.getString("wakePhrase","你好豆包"))
+            .put("wakePhrase",p.getString("wakePhrase","你好豆姐"))
             .put("speakMilestones",p.getBoolean("speakMilestones",false))
             .put("provider",p.getString("ttsProvider","doubao"))
             .put("model",p.getString("ttsModel","seed-tts-2.0"))
@@ -110,12 +120,15 @@ public class NativeHost {
             int longest=Math.max(bitmap.getWidth(),bitmap.getHeight());
             android.graphics.Bitmap scaled=longest>1280?android.graphics.Bitmap.createScaledBitmap(bitmap,
                 Math.max(1,Math.round(bitmap.getWidth()*1280f/longest)),Math.max(1,Math.round(bitmap.getHeight()*1280f/longest)),true):bitmap;
+            int frameWidth=scaled.getWidth(),frameHeight=scaled.getHeight();
             byte[] pixels;
             try {
                 if(jpeg){ByteArrayOutputStream image=new ByteArrayOutputStream();scaled.compress(android.graphics.Bitmap.CompressFormat.JPEG,92,image);pixels=image.toByteArray();}
                 else {java.nio.ByteBuffer buffer=java.nio.ByteBuffer.allocate(scaled.getByteCount());scaled.copyPixelsToBuffer(buffer);pixels=buffer.array();}
             }
             finally {if(scaled!=bitmap)scaled.recycle();}
+            if(display!=null && !jpeg && PhoneService.mainVisible)
+                service.preview.offer(display,frameWidth,frameHeight,screen.capturedAt,pixels);
             RuntimeStats.event(service,"capture",new JSONObject().put("elapsed_ms",android.os.SystemClock.elapsedRealtime()-start)
                 .put("source",screen.source).put("capture_id",screen.captureId).put("age_ms",android.os.SystemClock.elapsedRealtime()-screen.capturedAt).put("encode_ms",android.os.SystemClock.elapsedRealtime()-encode).put("nodes",0).put("tree_ms",0).put("screenshot_ms",screen.screenshotMs));
             JSONObject data=new JSONObject().put("window",owner)

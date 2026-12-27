@@ -5,7 +5,7 @@ import os
 import re
 import threading
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from .agent import PRIVATE_FORM, MetricOverlap, protect, shield_suggestions
 from .app_inventory import inventory
@@ -32,6 +32,17 @@ class Observation:
     private: bool = False
     wide_rows: tuple = ()
     pixels: tuple | None = None
+
+    def normalized(self):
+        # Do not mutate the cached frame: another session may use image pixels.
+        if self.pixels is None:
+            return self
+        anchors = tuple((name, *grid_point(self.pixels, (x, y))) for name, x, y in self.anchors)
+        return replace(self, anchors=anchors, pixels=None)
+
+
+def grid_point(size, pos):
+    return tuple(round(v * 1000 / max(1, n - 1)) for v, n in zip(pos, size))
 
 
 def model_size(size, edge):
@@ -774,6 +785,14 @@ class Android:
                 pos = model_point(size, int(parts[0]), int(parts[1]), pixels)
                 if op == "S":
                     end = model_point(size, int(parts[2]), int(parts[3]), pixels)
+                    if hasattr(self.touch, "page_bounds"):
+                        bottom, top = self.touch.page_bounds
+                        dy = end[1] - pos[1]
+                        dx = end[0] - pos[0]
+                        limit = round((size[1] - 1) * (bottom - top) / 1000)
+                        if abs(dy) > max(limit, abs(dx)):
+                            scale = limit / abs(dy)
+                            end = pos[0] + round(dx * scale), pos[1] + round(dy * scale)
                 else:
                     label = (
                         {"T": "点击", "L": "长按", "D": "双击"}[op]
@@ -812,7 +831,10 @@ class Android:
                 self.last_rejection = "no_editor"
                 return "未确认搜索框焦点，请先点搜索框"
         elif op in ("N", "P"):
-            pos, end = point(size, 500, 747), point(size, 500, 264)
+            # A transport may have different release physics; resolve its page
+            # bounds before target checks, diagnostics and the on-screen indicator.
+            bottom, top = getattr(self.touch, "page_bounds", (747, 264))
+            pos, end = point(size, 500, bottom), point(size, 500, top)
             if op == "P":
                 pos, end = end, pos
         elif op not in ("H", "B", "R"):
@@ -1021,6 +1043,15 @@ class Android:
                 dx = max(8, round(min(size) / 12))
                 dy = max(6, round(min(size) / 18))
                 self.tap_region = (x - dx, y - dy, x + dx, y + dy)
+        # Receipts are shown to the next actor. Convert only after dispatch,
+        # including any relocation or shortening of the original gesture.
+        if getattr(shot, "pixels", None) is None and op in ("T", "D", "L", "S"):
+            def receipt_point(actual, offset):
+                original = int(parts[offset]), int(parts[offset + 1])
+                return original if point(size, *original) == actual else grid_point(size, actual)
+            pos = receipt_point(pos, 0)
+            if end is not None:
+                end = receipt_point(end, 2)
         coord_note = f" @({pos[0]},{pos[1]})" if op in ("T", "D", "L") and pos is not None else (
             f" @({pos[0]},{pos[1]})->({end[0]},{end[1]})" if op == "S" and pos is not None and end is not None else ""
         )

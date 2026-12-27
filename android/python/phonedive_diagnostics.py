@@ -98,3 +98,135 @@ def frame_rate_probe(host, destination, duration=8):
         definition="Actual on-device NativeVideo RGB delivery. Frame age uses system capture callback timestamp; excludes compositor latency before callback and model inference.",samples=samples)
     with open(str(destination),"w",encoding="utf8") as f:json.dump(report,f,ensure_ascii=False,indent=2)
     return json.dumps({k:v for k,v in report.items() if k!="samples"})
+
+
+def model_probe(key, fast, provider="terra"):
+    """User-triggered synthetic voice turn. No microphone, screenshot or dispatch."""
+    import asyncio
+    import time
+    from phonedive.gpt_live import LiveController, VISION
+    from phonedive.bailian import native_flash, DEEPSEEK, NATIVE_QWEN
+    from phonedive_dialog import failure_reason, NOTICES
+
+    async def test():
+        result = {}
+        def usage(kind, **fields):
+            if kind in ("openai_usage", "flash_usage"):
+                result.update(fields)
+        model = {"deepseek": DEEPSEEK, **NATIVE_QWEN, "terra": None}[provider]
+        client = (native_flash(model, key, usage) if model
+                  else LiveController(key, usage, engine="terra", fast=bool(fast)))
+        try:
+            started = time.monotonic()
+            prompt = [{"role":"system","content":"只返回 OK"},
+                      {"role":"user","content":[{"type":"text","text":"连接测试"}]}]
+            raw = await asyncio.wait_for(client.complete_messages(prompt, -1, max_tokens=128), 6)
+            ms = round(1000 * (time.monotonic() - started))
+            if not raw.strip():
+                return "模型返回空内容。"
+            if model:
+                return f"{model} · 连接成功 · {ms} ms"
+            if not (result.get("model") or "").startswith(VISION):
+                return "未能确认返回的模型"
+            tier = {"fast": "fast 快速", "default": "default 标准"}.get(result.get("tier"), "未确认档位")
+            return f"Terra · {tier} · 连接成功 · {ms} ms"
+        except Exception as exc:
+            return NOTICES[failure_reason(exc)]
+        finally:
+            await client.close()
+    return asyncio.run(test())
+
+
+def timing_summary(directory, now_ms):
+    """Local aggregates only. Never render untrusted request content."""
+    from collections import Counter, defaultdict
+    from datetime import datetime
+    from pathlib import Path
+    import statistics
+    import time
+
+    def clock(elapsed):
+        return datetime.fromtimestamp(time.time() - (now_ms - elapsed) / 1000).strftime("%H:%M:%S")
+
+    model_names = {"qwen4-35b-a3b":"千问 4 35B", "qwen":"千问", "qwen3.8-flash":"千问", "deepseek":"DeepSeek",
+                   "deepseek-flash":"DeepSeek", "terra":"Terra"}
+    labels = {"actor":"快轨", "planner":"慢轨", "review":"复核", "memory":"记忆"}
+    samples = defaultdict(list)
+    failures = Counter()
+    requests, lanes, slow = {}, {}, []
+    start = last = None
+    model = "未知"
+    previous = None
+
+    def add(name, duration, end, detail=""):
+        if duration < 0:
+            return
+        samples[name].append(duration)
+        if duration >= 2000:
+            slow.append(f"{clock(end)}  {name}  {duration/1000:.1f} 秒 {detail}")
+
+    for file in ("performance.previous.jsonl", "performance.jsonl"):
+        path = Path(str(directory)) / file
+        if not path.is_file():
+            continue
+        with path.open(encoding="utf8", errors="replace") as log:
+            for line in log:
+                try:
+                    row = json.loads(line)
+                    t, k = int(row["t_ms"]), row["kind"]
+                except (ValueError, KeyError, TypeError):
+                    continue
+                if t > now_ms:
+                    continue
+                if last is not None and t < last - 1000:
+                    requests.clear()
+                    lanes.clear()
+                    previous = None
+                start = t if start is None else start
+                last = t
+                rid = row.get("request")
+                if k in ("model_config","session_stop"):
+                    requests.clear()
+                    lanes.clear()
+                    previous = None
+                    if k == "model_config":
+                        model = model_names.get(row.get("provider"),"未知")
+                elif k == "send":
+                    lanes[rid] = labels.get(row.get("lane"),"其他")
+                    requests[rid] = t
+                elif k == "flash_request":
+                    requests[rid] = t
+                elif k in ("flash_usage","openai_usage") and rid is not None:
+                    model = model_names.get(row.get("model"), model)
+                    sent = requests.pop(rid, None)
+                    if sent is not None:
+                        lane = "单次分流请求" if rid < 0 else lanes.pop(rid,"其他")
+                        add(model+" "+lane, t-sent, t)
+                elif k == "voice_route":
+                    add(model+" 分流总计",row.get("elapsed_ms",0),t)
+                    if row.get("failure"):
+                        reason = {"format":"格式","network":"网络","timeout":"超时","balance":"余额"}.get(row["failure"],"其他")
+                        failures[model+" "+reason] += 1
+                    if "queue_ms" in row:
+                        add("分流排队",row["queue_ms"],t)
+                elif k == "tts_first":
+                    add("播报首包",row["elapsed_ms"],t)
+                elif k == "asr_final":
+                    add("首段转写到定稿",row["elapsed_ms"],t)
+                    add("末次转写到定稿",row["tail_ms"],t)
+                elif k in ("answer","question","error"):
+                    previous = None
+                elif k == "dispatch":
+                    if previous is not None:
+                        add("连续动作间隔",t-previous,t)
+                    previous = t
+    if start is None:
+        return "暂无本机耗时记录"
+    lines = [f"本机记录约 {clock(start)} – {clock(last)}", "阶段 · 次数 · 中位 / 最长（毫秒）"]
+    for name, values in samples.items():
+        lines.append(f"{name} · {len(values)} · {statistics.median(values):.0f} / {max(values):.0f}")
+    lines += [f"{k}异常 {v} 次" for k,v in failures.items()]
+    if slow:
+        lines += ["","最近较慢的阶段（结束时间）", *reversed(slow[-30:])]
+    lines += ["","首段至定稿包含用户说话时间，末次转写也可能和定稿同时到达。各阶段可能重叠，请勿相加。动作间隔可包含等待用户的时间。只统计保留的记录，缺失的阶段不代表耗时为零。"]
+    return "\n".join(lines)

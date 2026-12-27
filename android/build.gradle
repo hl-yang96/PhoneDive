@@ -9,8 +9,8 @@ android {
         applicationId 'org.phonedive.android'
         minSdk 30
         targetSdk 35
-        versionCode 10
-        versionName '0.4.0'
+        versionCode 24
+        versionName '0.4.14'
         testInstrumentationRunner 'org.phonedive.android.DeviceTests'
         testApplicationId 'org.phonedive.android.tests'
         ndk { abiFilters 'arm64-v8a' }
@@ -34,4 +34,9 @@ chaquopy {
         }
     }
     sourceSets { main { srcDirs = ['../src', 'python']; include '**/*.py'; exclude '**/__pycache__/**', '**/.ruff_cache/**', '**/*.egg-info/**' } }
+}
+
+dependencies {
+    implementation 'dev.rikka.shizuku:api:13.1.5'
+    implementation 'dev.rikka.shizuku:provider:13.1.5'
 }

@@ -287,7 +287,7 @@ class VisualGuardDetailAndSwipeTest(unittest.IsolatedAsyncioTestCase):
             SimpleNamespace(latest=lambda: (f2.seq, f2.stamp, f2.image)),
             edge=720,
         )
-        dev.touch = Mock(human=False, gesture=AsyncMock(return_value=True))
+        dev.touch = Mock(human=False, page_bounds=(850, 150), gesture=AsyncMock(return_value=True))
         dev.capture = AsyncMock(return_value=f2)
         dev.inspect = lambda f: rows_changed
         sent = Mock()

@@ -70,19 +70,25 @@ public final class QuietVoiceTests {
             await(()->host.answers.size()>=1,90,"shared core delivers first checked answer");
             verify(host.answers.get(0).contains("晨光"),"first answer agrees with independent fixture text");
             if(callMode)await(()->host.speechBytes>host.firstAnswerSpeechBytes,25,"verified reply synthesizes real Bailian PCM into silent sink");
-            int before=host.readyCount;host.enqueue(follow);
+            verify(host.completed==0 && host.rearmed==0,"answer leaves listener awake");
+            host.enqueue(follow);
             await(()->host.lastFinal.contains("第二部"),20,"recorded speech reaches actual streaming ASR final transcript");
             await(()->host.answers.size()>=2,90,"spoken follow-up completes in the same shared conversation");
             verify(host.answers.get(1).contains("山海"),"follow-up answer agrees with second independent fixture value");
             verify(host.peak>.1f,"visual feedback uses measured PCM levels");
             verify(!VoiceService.active(),"quiet replay never starts Android microphone service");
+            if(!callMode){
+                verify(host.completed==0 && host.rearmed==0,"manual voice stays open after a command");
+                return;
+            }
+            verify(host.rearmed==0,"followup requires no second wake");
             int requests=host.sends;engine.callAttr("update","在测试中文输入框输入“不得执行的旧任务”，然后点击核对文字。不要离开页面。",true,true);
             await(()->host.sends>requests,20,"new action task reaches model before voice interruption");
             int pauses=host.pauses;host.enqueue(stop);
-            await(()->host.pauses>pauses && host.lastFinal.replaceAll("[。！!\\s]","").equals("停止"),20,"streamed stop word pauses shared core");
+            await(()->host.pauses>pauses && host.rearmed==1,20,"spoken stop pauses core and rearms");
             int mutations=host.mutations;Thread.sleep(3000);
             verify(host.mutations==mutations && service.onMain(()->LabActivity.current.editor.getText().toString()).isEmpty(),"no queued mutation or old input after spoken stop");
-            verify(engine.get("session").get("voice_open").toBoolean(),"spoken pause keeps the same listener alive");
+            verify(!engine.get("voice").callAttr("done").toBoolean(),"spoken pause keeps the same listener alive");
             engine.callAttr("stop_voice");await(()->Runner.audioLevel==0,5,"ending listener clears visual audio feedback");
         }finally{
             host.active=false;engine.callAttr("close");Runner.listening=false;Runner.voiceReady=false;Runner.audioLevel=0;Runner.audioAt=0;
@@ -92,7 +98,7 @@ public final class QuietVoiceTests {
     public static final class ReplayHost {
         final NativeHost live;final long token;final Queue<byte[]> queue=new ConcurrentLinkedQueue<>();
         final List<String> answers=new CopyOnWriteArrayList<>();volatile String key,lastFinal="";volatile boolean active=true,ready;
-        volatile int readyCount,sends,pauses,mutations,speechBytes,firstAnswerSpeechBytes;volatile float peak;long next;volatile boolean callMode;
+        volatile int completed,rearmed,readyCount,sends,pauses,mutations,speechBytes,firstAnswerSpeechBytes;volatile float peak;long next;volatile boolean callMode;
         final java.util.concurrent.atomic.AtomicLong outputEpoch=new java.util.concurrent.atomic.AtomicLong();
         ReplayHost(NativeHost live,String key,long token){this.live=live;this.key=key;this.token=token;}
         void enqueue(byte[] pcm){for(int i=0;i<pcm.length;i+=1280)queue.add(Arrays.copyOfRange(pcm,i,Math.min(pcm.length,i+1280)));}
@@ -105,6 +111,7 @@ public final class QuietVoiceTests {
         public void speechFinish(long epoch){}
         public boolean speechAllowed(){return callMode;}
         public String voiceKey(){return key;}
+        public boolean backgroundExecution(){return false;}
         public boolean voiceActive(){return active;}
         public String audio() throws Exception {
             if(!active)return "";long now=SystemClock.elapsedRealtime();if(next<now-80)next=now;next+=40;Thread.sleep(Math.max(0,next-now));
@@ -112,6 +119,7 @@ public final class QuietVoiceTests {
         }
         public void event(String value,long token) throws Exception {
             JSONObject event=new JSONObject(value);String kind=event.getString("kind"),text=event.optString("text");
+            if(kind.equals("input_complete")){completed++;if(event.optBoolean("standby"))rearmed++;}
             if(kind.equals("listening")){ready=text.equals("正在听");if(ready)readyCount++;}
             if(kind.equals("asr") && event.optBoolean("final"))lastFinal=text;
             if(kind.equals("answer")){if(answers.isEmpty())firstAnswerSpeechBytes=speechBytes;answers.add(text);}

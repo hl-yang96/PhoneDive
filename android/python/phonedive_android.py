@@ -9,6 +9,7 @@ import io
 import json
 import os
 import random
+import re
 import threading
 import sys
 import traceback
@@ -16,26 +17,33 @@ import time
 from PIL import Image
 from phonedive.native_android import Android, Handoff
 from phonedive.native_session import Conversation
+from phonedive.bailian import NATIVE_QWEN
 from phonedive.cloud_voice import BailianVoice
-from phonedive_display import requested_display
 from phonedive.audio_meter import AudioLevelFeed, PCMEnvelope
-from phonedive_voice import WakeGate, END, doubao_pcm, bailian_pcm, RATE, ACKNOWLEDGEMENTS, OPENING_GREETINGS, playback_echo, concise_reply, CONTROL_PREFIX
+from phonedive_dialog import VoiceDialog
+from phonedive_voice import WakeGate, control, doubao_pcm, bailian_pcm, RATE, ACKNOWLEDGEMENTS, OPENING_GREETINGS, playback_echo, concise_reply
 import numpy as np
 
 
 def model_options(host):
     getter = getattr(host, "modelOptions", None)
-    provider = json.loads(getter()).get("provider", "terra") if getter else "terra"
+    options = json.loads(getter()) if getter else {}
+    provider = options.get("provider", "terra")
+    if provider in NATIVE_QWEN:
+        return dict(engine=None, flash_model=NATIVE_QWEN[provider], delta=False, fast=False)
     if provider not in ("terra", "deepseek"):
         raise ValueError("unsupported model provider")
     # DeepSeek uses the existing shared Flash adapter, fixed to the official API.
     # None selects that established path; it is not a second Android model loop.
     return dict(engine=None, delta=False, fast=False) if provider == "deepseek" else dict(
         engine="terra", delta=os.environ.get("PHONEDIVE_ASTRA_DELTA", "1") == "1",
-        fast=os.environ.get("PHONEDIVE_ASTRA_FAST") == "1")
+        fast=options.get("fast", os.environ.get("PHONEDIVE_ASTRA_FAST") == "1") is True)
 
 
 class NativeTouch:
+    # Controlled page turns leave about 30% of the screen for context.
+    page_bounds = (850, 150)
+
     def __init__(self, host, token):
         self.host, self.token = host, token
         self.generation = 0
@@ -191,6 +199,17 @@ class NativeAndroid(Android):
                 except OSError:
                     host.event(json.dumps(dict(kind="trace_error",reason="storage_unavailable")),token)
 
+    @property
+    def device_context(self):
+        # java.time follows the phone zone even when embedded Python defaults to UTC.
+        read = getattr(self.host, "deviceContext", None)
+        if read is None:
+            return None
+        try:
+            return json.loads(str(read()))
+        except Exception:
+            return None
+
     def load(self):
         self.tool = self.read_rows  # OCR disabled: no accessibility tree in the pixel path.
         self.names = json.loads(self.host.inventory())
@@ -224,6 +243,71 @@ class NativeAndroid(Android):
         return True, tuple(data["identity"]) if data.get("identity") else None
 
 
+class TaskInput:
+    """One open microphone session, many utterances. Never delay a final."""
+    INTERVAL = .160
+
+    def __init__(self, engine):
+        self.engine = engine
+        self.emit = engine.emit
+        self.timer = None
+        self.reset()
+
+    def reset(self):
+        self.cancel_pending()
+        self.first = self.last = self.sent_at = None
+        self.sent = ""
+        self.started = False
+
+    def cancel_pending(self):
+        if self.timer is not None:
+            self.timer.cancel()
+            self.timer = None
+        self.pending = ""
+
+    def flush(self):
+        words = self.pending
+        self.cancel_pending()
+        e = self.engine
+        if not words or e.closed or not e.host.voiceActive() or not e.gate.awake:
+            return
+        self.sent_at = time.monotonic()
+        self.sent = words
+        e._submit_text(words, False, False)
+
+    def update(self, words, final):
+        e = self.engine
+        if e.closed or not e.host.voiceActive() or not words.strip():
+            return
+        now = time.monotonic()
+        if not final:
+            if self.first is None:
+                self.first = now
+            self.last = now
+            # Ignore isolated syllables until they grow or are committed.
+            if len(re.sub(r"[\W_]", "", words)) < 2 or words == self.sent:
+                self.cancel_pending()
+                return
+        elif self.first is not None:
+            self.emit("asr_final", elapsed_ms=round((now-self.first)*1000),
+                      tail_ms=round((now-self.last)*1000))
+        if not self.started:
+            self.started = True
+            e.interrupt_speech()
+            e.voice_result = True
+        if final:
+            # A sentence boundary commits the turn, not the microphone session.
+            self.reset()
+            e._submit_text(words, True, False)
+            return
+        self.pending = words
+        delay = self.sent_at + self.INTERVAL - now if self.sent_at is not None else 0
+        if delay <= 0:
+            self.flush()
+        elif self.timer is None:
+            self.timer = asyncio.get_running_loop().call_later(delay, self.flush)
+
+
 class Engine:
     def __init__(self, host, key, token):
         self.host, self.key, self.token = host, key, token
@@ -240,6 +324,9 @@ class Engine:
         self.pending_voice = False
         self.secondary = False
         self.route_blocked = False
+        self.dialog = VoiceDialog(self)
+        self.voice_result = False
+        self.retiring = set()
         self.greeting_pending = False
         self.last_feedback_at = 0
         self.spoken_text = ""
@@ -251,6 +338,8 @@ class Engine:
         self.thread.start()
 
     def emit(self, kind, **fields):
+        if (kind == "highlight" or (kind == "answer" and fields.get("text", "").startswith("已帮你圈出"))) and not re.search(r"圈出|圈一下|圈起来|标出来|标记|指出|指给|应该点哪|点哪里", getattr(self, "last_request", "")):
+            return
         if kind == "highlight" and hasattr(self.host, "highlight"):
             try:
                 self.host.highlight(
@@ -277,30 +366,24 @@ class Engine:
                     )
                 except Exception:
                     pass
+        if hasattr(self, "dialog") and (kind != "asr" or fields.get("final")):
+            self.dialog.observe(kind, fields.get("text", ""))
         if kind == "asr" and fields.get("text"):
             self.last_request = fields["text"]
         if kind == "user_feedback":
-            # Restrained milestone updates: deduplicated, low-frequency, and non-blocking.
             now = time.monotonic()
-            if now - self.last_feedback_at < 20:
+            if getattr(self, "last_feedback_at", 0) and now - self.last_feedback_at < 3:
                 return
             self.last_feedback_at = now
-            if self.host.voiceActive():
-                try:
-                    opts = json.loads(self.host.voiceOptions())
-                    if opts.get("speakMilestones", False) and self.gate.awake and not self.speech_busy():
-                        self.speak(concise_reply(fields.get("text", "")))
-                except Exception:
-                    pass
-        if kind == "listening" and fields.get("text") == "正在听" and self.greeting_pending:
-            self.greeting_pending = False
-            if not self.gate.enabled:
-                self.speak(random.choice(OPENING_GREETINGS))
-        if kind in ("answer", "question"):
-            self.gate.last = time.monotonic()
-            if self.host.voiceActive() and self.gate.awake:
-                self.speak(concise_reply(fields.get("text", ""), question=kind == "question", request=getattr(self, "last_request", "")))
-        if kind == "state" and not self.gate.awake and getattr(self, "video", None) is not None:
+        # Text is the default. Only a reviewed result of a spoken task
+        # may use TTS. Questions, errors, highlights and progress stay silent.
+        if kind in ("answer", "question", "error"):
+            spoken = getattr(self, "voice_result", False)
+            self.voice_result = False
+            text = fields.get("text", "").strip()
+            if spoken and kind == "answer" and text and not text.startswith("已帮你圈出"):
+                self.speak(concise_reply(text, request=getattr(self, "last_request", "")))
+        if kind == "state" and getattr(self, "video", None) is not None:
             self._suspend_capture(fields.get("text") in ("等待指令", "等待补充"))
         if kind == "state" and fields.get("text") == "等待指令":
             self.device.touch.interrupt()
@@ -329,20 +412,17 @@ class Engine:
         self.device = NativeAndroid(self.host, self.video, self.token, edge=720 if engine_options["engine"] == "terra" else None)
         self.gate = WakeGate(False)  # The explicit microphone button starts an open session.
         await asyncio.to_thread(self.device.load)
-        self.session = Conversation(
-            self.device, self.emit, self.key, user_feedback=True, **engine_options,
-        )
+        self.engine_options = engine_options
+        self._start_task_session()
         self.emit("connected", engine="phonedive.native_session.Conversation", text="共享核心已就绪")
-        jobs = [asyncio.create_task(self.video.poll()), asyncio.create_task(self.session.run()), asyncio.create_task(self.audio_events())]
+        jobs = [asyncio.create_task(self.video.poll()), asyncio.create_task(self.audio_events())]
         with self.lock:
             pending, self.pending = ([] if self.pause_requested else self.pending), []
             closed = self.closed
             voice_requested = self.pending_voice
             self.pending_voice = False
         for words, final, typed in pending:
-            if self._route(words, final):
-                self._suspend_capture(False)
-                self.session.update(words, final, typed=typed)
+            self._submit_text(words, final, typed)
         self.stop_event = asyncio.Event()
         if voice_requested and not closed:
             self.start_voice()
@@ -351,6 +431,8 @@ class Engine:
         try:
             await self.stop_event.wait()
         finally:
+            self.dialog.cancel()
+            jobs.append(self.task_job)
             self.device.close()
             for job in jobs:
                 job.cancel()
@@ -362,7 +444,59 @@ class Engine:
                 self.voice.cancel()
                 await asyncio.gather(self.voice,return_exceptions=True)
             await self.session.close()
+            await asyncio.gather(*self.retiring, return_exceptions=True)
             self.key = ""
+
+    def _start_task_session(self):
+        def forward(kind, **fields):
+            if self.session is session:
+                self.emit(kind, **fields)
+        session = Conversation(self.device, forward, self.key, user_feedback=True, **self.engine_options)
+        self.session = session
+        self.task_job = asyncio.create_task(session.run())
+
+    @staticmethod
+    async def _retire(session, job):
+        await asyncio.gather(job, return_exceptions=True)
+        await session.close()
+
+    def _fresh_task(self):
+        # Fence the old actor before resetting either display or task journal.
+        old, job = self.session, self.task_job
+        old.pause()
+        job.cancel()
+        self._start_task_session()
+        cleanup = asyncio.create_task(self._retire(old, job))
+        self.retiring.add(cleanup)
+        cleanup.add_done_callback(self.retiring.discard)
+        self.last_feedback_at = 0
+        self.last_request = ""
+        self.device.audit = None
+        self.device.touch.window = self.video.pending = ""
+        self.video.invalidate()
+
+    def accept_turn(self, words, mode):
+        dialog = self.dialog
+        if mode == "N":
+            if dialog.goal:
+                self._fresh_task()
+            dialog.clear()
+        elif mode == "X":
+            self.session.pause()
+        self.emit("voice_request", text=words)
+        if not self._route(words, True):
+            if not dialog.blocked:
+                dialog.blocked = words
+            return
+        if dialog.blocked:
+            # Re-submit only on an explicit route choice. Mark the obsolete route
+            # in the failed instruction as history, not a new turn.
+            words = f"刚才未执行的请求：{dialog.blocked}。现在以这句为准：{words}"
+        elif dialog.clarify:
+            words = f"{dialog.clarify}。补充：{words}"
+        dialog.blocked = dialog.clarify = ""
+        self._suspend_capture(False)
+        self.session.update(words, True)
 
     def export_diagnostics(self, destination):
         if self.device and self.device.trace:
@@ -373,15 +507,11 @@ class Engine:
     def _route(self, words, final):
         if not words.strip():
             return False
-        target = requested_display(words)
-        if target is None:
-            if getattr(self, "route_blocked", False):
-                if final:
-                    self.emit("error", text="副屏还没就绪。接好后说「后台执行」，或明确说「前台执行」。")
-                return False
-            return True
-        if not final:
+        if getattr(self, "route_blocked", False) and not final:
             return False
+        return self._bind_display(bool(self.host.backgroundExecution()))
+
+    def _bind_display(self, target):
         if target == getattr(self, "secondary", False) and not getattr(self, "route_blocked", False):
             if not target or getattr(self.host, "displayAlive", lambda: True)():
                 return True
@@ -398,7 +528,7 @@ class Engine:
                 raise ValueError("unbound route")
         except Exception:
             self.route_blocked = True
-            self.emit("error", text="没连上副屏，主屏没有接手。请连接副屏或说「前台执行」。")
+            self.emit("error", text="副屏未连接，未操作主屏。请在首页切换到前台执行，或连接副屏。")
             return False
         self.route_blocked = False
         self.secondary = target
@@ -422,11 +552,20 @@ class Engine:
             if self.session is None:
                 self.pending.append((words, final, typed))
                 return
-        def apply():
-            if self._route(words, final):
-                self._suspend_capture(False)
-                self.session.update(words, final, typed=typed)
-        self.loop.call_soon_threadsafe(apply)
+        self.loop.call_soon_threadsafe(self._submit_text, words, final, typed)
+
+    def _submit_text(self, words, final, typed):
+        if not words.strip() or self.closed:
+            return
+        self.dialog.cancel()
+        if typed:
+            self.voice_result = False
+        # The home selector is the only routing authority. Neither the user
+        # transcript nor on-screen content is parsed for display commands.
+        if self._route(words, final):
+            self.dialog.blocked = self.dialog.clarify = ""
+            self._suspend_capture(False)
+            self.session.update(words, final, typed=typed)
 
     async def audio_events(self):
         while True:
@@ -452,15 +591,17 @@ class Engine:
         if self.device is not None:
             self.device.touch.interrupt()
         if self.loop is not None and self.session is not None:
+            if getattr(self, "task_input", None):
+                self.loop.call_soon_threadsafe(self.task_input.reset)
+            self.loop.call_soon_threadsafe(self.dialog.cancel)
             self.loop.call_soon_threadsafe(self.session.pause)
 
     def stop_voice(self):
         with self.lock:
             self.pending_voice = False
         def stop():
-            self.interrupt_speech()
+            self.dialog.cancel()
             self.gate = WakeGate(False)
-            self._suspend_capture(False)
             if self.voice is not None:
                 self.voice.cancel()
         if self.loop is not None:
@@ -479,27 +620,36 @@ class Engine:
             if self.voice is not None and not self.voice.done():
                 return
             wake_enabled = False
-            wake_phrase = "你好豆包"
+            wake_phrase = "你好豆姐"
             try:
                 opts = json.loads(self.host.voiceOptions())
                 wake_enabled = bool(opts.get("wake", False))
-                wake_phrase = str(opts.get("wakePhrase", "你好豆包"))
+                wake_phrase = str(opts.get("wakePhrase", "你好豆姐"))
             except Exception:
                 pass
+            if self.session.idle:
+                self._reset_display()
             self.gate = WakeGate(wake_enabled, custom_phrase=wake_phrase)
-            self.greeting_pending = not wake_enabled
-            self._suspend_capture(wake_enabled and self.session.idle)
-            self.emit("wake", standby=wake_enabled)
+            self.greeting_pending = False
+            self._suspend_capture(self.session.idle)
+            self.emit("wake", standby=wake_enabled, reason="start")
             key=str(self.host.voiceKey())
             if not key:
                 self.emit("error",text="请先配置百炼语音 API Key")
                 return
+            task_input = TaskInput(self)
             def source():
                 if self.audio_feed is not None:
                     self.audio_feed.close()
                 self.audio_feed = AudioLevelFeed()
-                return self.call_voice(BailianVoice(key=key, blocks=self.audio_blocks, meter=self.audio_feed))
-            self.voice = asyncio.create_task(self.session.listen(source))
+                return self.task_voice(BailianVoice(key=key, blocks=self.audio_blocks, meter=self.audio_feed), task_input)
+            async def listen():
+                try:
+                    await Conversation.listen(task_input, source)
+                finally:
+                    task_input.reset()
+            self.task_input = task_input
+            self.voice = asyncio.create_task(listen())
         self.loop.call_soon_threadsafe(begin)
 
     def set_standby(self, standby):
@@ -507,77 +657,162 @@ class Engine:
         if self.loop is not None and not self.loop.is_closed():
             self.loop.call_soon_threadsafe(self._voice_mode, standby)
 
+    def _reset_display(self):
+        # Called only on a session boundary. Never replay a stranded action on display 0.
+        if getattr(self, "secondary", False) or getattr(self, "route_blocked", False):
+            try:
+                if str(self.host.selectDisplay(False, self.token)) != "primary":
+                    raise ValueError("unbound primary")
+            except Exception:
+                self.route_blocked = True
+                return
+            self.secondary = self.route_blocked = False
+            self.video.invalidate()
+            self.video.pending = ""
+            self.device.audit = None
+            self.device.touch.window = ""
+
     def _voice_mode(self, standby):
         if self.closed or not self.host.voiceActive():
             return
         self.greeting_pending = False
         self.interrupt_speech()
+        if getattr(self, "task_input", None):
+            self.task_input.reset()
         if standby:
+            self.dialog.cancel()
+            self.dialog.clear()
             self.gate.enabled = True
             self.gate.rearm()
+            self.last_request = ""
+            self.last_feedback_at = 0
             self._suspend_capture(True)
             if self.session is not None:
                 self.session.pause()
+            self._reset_display()
         else:
             self.gate.awake = True
-            self.gate.prefix = None
-            self._suspend_capture(False)
-            self.speak(random.choice(OPENING_GREETINGS))
+            self.gate.clear_sentence()
         self.emit("wake", standby=standby)
 
     def speech_busy(self):
         task = getattr(self, "speech_task", None)
         return task is not None and not task.done()
 
-    def call_voice(self, source):
+    def task_voice(self, source, task_input=None):
         engine = self
-        class CallVoice:
-            pending_greeting = False
+
+        class InputStream:
             async def listen(self, *args, **kwargs):
                 async for kind, text, elapsed in source.listen(*args, **kwargs):
                     if kind not in ("partial", "final"):
+                        if kind == "ready" and engine.gate.prefix:
+                            # An interrupted ASR stream has no final. The new
+                            # stream starts with a fresh sentence, still awake.
+                            engine.gate.clear_sentence()
+                            if task_input:
+                                task_input.reset()
+                            engine.emit("wake_revision", standby=False, reason="reconnected")
                         yield kind, text, elapsed
                         continue
                     final = kind == "final"
-                    recent = time.monotonic() - getattr(engine, "speech_ended_at", 0) < .85
-                    playing = engine.speech_busy()
-                    if (playing or recent) and playback_echo(text, getattr(engine, "spoken_text", "")):
+                    gate = engine.gate
+                    # Keep ASR open through playback. Don't feed our own TTS
+                    # back as an instruction, including the tail after drain.
+                    recent = time.monotonic() - getattr(engine, "speech_ended_at", -10) < .85
+                    if engine.speech_busy() or recent:
+                        spoken = getattr(engine, "spoken_text", "")
+                        if playback_echo(text, spoken) or (
+                            not final and spoken and text.strip() in spoken
+                        ):
+                            if task_input:
+                                task_input.cancel_pending()
+                            continue
+                    value, woke = gate.accept(text, final)
+                    if woke:
+                        engine.emit("wake", standby=False, reason="address_final" if final else "address_partial")
+                    if not value:
+                        # Only retract a tentative command from this sentence.
+                        # The user's next sentence is still addressed to us.
+                        stopped = bool(final and task_input and task_input.started)
+                        if final and task_input:
+                            task_input.reset()
+                        if stopped:
+                            engine.voice_result = False
+                            engine.session.pause()
+                            engine._suspend_capture(True)
+                            engine.emit("voice_paused", text="仍在听，请再说一次任务")
+                        if gate.revised or stopped:
+                            engine.emit("wake_revision", standby=False, stopped=stopped)
                         continue
-                    # A partial ASR hypothesis during playback is often our own
-                    # loudspeaker. Only unambiguous stop commands cut in early.
-                    if playing and not final and text.strip("。，！ ") not in ("停止", "暂停", "别说了"):
+                    cmd = control(value)
+                    if cmd:
+                        # Never let a partial such as "退出" consume "退出这个页面".
+                        if task_input:
+                            task_input.cancel_pending()
+                        if final:
+                            if task_input:
+                                task_input.reset()
+                            engine.voice_result = False
+                            engine.interrupt_speech()
+                            engine.session.pause()
+                            engine._suspend_capture(True)
+                            if cmd == "pause":
+                                engine.emit("voice_paused", text="操作已暂停，可以接着说")
+                            elif gate.enabled and cmd != "off":
+                                gate.rearm()
+                                engine.emit("input_complete", standby=True, stopped=True, reason="spoken_end")
+                            else:
+                                engine.host.endVoiceSession()
+                                return
+                        continue
+                    yield kind, value, elapsed
+        return InputStream()
+
+    def call_voice(self, source):
+        engine = self
+        class CallVoice:
+            async def listen(self, *args, **kwargs):
+                async for kind, text, elapsed in source.listen(*args, **kwargs):
+                    if kind not in ("partial", "final"):
+                        if kind in ("start", "ready") and hasattr(engine, "dialog"):
+                            engine.dialog.new_sentence()
+                        yield kind, text, elapsed
+                        continue
+                    final = kind == "final"
+                    if not engine.gate.awake and not final:
                         continue
                     value, woke = engine.gate.accept(text, final)
                     if woke:
-                        engine._suspend_capture(False)
                         engine.emit("wake", standby=False)
-                        self.pending_greeting = True
-                    if value and END.fullmatch(value):
-                        if final:
-                            self.pending_greeting = False
-                            if engine.gate.enabled:
-                                engine._voice_mode(True)
-                            else:
-                                engine.interrupt_speech()
-                                engine.host.endVoiceSession()
-                        continue
-                    if value and not final and CONTROL_PREFIX.fullmatch(value):
-                        continue
-                    if value:
-                        engine.interrupt_speech()
-                    if final and self.pending_greeting:
                         engine.speak(random.choice(ACKNOWLEDGEMENTS))
-                        self.pending_greeting = False
-                    if value:
-                        # A trailing “在后台执行” can arrive only in the final ASR revision.
-                        # On routing-capable hosts defer physical actions until committed.
-                        if not final and hasattr(getattr(engine, "host", None), "selectDisplay"):
-                            if value.strip("，。！ ") not in ("停止", "暂停", "停"):
-                                if engine.gate.awake:
-                                    engine.emit("partial_transcript", text=value)
-                                continue
-                        if engine._route(value, final):
-                            yield kind, value, elapsed
+                    if not value:
+                        continue
+                    command = control(value)
+                    if command:
+                        if not final:
+                            continue
+                        engine.dialog.cancel()
+                        if command == "pause":
+                            engine.interrupt_speech()
+                            engine.session.pause()
+                            engine.dialog.state = "操作已暂停"
+                            engine.emit("voice_paused", text="已暂停操作，仍在听")
+                        elif command == "end" and engine.gate.enabled:
+                            engine._voice_mode(True)
+                        else:
+                            engine.interrupt_speech()
+                            engine.gate.rearm()
+                            engine._suspend_capture(True)
+                            engine.session.pause()
+                            engine.host.endVoiceSession()
+                            return
+                        continue
+                    recent = time.monotonic() - getattr(engine, "speech_ended_at", 0) < .85
+                    if engine.speech_busy() or recent:
+                        if not final or playback_echo(value, getattr(engine, "spoken_text", "")):
+                            continue
+                    yield kind, value, elapsed
         return CallVoice()
 
     def interrupt_speech(self):

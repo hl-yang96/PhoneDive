@@ -209,6 +209,13 @@ def convert(messages):
     return out
 
 
+class IncompleteResponse(RuntimeError):
+    """Keep the same failure semantics without dropping the sanitized provider code."""
+    def __init__(self, code):
+        super().__init__("Incomplete OpenAI response")
+        self.code = code if isinstance(code, str) and re.fullmatch(r"[a-z_]{1,64}", code) else None
+
+
 class LiveController:
     def __init__(self, key, emit, *, engine="terra", fast=False):
         self.model = MODELS[engine]
@@ -286,16 +293,15 @@ class LiveController:
                     )
                     break
             # Never copy a provider error body or dispatch truncated output.
+            error = IncompleteResponse(code)
             self.emit(
                 "openai_interrupted",
                 request=serial,
                 terminal=terminal,
-                code=code
-                if isinstance(code, str) and re.fullmatch(r"[a-z_]{1,64}", code)
-                else None,
+                code=error.code,
                 has_delta=bool(parts),
             )
-        raise RuntimeError("Incomplete OpenAI response")
+        raise error
 
     async def close(self):
         await self.client.aclose()

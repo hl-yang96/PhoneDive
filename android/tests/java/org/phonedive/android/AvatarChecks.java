@@ -21,7 +21,7 @@ public final class AvatarChecks extends Instrumentation {
             c.drawColor(0xffeef0ff);
             Paint lab=new Paint(Paint.ANTI_ALIAS_FLAG);
             lab.setColor(0xff292746);lab.setTextAlign(Paint.Align.CENTER);lab.setTextSize(32);
-            String[] titles={"准备好了","待命","听你说","操作中","说话中","等你确认","完成啦","长按彩蛋","轻声说"};
+            String[] titles={"豆姐大睡中","语音待命","听你说","操作中","说话中","等你确认","完成啦","长按酣睡","轻声说"};
             HashSet<Integer> checks=new HashSet<>();
             runOnMainSync(()->{
                 for(int i=0;i<titles.length;i++){
@@ -37,7 +37,7 @@ public final class AvatarChecks extends Instrumentation {
                         orb.layout(0,0,side,side);
                         Bitmap frame=Bitmap.createBitmap(side,side,Bitmap.Config.ARGB_8888);
                         Canvas tile=new Canvas(frame);
-                        for(int pass=0;pass<16;pass++){if(i==7 && pass==1)orb.joke(); frame.eraseColor(0);orb.draw(tile);}
+                        for(int pass=0;pass<16;pass++){if(i==7 && pass==1)orb.snore(); frame.eraseColor(0);orb.draw(tile);}
                         c.drawBitmap(frame,x+(side==318?51:282),y+(side==318?15:328),null);
                         int[] pixels=new int[side*side];frame.getPixels(pixels,0,side,0,0,side,side);
                         checks.add(java.util.Arrays.hashCode(pixels));frame.recycle();
@@ -48,7 +48,10 @@ public final class AvatarChecks extends Instrumentation {
                 Runner.outputLevel=0;Runner.answerKind="";
             });
             for(AssistantOrb.Mood m:AssistantOrb.Mood.values()){
-                if(AssistantOrb.cell(m,0,false,false)==8)throw new AssertionError("Unexpected joke");
+                boolean idle=m==AssistantOrb.Mood.READY || m==AssistantOrb.Mood.SLEEP;
+                for(float level:new float[]{0,.2f,.9f}){
+                    if((AssistantOrb.cell(m,level)==8)!=idle)throw new AssertionError("Wrong idle tile for "+m);
+                }
             }
             Bitmap sheet=android.graphics.BitmapFactory.decodeResource(getTargetContext().getResources(),R.drawable.doujie_atlas);
             Bitmap icon=Bitmap.createBitmap(648,648,Bitmap.Config.ARGB_8888);
@@ -57,11 +60,12 @@ public final class AvatarChecks extends Instrumentation {
             try(FileOutputStream out=new FileOutputStream(new File(getTargetContext().getCacheDir(),"doujie-icon.webp"))){
                 icon.compress(Bitmap.CompressFormat.WEBP_LOSSLESS,100,out);
             }
-            if(checks.size()!=18)throw new AssertionError("Visual states collapsed");
+            // Idle and standby intentionally share both sizes.
+            if(checks.size()<16)throw new AssertionError("Visual states collapsed");
             try(FileOutputStream out=new FileOutputStream(new File(getTargetContext().getCacheDir(),"avatar-check.png"))){
                 board.compress(Bitmap.CompressFormat.PNG,100,out);
             }
-            report.putString("stream","PASS 9 moods in 2 sizes\n");
+            report.putString("stream","PASS shared sleep tile and active moods in 2 sizes\n");
             finish(-1,report);
         }catch(Throwable e){report.putString("stream","FAIL "+e.toString());finish(0,report);}
     }

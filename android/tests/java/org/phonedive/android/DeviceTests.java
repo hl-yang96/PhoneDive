@@ -139,7 +139,10 @@ public final class DeviceTests extends Instrumentation {
             verify(module.get("Conversation").get("__module__").toString().equals("phonedive.native_session"),"APK imports exact desktop Conversation class");
             verify(module.get("Android").get("__module__").toString().equals("phonedive.native_android"),"APK imports exact desktop Android executor class");
 
-            if (arguments.getString("mode","").equals("pixel-adapter")) {
+            if (arguments.getString("mode","").equals("workspace-preview")) {
+                DisplayChecks.preview(service,arguments,token());
+                verify(true,"secondary capture through app switch, hidden feed empty and task running");
+            } else if (arguments.getString("mode","").equals("pixel-adapter")) {
                 nativeAdapter(service);
             } else if (arguments.getString("mode","").equals("ui-preview")) {
                 preview(service);

@@ -2,9 +2,9 @@
 
 ## 0.4 预览版
 
-[下载桌面客户端和安卓 APK](https://github.com/hl-yang96/PhoneDive/releases/tag/v0.4.0-preview) · [桌面使用说明](desktop/README.md) · [豆姐独立安卓仓库](https://github.com/hl-yang96/open-doubao-phonedive)
+[豆姐 0.4.14 APK](https://github.com/hl-yang96/PhoneDive/releases/download/v0.4.14-preview/Doujie-PhoneDive-0.4.14-arm64.apk) · [下载桌面客户端](https://github.com/hl-yang96/PhoneDive/releases/tag/v0.4.0-preview) · [桌面使用说明](desktop/README.md) · [豆姐独立安卓仓库](https://github.com/hl-yang96/open-doubao-phonedive)
 
-支持 Android 11 及以上 arm64 手机，桌面支持 Apple 芯片 Mac、Windows x64、Linux x86_64。选择模型后可以直接发文字任务。安卓的后台待命会持续向百炼发送音频，[后台执行](android/docs/background.zh-CN.md)需要电脑保持连接。iPhone 镜像为实验适配，尚未通过 iPhone 真机验收。项目独立开发。MIT 许可针对代码，第三方角色与标识权利归原权利人。
+支持 Android 11 及以上 arm64 手机，桌面支持 Apple 芯片 Mac、Windows x64、Linux x86_64。选择模型后可以直接发文字任务。安卓的后台待命会持续向百炼发送音频，唤醒一次可连续补充要求。[后台执行](android/docs/background.zh-CN.md)可选电脑连接的 scrcpy 副屏或实验性的 Shizuku 本机副屏。iPhone 镜像为实验适配，尚未通过 iPhone 真机验收。项目独立开发。MIT 许可针对代码，第三方角色与标识权利归原权利人。
 
 **面向手机的 OpenAI Skydive 开源替代方案。**
 

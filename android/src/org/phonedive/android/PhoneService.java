@@ -41,9 +41,50 @@ public final class PhoneService extends AccessibilityService {
     private PointerOverlay pointer;
     private LinearLayout overlay;
     private TextView overlayDetail;
+    private TextView subtitle;
+    private final Runnable hideSubtitle=()->{
+        if(subtitle!=null){
+            subtitle.animate().cancel();
+            if(subtitle.isAttachedToWindow())getSystemService(WindowManager.class).removeView(subtitle);
+            subtitle=null;
+        }
+    };
+    void clearCaption(){main.post(()->{main.removeCallbacks(hideSubtitle);hideSubtitle.run();});}
+    void caption(String text,int lifetime,boolean result){
+        if(text==null || text.trim().isEmpty())return;
+        main.post(()->{
+            if(instance!=this || mainVisible || getSystemService(android.app.KeyguardManager.class).isKeyguardLocked())return;
+            main.removeCallbacks(hideSubtitle);
+            if(subtitle==null){
+                TextView label=new TextView(this);
+                label.setTextColor(0xfffafaff);label.setTextSize(15);
+                label.setTypeface(android.graphics.Typeface.create("sans-serif-medium",0));
+                label.setGravity(Gravity.CENTER);label.setLineSpacing(Design.dp(this,3),1);
+                label.setEllipsize(android.text.TextUtils.TruncateAt.END);
+                label.setMaxWidth(Math.min(Design.dp(this,420),getResources().getDisplayMetrics().widthPixels-Design.dp(this,36)));
+                label.setPadding(Design.dp(this,17),Design.dp(this,10),Design.dp(this,17),Design.dp(this,10));
+                android.graphics.drawable.GradientDrawable bg=new android.graphics.drawable.GradientDrawable();
+                bg.setColor(0xed222139);bg.setCornerRadius(Design.dp(this,20));bg.setStroke(Design.dp(this,1),0x45ffffff);
+                label.setBackground(bg);
+                label.setImportantForAccessibility(android.view.View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+                WindowManager.LayoutParams lp=new WindowManager.LayoutParams(-2,-2,WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+                    WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE|WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE, PixelFormat.TRANSLUCENT);
+                lp.gravity=Gravity.BOTTOM|Gravity.CENTER_HORIZONTAL;
+                lp.y=Design.dp(this,18);
+                try{getSystemService(WindowManager.class).addView(label,lp);}catch(RuntimeException unavailable){return;}
+                subtitle=label;
+                label.setAlpha(0f);label.setTranslationY(Design.dp(this,5));
+                label.animate().alpha(1f).translationY(0).setDuration(140).start();
+            }
+            subtitle.setMaxLines(result?4:2);
+            subtitle.setText(text.trim().replace('\n',' '));
+            main.postDelayed(hideSubtitle,lifetime);
+        });
+    }
     private FrameLayout overlayAction;
     private AssistantOrb overlayOrb;
     void showControls(boolean show){main.post(()->{
+        if(!show)hideSubtitle.run();
         if(overlay!=null)overlay.setVisibility(show?android.view.View.VISIBLE:android.view.View.GONE);
         if(edge!=null)edge.setVisibility(show?android.view.View.VISIBLE:android.view.View.GONE);
         if(pointer!=null && !show && !pointer.hasActive())pointer.setVisibility(android.view.View.GONE);
@@ -58,9 +99,13 @@ public final class PhoneService extends AccessibilityService {
     }
 
     volatile boolean secondaryActive;
+    final WorkspacePreview.Feed preview=new WorkspacePreview.Feed();
     private volatile long injectingUntil;
     @Override public void onAccessibilityEvent(AccessibilityEvent event) {
-        if (!secondaryActive && event.getEventType() == AccessibilityEvent.TYPE_TOUCH_INTERACTION_START && runner != null && SystemClock.elapsedRealtime()>injectingUntil)
+        // A main-screen touch during secondary startup is not a takeover.
+        if (event.getEventType() == AccessibilityEvent.TYPE_TOUCH_INTERACTION_START && runner != null
+            && !secondaryActive && !getSharedPreferences("settings",0).getBoolean("backgroundExecution",false)
+            && SystemClock.elapsedRealtime()>injectingUntil)
             runner.pauseCurrent("操作已暂停，可继续说话或手动接管");
     }
 
@@ -165,6 +210,12 @@ public final class PhoneService extends AccessibilityService {
                 float ty=frameH>1?y*(display.y-1)/(float)(frameH-1):y;
                 int[] at=new int[2];overlay.getLocationOnScreen(at);
                 int pad=Design.dp(this,28);
+                if(subtitle!=null){
+                    int[] sub=new int[2];subtitle.getLocationOnScreen(sub);
+                    if(tx>=sub[0]-pad && tx<=sub[0]+subtitle.getWidth()+pad && ty>=sub[1]-pad && ty<=sub[1]+subtitle.getHeight()+pad){
+                        hideSubtitle.run();return true;
+                    }
+                }
                 Rect bounds=new Rect(at[0]-pad,at[1]-pad,at[0]+overlay.getWidth()+pad,at[1]+overlay.getHeight()+pad);
                 if(!bounds.contains((int)tx,(int)ty))return false;
                 WindowManager.LayoutParams p=(WindowManager.LayoutParams)overlay.getLayoutParams();
@@ -178,11 +229,12 @@ public final class PhoneService extends AccessibilityService {
     JSONArray overlayBounds(int w,int h) throws Exception {
         return onMain(()->{
             JSONArray out=new JSONArray();
-            if(overlay!=null && overlay.getVisibility()==android.view.View.VISIBLE){
-                int[] at=new int[2];overlay.getLocationOnScreen(at);
+            for(android.view.View item:new android.view.View[]{overlay,subtitle}){
+                if(item==null || !item.isShown())continue;
+                int[] at=new int[2];item.getLocationOnScreen(at);
                 android.graphics.Point display=new android.graphics.Point();getSystemService(WindowManager.class).getDefaultDisplay().getRealSize(display);
                 out.put(new JSONArray().put(Math.round(at[0]*w/(float)display.x)).put(Math.round(at[1]*h/(float)display.y))
-                    .put(Math.round((at[0]+overlay.getWidth())*w/(float)display.x)).put(Math.round((at[1]+overlay.getHeight())*h/(float)display.y)));
+                    .put(Math.round((at[0]+item.getWidth())*w/(float)display.x)).put(Math.round((at[1]+item.getHeight())*h/(float)display.y)));
             }
             return out;
         });
@@ -194,8 +246,9 @@ public final class PhoneService extends AccessibilityService {
             if(show && overlay!=null){ensureVisualLayers();return;}
             if(overlay!=null){wm.removeView(overlay);overlay=null;overlayDetail=null;overlayAction=null;overlayOrb=null;}
             if(!show){
+                hideSubtitle.run();
                 if(edge!=null)edge.setState(false,0);
-                if(pointer!=null && !pointer.hasActive())pointer.clear();
+                if(pointer!=null)pointer.clear();
                 return;
             }
             ensureVisualLayers();
@@ -224,9 +277,9 @@ public final class PhoneService extends AccessibilityService {
             overlay.addView(overlayDetail,new LinearLayout.LayoutParams(-2,-2));
 
             overlayAction=new FrameLayout(this);overlayAction.setBackground(Design.touch(this,0x22ffffff,18,false));
-            overlayAction.setContentDescription("停止任务与语音并接管");overlayAction.setSoundEffectsEnabled(false);
+            overlayAction.setContentDescription("停止本轮，已开启后台待命时保留唤醒");overlayAction.setSoundEffectsEnabled(false);
             overlayAction.addView(new Design.Icon(this,"stop",0xffe2e8f0),new FrameLayout.LayoutParams(Design.dp(this,26),Design.dp(this,26),Gravity.CENTER));
-            overlayAction.setOnClickListener(v->runner.stop("任务与语音已停止，可手动接管"));
+            overlayAction.setOnClickListener(v->runner.stopTurn());
             LinearLayout.LayoutParams stopLp=new LinearLayout.LayoutParams(Design.dp(this,36),Design.dp(this,36));
             stopLp.leftMargin=Design.dp(this,4);
             overlay.addView(overlayAction,stopLp);
@@ -266,6 +319,7 @@ public final class PhoneService extends AccessibilityService {
 
     void progress(String status) {
         main.post(() -> {
+            if(overlayAction!=null)overlayAction.setContentDescription(VoiceService.standbyEnabled()?"停止本轮并返回待命":"停止本轮");
             if(overlayOrb!=null){
                 overlayOrb.setContentDescription(Runner.speaking?"AI 正在说话":Runner.running?"豆姐正在操作":Runner.wakeStandby?"豆姐正在待命":Runner.listening?"正在听你说话":"查看任务结果");
                 overlayOrb.invalidate();
@@ -288,8 +342,11 @@ public final class PhoneService extends AccessibilityService {
         });
     }
 
-    void completed(String status) {
-        main.post(() -> android.widget.Toast.makeText(this,clip(status,150),android.widget.Toast.LENGTH_LONG).show());
+    void clearGuides() {
+        main.post(()->{
+            if(pointer!=null){pointer.clear();pointer.setVisibility(android.view.View.GONE);}
+            if(edge!=null)edge.clearGuide();
+        });
     }
 
     static final class Screen implements AutoCloseable {
@@ -354,7 +411,7 @@ public final class PhoneService extends AccessibilityService {
         for(JSONArray p:new JSONArray[]{start,end})if(p!=null)
             for(int i=0;i<2;i++)if(!Double.isFinite(p.getDouble(i)) || p.getDouble(i)<0 || p.getDouble(i)>=size.getInt(i))return false;
         CompletableFuture<Boolean> done=new CompletableFuture<>();
-        onMain(()->{
+        boolean horizontal=onMain(()->{
             runner.check(generation);
             if(!current.getAsBoolean())throw new InterruptedException();
             android.graphics.Point display=new android.graphics.Point();
@@ -363,19 +420,9 @@ public final class PhoneService extends AccessibilityService {
             targetScreen.getRealSize(display);
             float x=(float)(start.getDouble(0)*(display.x-1)/(size.getInt(0)-1));
             float y=(float)(start.getDouble(1)*(display.y-1)/(size.getInt(1)-1));
-            Path path=new Path();path.moveTo(x,y);
-            long duration=Math.max(1,Math.round(hold*1000));
-            if(end!=null){
-                // Same endpoints and 154 ms motion budget, then Touch.gesture's 83 ms settle.
-                // Android samples this path itself; scrcpy sends timed motion events.
-                for(int i=1;i<=14;i++){
-                    double u=1-Math.pow(1-i/14.0,2);
-                    float ex=(float)((start.getDouble(0)+(end.getDouble(0)-start.getDouble(0))*u)*(display.x-1)/(size.getInt(0)-1));
-                    float ey=(float)((start.getDouble(1)+(end.getDouble(1)-start.getDouble(1))*u)*(display.y-1)/(size.getInt(1)-1));
-                    path.lineTo(ex,ey);
-                }
-                duration=Math.max(1,Math.round(hold*1000))+154;
-            }
+            float ex=end==null?x:(float)(end.getDouble(0)*(display.x-1)/(size.getInt(0)-1));
+            float ey=end==null?y:(float)(end.getDouble(1)*(display.y-1)/(size.getInt(1)-1));
+            PixelGesture motion=new PixelGesture(x,y,ex,ey,end!=null,hold,display.y);
             // Keep manual stop usable. Move the capsule only if it covers this gesture;
             // never hide/show it or delay every action/capture.
             boolean moved=false;
@@ -392,26 +439,21 @@ public final class PhoneService extends AccessibilityService {
                 }
             }
             RuntimeStats.event(this,"motion",new JSONObject().put("frame_w",size.getInt(0)).put("frame_h",size.getInt(1))
-                .put("display_w",display.x).put("display_h",display.y).put("target_x",x).put("target_y",y).put("duration_ms",duration));
-            final long gestureDuration=duration;
-            Runnable dispatch=()->{try {
-            runner.check(generation);
-            if(!current.getAsBoolean())throw new InterruptedException();
-            injectingUntil=SystemClock.elapsedRealtime()+gestureDuration+200;
-            boolean accepted=dispatchGesture(new GestureDescription.Builder().setDisplayId(targetDisplay).addStroke(new GestureDescription.StrokeDescription(path,0,gestureDuration)).build(),new GestureResultCallback(){
-                @Override public void onCompleted(GestureDescription g){done.complete(true);}
-                @Override public void onCancelled(GestureDescription g){done.complete(false);}
-            },main);
-            if(!accepted)done.complete(false);
-            }catch(Exception error){done.completeExceptionally(error);}};
+                .put("display_w",display.x).put("display_h",display.y).put("target_x",x).put("target_y",y)
+                .put("end_x",ex).put("end_y",ey).put("duration_ms",motion.duration));
+            Runnable dispatch=()->motion.dispatch(this,targetDisplay,generation,current,done);
             // A moved Android window needs a compositor turn before hit testing.
             // Ordinary gestures have no extra wait; manual stop stays interactive.
             if(moved)main.postDelayed(dispatch,100);else dispatch.run();
-            return true;
+            return end!=null && !motion.braked;
         });
         boolean applied=done.get(Math.max(3,Math.round(hold)+2),TimeUnit.SECONDS);
-        if(applied && end!=null)Thread.sleep(83);
+        if(applied && horizontal)Thread.sleep(83);
         return applied;
+    }
+
+    void markInjected(long duration){
+        injectingUntil=SystemClock.elapsedRealtime()+duration+200;
     }
 
     // Legacy node fixtures only; the shipped shared-engine adapter never calls these.
